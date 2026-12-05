@@ -41,7 +41,9 @@ const r = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.ligado.mockResolvedValue(true);
-  mocks.query.mockResolvedValue([]);
+  mocks.query.mockImplementation(async (sql: string) =>
+    sql.includes("returning sala_sid") ? [{ sala_sid: "RM_a" }] : [],
+  );
   mocks.queryOne.mockImplementation(async (sql: string) =>
     sql.includes("organizations")
       ? { status: "active" }
@@ -105,6 +107,32 @@ describe("autorização e transação da reunião", () => {
       expect.stringContaining("set estado='encerrada'"),
       expect.anything(),
     );
+  });
+  it("encerra a mídia aberta por uma entrada concorrente à leitura de reunião planejada", async () => {
+    mocks.queryOne.mockResolvedValue({ ...r, estado: "planejada", sala_sid: null });
+    await encerrar(acesso);
+    expect(mocks.deleteRoom).toHaveBeenCalledWith("sala-a");
+    expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining("set estado='encerrada'"), [
+      "org-a",
+      "r-a",
+    ]);
+  });
+  it("encerra uma reunião que nunca teve sala sem depender do servidor de mídia", async () => {
+    mocks.query.mockImplementation(async (sql: string) =>
+      sql.includes("returning sala_sid") ? [{ sala_sid: null }] : [],
+    );
+    await encerrar(acesso);
+    expect(mocks.deleteRoom).not.toHaveBeenCalled();
+    expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining("set estado='encerrada'"), [
+      "org-a",
+      "r-a",
+    ]);
+  });
+  it("não repete a operação remota quando outra solicitação já concluiu o encerramento", async () => {
+    mocks.query.mockResolvedValue([]);
+    await encerrar(acesso);
+    expect(mocks.deleteRoom).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
   it("quem saiu não envia chat nem levanta a mão", async () => {
     mocks.tx.mockImplementation(async (sql: string) => ({

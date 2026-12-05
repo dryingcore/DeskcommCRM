@@ -392,12 +392,15 @@ export async function encerrar(a: AcessoReuniao) {
 export async function fecharSala(r: Reuniao, usuarioId: string | null = null, requestId?: string) {
   const a = { orgId: r.organization_id, usuarioId };
   if (r.estado === "encerrada") return;
-  await query(
-    "update public.reunioes set estado='encerrando' where organization_id=$1 and id=$2 and estado<>'encerrada'",
+  // A entrada pode ter aberto a sala desde a leitura inicial. O UPDATE aguarda
+  // a mesma trava de linha e devolve o SID atual, antes de chamar a mídia.
+  const [atual] = await query<{ sala_sid: string | null }>(
+    "update public.reunioes set estado='encerrando' where organization_id=$1 and id=$2 and estado<>'encerrada' returning sala_sid",
     [a.orgId, r.id],
   );
+  if (!atual) return;
   try {
-    if (r.estado !== "planejada") await (await clienteLiveKit()).deleteRoom(r.sala);
+    if (atual.sala_sid) await (await clienteLiveKit()).deleteRoom(r.sala);
   } catch (error) {
     if (!(error instanceof Error && /not.?found|does not exist/i.test(error.message)))
       throw new ErroReuniao(
