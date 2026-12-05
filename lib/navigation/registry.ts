@@ -44,6 +44,7 @@ import {
   UserCircle,
   Users,
   UsersThree,
+  VideoCamera,
   WebhooksLogo,
 } from "@/lib/ui/icons";
 
@@ -105,6 +106,7 @@ const ICONS = {
   UserCircle,
   Users,
   UsersThree,
+  VideoCamera,
   WebhooksLogo,
 };
 export interface NavDestination extends Omit<NavMetadata, "icon"> {

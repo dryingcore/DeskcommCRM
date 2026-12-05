@@ -1,0 +1,45 @@
+# Operar reuniões integradas
+
+## Habilitar
+
+1. Administração → Módulos: instalar **Reuniões**. As tabelas nascem nessa operação; remover o módulo é lógico e preserva o histórico.
+2. Administração → Configuração da instalação → Reuniões online: informar endereço público `wss://`, chave e segredo do projeto LiveKit. Endereço interno é opcional. A troca vale sem reiniciar o app; o segredo não é devolvido ao navegador.
+3. No servidor LiveKit, desabilitar criação automática: `room: { auto_create: false }`. No Cloud, desligar Automatically create rooms on participant join. Configure o webhook assinado para `https://SEU-CRM/api/v1/webhooks/reunioes`, com a mesma chave usada pelo CRM. Não basta esconder a tela: criação automática permitiria que um token antigo recriasse uma sala encerrada.
+4. Na empresa, Atendimento → Reuniões → Configurar: ativar e escolher o prazo do chat. Criar reunião, abrir e copiar o convite quando necessário. O link expira em sete dias; Histórico oferece Revogar convites externos. Quem recebe o link pode ler o histórico do encontro depois de confirmar a entrada.
+
+O app exige HTTPS para câmera, microfone e tela compartilhada fora de localhost. Publicar o CRM por proxy HTTP não publica a mídia: LiveKit precisa de TLS, ICE e TURN acessíveis aos participantes. A configuração de rede depende do servidor escolhido; siga a [documentação oficial de implantação](https://docs.livekit.io/transport/self-hosting/deployment/). A instalação comum do CRM não inicia nem publica serviço de mídia.
+
+As variáveis `REUNIOES_LIVEKIT_URL`, `REUNIOES_LIVEKIT_SERVER_URL`, `REUNIOES_LIVEKIT_API_KEY` e `REUNIOES_LIVEKIT_API_SECRET` são piso de configuração para automação, todas opcionais. O painel prevalece sobre esse piso. Elas não são `NEXT_PUBLIC_*` e não exigem reconstrução da imagem.
+
+## Desenvolvimento local
+
+Com a stack local existente:
+
+```bash
+pnpm reunioes:local
+pnpm local:up
+```
+
+O primeiro comando gera credenciais em `.env.local` e `.runtime/reunioes/livekit.yaml`, com permissão restrita, e inicia a imagem fixada em `docker-compose.reunioes.yml`. Repetir preserva as chaves. O app precisa ser recriado para carregar as variáveis novas. O script recusa sobrescrever credenciais já configuradas fora desse setup. Portas de sinalização 7880/TCP e mídia 7881/TCP e 7882/UDP ficam em loopback. Abra **http://localhost:3000**. Acesso por IP HTTP na rede local não habilita câmera/microfone no navegador.
+
+O compose é apenas local. Não o use como topologia de produção ou prova de conectividade de convidados pela internet. O webhook local aponta ao app na porta 3000; teste em outra porta deve ajustar apenas o arquivo local em `.runtime`, que não é versionado nem enviado à imagem.
+
+Para o roteiro de aceite, use o app **buildado**, não `next dev`:
+
+```bash
+pnpm reunioes:qa
+```
+
+O comando cria uma empresa e duas contas sintéticas no Supabase local, instala o módulo pela função oficial e executa `playwright.reunioes.config.ts`. As credenciais ficam em `.runtime/reunioes/qa.json` e nunca são impressas. O script exige ambiente local; não altera o onboarding da conta do dono. O roteiro prova criação ligada ao contato sem negócio, prévia sem token, mídia entre equipe e convidado, chat, mão, reação, saída no celular, reentrada, reconexão com mídia desligada e encerramento com histórico. `REUNIOES_QA_BASE_URL` permite outra porta local. Capturas e traces ficam em `test-results/reunioes`, ignorados pelo Git.
+
+## Falhas e limites
+
+- **Falta conectar o servidor**: conferir os campos da instalação. “Configurado” significa campos válidos; a entrada ainda pode falhar por TLS/rede/chave incorreta.
+- **Aguarde o organizador**: o convidado chegou antes de a reunião abrir. Pode tentar entrar novamente depois da abertura.
+- **Encerramento pendente**: a intenção está gravada e nenhum token novo sai. Repetir Concluir encerramento; o scheduler também tenta a cada cinco minutos. Conferir disponibilidade do LiveKit.
+- **Chat temporariamente desatualizado**: o aviso some quando uma consulta volta a funcionar. Sinais de mídia não substituem o banco; mensagens confirmadas voltam pelo cursor.
+- **Convite deixou de valer**: pedir um link novo ao organizador. Revogação de mídia ativa é reforçada pelo cron em até uma rodada; não é uma revogação instantânea de JWT já emitido.
+- **Mídia funciona no localhost mas falha em outra rede**: validar HTTPS/WSS, ICE e TURN com dispositivos e redes reais. O teste local não cobre Safari/iOS, Firefox, Android, firewall corporativo ou qualidade de áudio em hardware real.
+- **Retenção**: remove o texto do chat vencido; participantes e auditoria permanecem. Não configura gravação, transcrição nem envio de resumo.
+
+O cron `/api/v1/cron/reunioes` usa o segredo existente do scheduler e aparece no crontab distribuído. Sem tabelas, sai sem efeito. Desinstalar/desativar não apaga histórico. A especificação de acesso, persistência e privacidade está em [Reuniões integradas](../specs/reunioes.md).

@@ -24,14 +24,7 @@
 import { CHAVES_DE_CANAL_DA_INSTALACAO } from "@/lib/channels/chaves-da-instalacao";
 
 export type GrupoDaInstalacao =
-  | "email"
-  | "ia"
-  | "whatsapp"
-  | "banco"
-  | "fila"
-  | "seguranca"
-  | "retencao"
-  | "integracao";
+  "email" | "ia" | "whatsapp" | "banco" | "fila" | "seguranca" | "retencao" | "integracao";
 
 export type NaturezaDoValor = "segredo" | "texto" | "numero" | "liga_desliga";
 
@@ -130,6 +123,40 @@ const DE_CANAL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.map
 );
 
 export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
+  {
+    chave: "REUNIOES_LIVEKIT_URL",
+    rotulo: "Endereço público das reuniões",
+    explicacao:
+      "Endereço wss:// do LiveKit que o navegador acessa. O servidor deve impedir criação automática de salas.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+  },
+  {
+    chave: "REUNIOES_LIVEKIT_SERVER_URL",
+    rotulo: "Endereço interno das reuniões",
+    explicacao:
+      "Opcional: endereço HTTP do LiveKit acessível pelo CRM. Vazio usa o endereço público.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+  },
+  {
+    chave: "REUNIOES_LIVEKIT_API_KEY",
+    rotulo: "Chave de acesso das reuniões",
+    explicacao: "Identifica o projeto LiveKit. Configure junto com o segredo correspondente.",
+    grupo: "integracao",
+    natureza: "segredo",
+    controle: "edita",
+  },
+  {
+    chave: "REUNIOES_LIVEKIT_API_SECRET",
+    rotulo: "Segredo de acesso das reuniões",
+    explicacao: "Segredo do projeto LiveKit, guardado no cofre. Nunca é enviado ao navegador.",
+    grupo: "integracao",
+    natureza: "segredo",
+    controle: "edita",
+  },
   ...DE_CANAL,
   {
     chave: "RESEND_API_KEY",

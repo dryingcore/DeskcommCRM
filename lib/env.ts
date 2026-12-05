@@ -273,6 +273,10 @@ const schema = z.object({
   // falha fechada — URL fora de http(s) vira `""`, o botão some, a feature
   // desliga — e a informação sobe em alto e bom som no log (padrão
   // `diasDeRetencao`, lá em cima).
+  REUNIOES_LIVEKIT_URL: z.string().default(""),
+  REUNIOES_LIVEKIT_SERVER_URL: z.string().default(""),
+  REUNIOES_LIVEKIT_API_KEY: z.string().default(""),
+  REUNIOES_LIVEKIT_API_SECRET: z.string().default(""),
   JITSI_SERVER_URL: z
     .string()
     .optional()

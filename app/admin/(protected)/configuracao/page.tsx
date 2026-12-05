@@ -30,6 +30,11 @@ const ORDEM: readonly {
   ponteiro?: { href: string; texto: string };
 }[] = [
   {
+    grupo: "integracao",
+    titulo: "Reuniões online",
+    resumo: "Conecte o servidor LiveKit para receber equipe e convidados no CRM.",
+  },
+  {
     grupo: "email",
     titulo: "E-mail",
     resumo: "Sem isto o sistema não envia convite para a equipe nem recuperação de senha.",
@@ -88,7 +93,9 @@ export default async function Page() {
   // servidor manda e-mail" é um assunto só, e estava dividido em duas telas.
   // O filtro é o catálogo, não uma lista escrita aqui — assim não há como as
   // duas telas mostrarem a mesma chave.
-  const daTela = CATALOGO_DA_INSTALACAO.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
+  const daTela = CATALOGO_DA_INSTALACAO.filter(
+    (d) => (d.telaDona ?? "credenciais") === "credenciais",
+  );
 
   const linhas: LinhaDaTela[] = await Promise.all(
     daTela.map(async (definicao) => ({

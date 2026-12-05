@@ -14,6 +14,7 @@ export interface ModuloCatalogo {
 }
 
 export const CATALOGO_DE_MODULOS: readonly ModuloCatalogo[] = [
+  { slug: "reunioes", nome: "Reuniões", descricao: "Reuniões com a equipe e convidados, vídeo, chat, reações e mão levantada. Requer um servidor LiveKit configurado." },
   {
     slug: "cadencias",
     nome: "Cadências de e-mail",
