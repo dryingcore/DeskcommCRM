@@ -25,11 +25,15 @@ test("equipe e convidado: mídia, chat, sinais, celular, reconexão e histórico
   const failures: string[] = [];
   host.on("pageerror", (e) => failures.push(e.message));
   await host.goto(base + "/login");
-  await host.getByLabel("Email", { exact: true }).fill(qa.users[0].email);
-  await host.locator("#password").fill(qa.users[0].password);
+  await host.getByLabel("Email", { exact: true }).fill(qa.users[0]!.email);
+  await host.locator("#password").fill(qa.users[0]!.password);
   await host.getByRole("button", { name: "Entrar", exact: true }).click();
   await host.waitForURL(/\/app(?:\/|$)/, { timeout: 90000 });
   await host.goto(base + `/app/reunioes?contato_id=${qa.contatoId}`);
+  await host.getByRole("button", { name: "Configurar", exact: true }).click();
+  await host.getByRole("checkbox", { name: "Ativar reuniões nesta empresa", exact: true }).check();
+  await host.getByRole("button", { name: "Salvar", exact: true }).click();
+  await host.getByRole("dialog").waitFor({ state: "hidden" });
   await host.getByRole("button", { name: "Nova reunião", exact: true }).click();
   await host.getByLabel("Assunto da reunião").fill("Reunião de aceite com convidado");
   await host.getByRole("button", { name: "Criar reunião", exact: true }).click();
@@ -94,6 +98,7 @@ test("equipe e convidado: mídia, chat, sinais, celular, reconexão e histórico
   await guest.screenshot({ path: testInfo.outputPath("mobile-chat.png"), fullPage: true });
   const sair = guest.getByRole("button", { name: "Sair", exact: true });
   const rect = await sair.boundingBox();
+  if (!rect) throw new Error("Botão Sair não foi renderizado");
   expect(rect.y + rect.height).toBeLessThanOrEqual(844);
   await sair.click();
   await expect(

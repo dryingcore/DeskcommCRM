@@ -149,4 +149,11 @@ describe("Reuniões: módulo opcional e fronteiras no Postgres real", () => {
       ),
     ).toBe("t");
   });
+  it("recibo aceita o identificador opaco real do LiveKit e não duplica", () => {
+    expect(
+      sql(
+        `insert into public.reunioes_eventos(id,organization_id,reuniao_id) values('EV_LiveKitExample123','${a}','${ra}'),('EV_LiveKitExample123','${a}','${ra}') on conflict do nothing;select count(*)=1 from public.reunioes_eventos where id='EV_LiveKitExample123';`,
+      ),
+    ).toBe("t");
+  });
 });

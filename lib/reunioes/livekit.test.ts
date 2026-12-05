@@ -43,7 +43,7 @@ describe("credenciais e eventos de mídia", () => {
   });
   it("verifica assinatura e checksum do corpo antes de aceitar webhook", async () => {
     const corpo = JSON.stringify({
-      id: "dc001122-0000-4000-8000-000000000001",
+      id: "EV_LiveKitExample123",
       event: "room_finished",
       createdAt: String(Math.floor(Date.now() / 1000)),
       room: { name: "sala", sid: "RM_teste" },

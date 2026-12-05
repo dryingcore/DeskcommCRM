@@ -88099,13 +88099,15 @@ begin
     unique (participante_id,chave_cliente),
     foreign key (organization_id,reuniao_id,participante_id) references public.reunioes_participantes(organization_id,reuniao_id,id) on delete cascade
   );
+  -- O ID externo do LiveKit é opaco (EV_...), não um UUID do domínio.
   create table if not exists public.reunioes_eventos (
-    id uuid primary key,
+    id text primary key check(char_length(id) between 1 and 128),
     organization_id uuid not null references public.organizations(id) on delete cascade,
     reuniao_id uuid not null,
     criada_em timestamptz not null default now(),
     foreign key (organization_id,reuniao_id) references public.reunioes(organization_id,id) on delete cascade
   );
+  alter table public.reunioes_eventos alter column id type text using id::text;
   alter table public.reunioes_eventos enable row level security;
   revoke all on public.reunioes_eventos from public, anon, authenticated;
   grant all on public.reunioes_eventos to service_role;

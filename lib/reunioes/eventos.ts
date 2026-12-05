@@ -11,7 +11,7 @@ import type { Reuniao } from "./contratos";
 import { fecharSala } from "./service";
 
 const eventoSchema = z.object({
-  id: z.uuid(),
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
   event: z.string().max(80),
   createdAt: z.coerce.number().int().positive(),
   room: z.object({ name: z.string().max(200), sid: z.string().max(200) }),

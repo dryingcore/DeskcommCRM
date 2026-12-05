@@ -12,7 +12,7 @@ O menu do Inbox abre as reuniões vinculadas ao contato. A criação verifica co
 
 Estados: `planejada` → `aberta` → `encerrando` → `encerrada`. Entrada e fechamento serializam pela linha da reunião. O estado `encerrando` é persistido antes da chamada remota, bloqueia novos tokens e permite repetir o encerramento. A lista oferece Concluir encerramento; o cron também retoma. Fechar uma reunião planejada não depende da mídia. Uma sala vazia termina pelo servidor; uma reunião encerrada não reabre: cria-se outra reunião.
 
-O servidor precisa desabilitar criação automática de salas. O CRM cria explicitamente e emite JWT de três minutos, limitado ao nome aleatório da sala e ao UUID do participante, sem `roomCreate` nem atualização de identidade. Nome de sala não é reutilizado entre reuniões. Webhooks verificam assinatura e checksum do corpo original; recibo por ID, SID da sala e relógio do evento impedem duplicação e eventos de outra encarnação. Falta de webhook é reconciliada pelo cron após dez minutos.
+O servidor precisa desabilitar criação automática de salas. O CRM cria explicitamente e emite JWT de três minutos, limitado ao nome aleatório da sala e ao UUID do participante, sem `roomCreate` nem atualização de identidade. Nome de sala não é reutilizado entre reuniões. O identificador do evento LiveKit é opaco (`EV_...`), separado dos UUIDs do domínio. Webhooks verificam assinatura e checksum do corpo original; recibo por ID, SID da sala e relógio do evento impedem duplicação e eventos de outra encarnação. Falta de webhook é reconciliada pelo cron após dez minutos.
 
 ## Convidados e privacidade
 
@@ -24,7 +24,7 @@ Tabelas têm organização obrigatória, RLS e FKs entre reunião, participante 
 
 ## Interação e recuperação
 
-Prévia usa mídia local efêmera: não pede token, não entra numa sala e encerra capturas ao desmontar, inclusive respostas atrasadas. Dispositivos começam desligados. A sala oferece câmera, microfone, tela compartilhada, seleção de entrada, grade/destaque, tela cheia, chat e participantes em painéis. A reentrada começa com mídia desligada; a reconexão da sessão usa o ciclo de tracks do SDK.
+Prévia usa mídia local efêmera: não pede token, não entra numa sala e encerra capturas ao desmontar, inclusive respostas atrasadas. Dispositivos começam desligados. A sala oferece câmera, microfone, tela compartilhada, seleção de entrada, grade/destaque, tela cheia, chat e participantes em painéis. A reentrada começa com mídia desligada; a reconexão da sessão usa o ciclo de tracks do SDK e revalida a entrada no CRM sem reaplicar escolhas antigas de mídia.
 
 Chat usa banco, chave idempotente por participante e paginação por bigint. Sinais confiáveis do LiveKit antecipam a atualização; consulta a cada cinco segundos recupera sinais perdidos. Carregar mensagens anteriores é independente do cursor de novas mensagens. Texto é renderizado como texto, sem HTML. Reações usam canal não confiável, enum fechado, identidade do participante LiveKit e duração medida no receptor; a carga não pode escolher remetente ou duração. Mão levantada é persistida.
 

@@ -349,7 +349,7 @@ async function garantirParticipante(
 ): Promise<string> {
   if (a.participanteId) {
     await db.query(
-      "update public.reunioes_participantes set saiu_em=null,entrou_em=now(),evento_em=extract(epoch from now())::bigint,nome=$4 where organization_id=$1 and reuniao_id=$2 and id=$3",
+      "update public.reunioes_participantes set saiu_em=null,entrou_em=now(),evento_em=floor(extract(epoch from now()))::bigint,nome=$4 where organization_id=$1 and reuniao_id=$2 and id=$3",
       [a.orgId, a.reuniaoId, a.participanteId, nome],
     );
     return a.participanteId;

@@ -272,12 +272,32 @@ export function Chamada({
     ) => {
       if (topic === "crm.reunioes.sync") void ler();
     };
+    // O SDK conserva as tracks na reconexão. A autoridade do CRM é revalidada
+    // sem remontar a sala nem reaplicar as escolhas antigas de microfone/câmera.
+    const revalidar = async () => {
+      try {
+        await chamar(
+          base,
+          "/entrar",
+          convidado ? { nome: room.localParticipant.name || t("Participante") } : {},
+          abort.signal,
+        );
+      } catch (e) {
+        if (!abort.signal.aborted && vivo.current) {
+          setErroSincronia(t("Não foi possível atualizar a reunião."));
+          if (e instanceof ApiError && [401, 403, 404, 409].includes(e.status))
+            void room.disconnect();
+        }
+      }
+    };
+    room.on(RoomEvent.Reconnected, revalidar);
     room.on(RoomEvent.DataReceived, sinais);
     return () => {
       vivo.current = false;
       abort.abort();
       clearInterval(poll);
       room.off(RoomEvent.DataReceived, sinais);
+      room.off(RoomEvent.Reconnected, revalidar);
       for (const timer of temporizadores) clearTimeout(timer);
       temporizadores.clear();
       intervalos.clear();
