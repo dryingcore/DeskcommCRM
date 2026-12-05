@@ -222,6 +222,10 @@ export const NAV_CATALOG = [
     sidebar: true,
   },
   {
+    href: "/app/reunioes", label: "Reuniões", description: "Converse com a equipe e convidados e consulte o histórico do encontro.",
+    icon: "VideoCamera", group: "atendimento", sidebar: true, modulo: "reunioes",
+  },
+  {
     // Módulo opcional (ADR-0002, doc 208): a porta só existe depois que o
     // administrador da instalação instala `lista_de_espera` em `/admin/modulos`.
     href: "/app/agenda/lista-de-espera",

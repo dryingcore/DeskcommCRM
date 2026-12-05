@@ -226,7 +226,7 @@ function apagarCpfETelefone(trecho: string, perfisDePais: boolean): string {
  * `docs/doctrine/restricao-de-canal.md`).
  */
 const CREDENTIAL_PATH =
-  /(\/api\/v1\/webhooks\/[^/?#\s]+\/|\/team\/accept-invite\/)[^/?#\s]+/g;
+  /(\/api\/v1\/webhooks\/[^/?#\s]+\/|\/team\/accept-invite\/|\/reunioes\/convite\/|\/api\/public\/reunioes\/)[^/?#\s]+/g;
 
 /** Parâmetro de query (ou de fragmento) que carrega credencial: `token_hash`, `code`… */
 const CREDENTIAL_PARAM = /token|code|secret|password|otp|^sig$/i;

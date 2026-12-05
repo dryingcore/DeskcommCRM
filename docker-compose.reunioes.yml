@@ -1,0 +1,24 @@
+# Somente desenvolvimento local. Gerado pelo script pnpm reunioes:local.
+# A instalação sem reuniões não inclui este compose nem abre portas adicionais.
+services:
+  livekit:
+    image: livekit/livekit-server:v1.13.10
+    user: "${REUNIOES_LOCAL_UID:-1000}:${REUNIOES_LOCAL_GID:-1000}"
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./.runtime/reunioes/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

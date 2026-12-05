@@ -50,6 +50,7 @@ import { SnoozeButton } from "@/components/inbox/SnoozeButton";
 import { DialogoDeConvite, ParticipantesDaConversa } from "@/components/inbox/ParticipantesDaConversa";
 import { DialogoMoverParaFila, ItemMoverParaFila } from "@/components/inbox/MoverParaFila";
 import { DialButton } from "@/components/voice/DialButton";
+import { ItemReunioes } from "@/components/reunioes/ItemReunioes";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
 import { ItemReservarServico, ReservarServicoNaConversa } from "@/components/agenda/ReservarServicoNaConversa";
 import { motivoDoContato } from "@/lib/inbox/motivo-do-envio-bloqueado";
@@ -742,6 +743,7 @@ export function ConversationHeader({
             {podeReservar && <ItemReservarServico onSelect={() => setReservaAberta(true)} />}
             {/* Vídeo: sem JITSI_SERVER_URL o componente devolve `null` e o item
                 não existe — o menu não promete o que a instalação não tem. */}
+            {c?.id && activeOrg?.modulos_ligados?.includes("reunioes") && <ItemReunioes contatoId={c.id}/>}
             <VideoCallButton
               conversationId={conversation.id}
               provider={conversation.channel_sessions?.provider ?? null}

@@ -8,6 +8,7 @@ node_modules
 test-results
 tests
 playwright.config.ts
+playwright.reunioes.config.ts
 *.png
 *.log
 .lina
@@ -35,3 +36,6 @@ evidence
 # backup.sh os grava ao lado do código na VPS, e o `COPY . .` os levaria para
 # dentro da imagem.
 backups
+
+# Dados e configuração locais do instalador.
+.runtime

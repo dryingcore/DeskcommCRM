@@ -49,7 +49,9 @@
     "curso:capturar": "tsx curso/capturar.ts",
     "curso:jornadas": "tsx curso/capturar-jornadas.ts",
     "curso:montar": "tsx curso/montar.ts",
-    "medir:acervo-waha": "tsx scripts/medir-acervo-waha.ts"
+    "medir:acervo-waha": "tsx scripts/medir-acervo-waha.ts",
+    "reunioes:local": "node scripts/reunioes-local.mjs",
+    "reunioes:qa": "node --env-file-if-exists=.env.local scripts/seed-reunioes-qa.mjs && playwright test --config=playwright.reunioes.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.78",
@@ -59,6 +61,7 @@
     "@emoji-mart/react": "^1.1.1",
     "@hello-pangea/dnd": "^18.0.1",
     "@hookform/resolvers": "^7.0.9",
+    "@livekit/components-react": "^2.9.26",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-alert-dialog": "^1.2.1",
@@ -93,6 +96,8 @@
     "ipaddr.js": "^2.5.0",
     "jose": "^6.2.18",
     "jsonc-parser": "^3.3.1",
+    "livekit-client": "^2.26.2",
+    "livekit-server-sdk": "^2.20.1",
     "lucide-react": "^1.80.0",
     "mysql2": "3.24.6",
     "next": "^16.4.6",
