@@ -1,4 +1,7 @@
 export const TEXTOS_REUNIOES = {
+  "Encontros com equipe e convidados, chat e interações dentro do CRM.": {
+    es: "Reuniones con el equipo e invitados, chat e interacciones dentro del CRM.",
+  },
   "Ative o áudio para ouvir a reunião.": { es: "Activa el audio para escuchar la reunión." },
   "Ouvir reunião": { es: "Escuchar reunión" },
   Convidado: { es: "Invitado" },
