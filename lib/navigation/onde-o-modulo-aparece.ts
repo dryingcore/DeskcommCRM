@@ -108,7 +108,7 @@ function caminhoDe(d: NavMetadata): PortaDoModulo {
       // LÊ a regra do menu lateral (`sobeAoMenuLateral`), em vez de copiar a condição dela — era
       // cópia antes, e cópia de regra diverge sem avisar. `false` em `temEscolhaExplicita` porque
       // esta função não conhece a empresa: para porta de módulo a resposta não muda, e um caso de
-      // teste garante que todo grupo com porta de módulo TEM hub (que é o que torna isso válido).
+      // teste garante hub OU entrada lateral explícita para módulos (incluindo Reuniões).
       const precisaDoHub = !sobeAoMenuLateral(d, false) && !!grupo?.hub && !noRodape;
       return {
         href: d.href,

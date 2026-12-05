@@ -743,7 +743,7 @@ export function ConversationHeader({
             {podeReservar && <ItemReservarServico onSelect={() => setReservaAberta(true)} />}
             {/* Vídeo: sem JITSI_SERVER_URL o componente devolve `null` e o item
                 não existe — o menu não promete o que a instalação não tem. */}
-            {c?.id && <ItemReunioes contatoId={c.id}/>}
+            {c?.id && activeOrg?.modulos_ligados?.includes("reunioes") && <ItemReunioes contatoId={c.id}/>}
             <VideoCallButton
               conversationId={conversation.id}
               provider={conversation.channel_sessions?.provider ?? null}

@@ -95,9 +95,9 @@ describe("módulo ligado acende a porta mesmo no preset simplificada", () => {
     const soDeAdmin = CATALOGO.find((d) => d.modulo && d.minRole === "admin");
     const modulo = soDeAdmin?.modulo;
     if (!soDeAdmin || !modulo) return; // nada a medir nesta versão do catálogo
-    const vistos = destinosDaInterface({ preset: "simplificada" }, false, "viewer", [
-      modulo,
-    ]).map((d) => d.href);
+    const vistos = destinosDaInterface({ preset: "simplificada" }, false, "viewer", [modulo]).map(
+      (d) => d.href,
+    );
     expect(vistos).not.toContain(soDeAdmin.href);
   });
 });
@@ -210,14 +210,19 @@ describe("o grupo é o que está NA TELA, não o rótulo do modelo de dados", ()
     expect(onde[0]!.label).toBe("Dados externos");
   });
 
-  it("toda porta de módulo é de hub hoje — se alguma subir ao menu, este caso avisa", () => {
+  it("portas sem passo de hub são do rodapé ou a entrada direta de Reuniões", () => {
     // Controle de vivacidade com dente: se um dia uma porta de módulo ganhar `sidebar: true`, ela
     // deixa de precisar do passo do hub e este caso fica vermelho, forçando a revisão do texto.
     const comHub = MODULOS_OPCIONAIS.flatMap((m) => ondeOModuloAparece(m)).filter((p) => p.hub);
     const semHub = MODULOS_OPCIONAIS.flatMap((m) => ondeOModuloAparece(m)).filter((p) => !p.hub);
     // As de `organizacao` (rodapé) não têm `hub`; todas as outras têm.
     expect(comHub.length).toBeGreaterThan(0);
-    expect(semHub.every((p) => p.grupo === "Configurações")).toBe(true);
+    expect(semHub.every((p) => p.grupo === "Configurações" || p.href === "/app/reunioes")).toBe(
+      true,
+    );
+    expect(ondeOModuloAparece("reunioes")).toEqual([
+      { href: "/app/reunioes", label: "Reuniões", grupo: "Atendimento" },
+    ]);
   });
 
   it("⭐ grupo do rodapé: diz 'Configurações', que é o que o menu escreve", () => {
@@ -385,14 +390,14 @@ describe("nenhum caminho de menu é escrito à mão", () => {
     expect(MODULOS_NA_TELA.filter((m) => m.foraDoMenu).length).toBeGreaterThan(0);
   });
 
-  it("⭐ todo grupo com porta de módulo TEM hub — é o que valida reduzir o filtro a `sidebar`", () => {
+  it("⭐ módulo sem hub tem entrada explícita no menu lateral", () => {
     // `sidebarGroups` filtra por `d.sidebar || (!group.hub && settings?.destinos)`. O segundo termo
     // depende de `settings`, que esta função não recebe — mas ele só vale para grupo SEM hub. Se
     // um dia uma porta de módulo cair num grupo sem hub, a redução deixa de valer e este caso
     // avisa, em vez de o caminho passar a mentir em silêncio.
     const semHub = MODULOS_OPCIONAIS.flatMap((m) =>
       NAV_CATALOG.filter((d) => (d as { modulo?: string }).modulo === m),
-    ).filter((d) => !NAV_GROUPS.find((g) => g.id === d.group)?.hub);
+    ).filter((d) => !NAV_GROUPS.find((g) => g.id === d.group)?.hub && !d.sidebar);
     expect(semHub.map((d) => d.href)).toEqual([]);
   });
 });
@@ -421,7 +426,8 @@ describe("as frestas das guardas de caminho e da regra do menu", () => {
     // sabotagem `return !!d.sidebar` deixava tudo verde. Ele existe porque grupo sem hub não tem
     // "Ver tudo" para hospedar a porta — ali ela sobe quando a empresa personalizou.
     const semHub = NAV_CATALOG.find(
-      (d) => !NAV_GROUPS.find((g) => g.id === d.group)?.hub && !(d as { sidebar?: boolean }).sidebar,
+      (d) =>
+        !NAV_GROUPS.find((g) => g.id === d.group)?.hub && !(d as { sidebar?: boolean }).sidebar,
     );
     expect(semHub).toBeDefined();
     expect(sobeAoMenuLateral(semHub!, true)).toBe(true);
@@ -430,7 +436,8 @@ describe("as frestas das guardas de caminho e da regra do menu", () => {
 
   it("grupo COM hub ignora a escolha explícita — quem decide é só o `sidebar` (controle)", () => {
     const comHub = NAV_CATALOG.find(
-      (d) => !!NAV_GROUPS.find((g) => g.id === d.group)?.hub && !(d as { sidebar?: boolean }).sidebar,
+      (d) =>
+        !!NAV_GROUPS.find((g) => g.id === d.group)?.hub && !(d as { sidebar?: boolean }).sidebar,
     );
     expect(comHub).toBeDefined();
     expect(sobeAoMenuLateral(comHub!, true)).toBe(false);

@@ -1,4 +1,4 @@
--- manifest: Reuniões opcionais no fork: provisiona salas, participantes, convites e chat com isolamento por organização, histórico e retenção. Sem transcrição ou gravação.
+-- manifest: 9659 - Reuniões opcionais no fork: provisiona salas, participantes, convites e chat com isolamento por organização, histórico e retenção. Sem transcrição ou gravação.
 create or replace function public.fn_reunioes_validar_contato()
 returns trigger language plpgsql set search_path=public,pg_temp as $guard$
 begin

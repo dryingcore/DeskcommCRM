@@ -1,6 +1,6 @@
 # Reuniões integradas do fork
 
-Destino: módulo nativo opcional `reunioes`, com adaptador LiveKit. Sem instalar, a operação comum continua inteira; a provisionadora da migration 9655 só cria tabelas quando a instalação escolhe o módulo. Jitsi por link continua independente. Transcrição e gravação ficam fora desta entrega.
+Destino: módulo nativo opcional `reunioes`, com adaptador LiveKit. Sem instalar, a operação comum continua inteira; a provisionadora da migration 9659 só cria tabelas quando a instalação escolhe o módulo. Jitsi por link continua independente. Transcrição e gravação ficam fora desta entrega.
 
 A instalação conecta o servidor em Administração → Configuração da instalação → Reuniões online. Os valores usam `valorDaInstalacao`: banco primeiro, ambiente como piso; segredos usam o cofre existente. A empresa liga o recurso e escolhe a retenção em Atendimento → Reuniões → Configurar. A tela informa quando falta configuração. São decisões separadas; instalar não ativa empresas automaticamente.
 
