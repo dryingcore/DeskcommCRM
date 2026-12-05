@@ -48,6 +48,7 @@ import type { JobRow, Queryable } from "@/lib/agent-engine/queue/queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
+import type * as ModulosDaInstalacao from "@/lib/instalacao/modulos";
 
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
@@ -57,7 +58,7 @@ vi.mock("@/lib/audit", () => ({
 // Esta fixture mede grade/ocupação. Módulos opcionais ficam desligados, sem
 // consultar o Supabase real pelo client administrativo no meio de testes unitários.
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
+  ...(await importOriginal<typeof ModulosDaInstalacao>()),
   moduloLigado: vi.fn(async () => false),
   moduloLigadoComMemo: vi.fn(async () => false),
 }));

@@ -5,6 +5,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { authRateLimited } from "@/lib/auth/rate-limit";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { env } from "@/lib/env";
+import { origemDaReuniaoPermitida } from "@/lib/reunioes/origem";
 import { convidadoSchema, mensagemSchema, maoSchema } from "@/lib/reunioes/contratos";
 import { conviteSchema, falhaReuniao, paginaDaUrl } from "@/lib/reunioes/http";
 import * as reunioes from "@/lib/reunioes/service";
@@ -21,11 +22,7 @@ async function atender(req: Request, ctx: Contexto, escrita: boolean) {
       .parse(params.caminho ?? []);
     const acao = caminho[0] ?? "";
     if (escrita) {
-      const origem = req.headers.get("origin");
-      if (
-        !origem ||
-        ![new URL(req.url).origin, new URL(env.NEXT_PUBLIC_APP_URL).origin].includes(origem)
-      )
+      if (!origemDaReuniaoPermitida(req, env.NEXT_PUBLIC_APP_URL))
         return fail("forbidden", "Origem não autorizada.", 403, { requestId });
     }
     if (await authRateLimited("reunioes-convite", convite, { ip: 3000, id: 1800, windowSec: 60 }))
