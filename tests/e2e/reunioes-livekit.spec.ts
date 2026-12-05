@@ -69,7 +69,12 @@ test("equipe e convidado: mídia, chat, sinais, celular, reconexão e histórico
   await expect(host.getByText("2 · Na reunião", { exact: true })).toBeVisible({ timeout: 20000 });
   await expect
     .poll(
-      () => host.locator("video").evaluateAll((v) => v.filter((x) => x.videoWidth > 0).length),
+      () =>
+        host
+          .locator("video")
+          .evaluateAll(
+            (v) => v.filter((x) => x instanceof HTMLVideoElement && x.videoWidth > 0).length,
+          ),
       { timeout: 20000 },
     )
     .toBeGreaterThanOrEqual(2);

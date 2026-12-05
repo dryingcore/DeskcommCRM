@@ -88037,6 +88037,16 @@ begin
 end $guard$;
 revoke execute on function public.fn_reunioes_validar_contato() from public, anon, authenticated;
 grant execute on function public.fn_reunioes_validar_contato() to service_role;
+create or replace function public.fn_reunioes_validar_participacao()
+returns trigger language plpgsql set search_path=public,pg_temp as $guard$
+begin
+  if exists(select 1 from public.reunioes r join public.contacts c on c.organization_id=r.organization_id and c.id=r.contato_id where r.organization_id=new.organization_id and r.id=new.reuniao_id and c.is_anonymized) then
+    raise exception 'Contato indisponível nesta organização' using errcode='23503';
+  end if;
+  return new;
+end $guard$;
+revoke execute on function public.fn_reunioes_validar_participacao() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_validar_participacao() to service_role;
 create or replace function public.fn_reunioes_provisionar()
 returns void language plpgsql security definer set search_path=public,pg_temp as $f$
 begin
@@ -88111,6 +88121,15 @@ begin
   alter table public.reunioes_eventos enable row level security;
   revoke all on public.reunioes_eventos from public, anon, authenticated;
   grant all on public.reunioes_eventos to service_role;
+  drop trigger if exists reunioes_contato_ativo on public.reunioes_participantes;
+  create trigger reunioes_contato_ativo before insert on public.reunioes_participantes
+    for each row execute function public.fn_reunioes_validar_participacao();
+  drop trigger if exists reunioes_contato_ativo on public.reunioes_convites;
+  create trigger reunioes_contato_ativo before insert on public.reunioes_convites
+    for each row execute function public.fn_reunioes_validar_participacao();
+  drop trigger if exists reunioes_contato_ativo on public.reunioes_mensagens;
+  create trigger reunioes_contato_ativo before insert on public.reunioes_mensagens
+    for each row execute function public.fn_reunioes_validar_participacao();
   create index if not exists reunioes_org_criada on public.reunioes(organization_id,criada_em desc,id);
   create index if not exists reunioes_chat_pagina on public.reunioes_mensagens(organization_id,reuniao_id,id);
   create index if not exists reunioes_convite_sala on public.reunioes_convites(organization_id,reuniao_id);

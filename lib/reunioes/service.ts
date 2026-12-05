@@ -172,6 +172,17 @@ export async function obter(acesso: AcessoReuniao): Promise<Reuniao> {
   if (!r) throw naoEncontrada();
   return r;
 }
+async function contatoDisponivel(r: Reuniao): Promise<boolean> {
+  if (!r.contato_id) return true;
+  return !!(await queryOne(
+    "select id from public.contacts where organization_id=$1 and id=$2 and not is_anonymized limit 1",
+    [r.organization_id, r.contato_id],
+  ));
+}
+async function exigirContatoDisponivel(r: Reuniao) {
+  if (!(await contatoDisponivel(r)))
+    throw new ErroReuniao("forbidden", "O contato desta reunião não está mais disponível.", 403);
+}
 export function podeEncerrar(r: Reuniao, a: AcessoReuniao) {
   return a.administra || (!!a.usuarioId && r.criador_id === a.usuarioId);
 }
@@ -179,7 +190,9 @@ export async function retrato(
   a: AcessoReuniao,
   pagina: { depois?: string; antes?: string } = {},
 ): Promise<RetratoReuniao> {
-  const reuniao = await obter(a);
+  let reuniao = await obter(a);
+  if (!(await contatoDisponivel(reuniao)))
+    reuniao = { ...reuniao, estado: reuniao.estado === "encerrada" ? "encerrada" : "encerrando" };
   const participantes = await query<Participante>(
     "select id,nome,usuario_id,mao_levantada,entrou_em,saiu_em from public.reunioes_participantes where organization_id=$1 and reuniao_id=$2 order by entrou_em limit 100",
     [a.orgId, a.reuniaoId],
@@ -209,6 +222,7 @@ export async function retrato(
 }
 export async function convidar(a: AcessoReuniao) {
   const r = await obter(a);
+  await exigirContatoDisponivel(r);
   if (!podeEncerrar(r, a))
     throw new ErroReuniao("forbidden", "Só o organizador ou a gestão pode criar convites.", 403);
   if (r.estado === "encerrada" || r.estado === "encerrando")
@@ -243,7 +257,7 @@ export async function acessoPorConvite(
     titulo: string;
     estado: Reuniao["estado"];
   }>(
-    `select r.organization_id as "orgId",r.id as "reuniaoId",r.titulo,r.estado from public.reunioes_convites c join public.reunioes r on r.organization_id=c.organization_id and r.id=c.reuniao_id where c.segredo_hash=$1 and c.revogado_em is null and c.expira_em>now() limit 1`,
+    `select r.organization_id as "orgId",r.id as "reuniaoId",r.titulo,r.estado from public.reunioes_convites c join public.reunioes r on r.organization_id=c.organization_id and r.id=c.reuniao_id where c.segredo_hash=$1 and c.revogado_em is null and c.expira_em>now() and not exists(select 1 from public.contacts ct where ct.organization_id=r.organization_id and ct.id=r.contato_id and ct.is_anonymized) limit 1`,
     [hashSegredo(segredo)],
   );
   if (!r) throw naoEncontrada();
@@ -297,6 +311,7 @@ export async function entrar(
       )
     ).rows[0];
     if (!r) throw naoEncontrada();
+    await exigirContatoDisponivel(r);
     if (r.estado === "encerrada" || r.estado === "encerrando")
       throw new ErroReuniao("conflict", "Esta reunião foi encerrada.", 409);
     if (!a.usuarioId && r.estado !== "aberta")
@@ -419,6 +434,7 @@ export async function interagir(
       )
     ).rows[0];
     if (!r) throw naoEncontrada();
+    if (acao !== "sair") await exigirContatoDisponivel(r);
     if (acao !== "sair" && r.estado !== "aberta")
       throw new ErroReuniao("conflict", "Esta reunião não está aberta.", 409);
     const participante = (

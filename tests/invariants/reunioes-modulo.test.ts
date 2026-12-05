@@ -156,4 +156,16 @@ describe("Reuniões: módulo opcional e fronteiras no Postgres real", () => {
       ),
     ).toBe("t");
   });
+  it("contato anonimizado não recebe chat, convite ou participante novos", () => {
+    for (const comando of [
+      `insert into public.reunioes_mensagens(organization_id,reuniao_id,participante_id,chave_cliente,texto) values('${a}','${ra}','${pa}',gen_random_uuid(),'Não pode voltar')`,
+      `insert into public.reunioes_participantes(organization_id,reuniao_id,nome) values('${a}','${ra}','Não pode voltar')`,
+      `insert into public.reunioes_convites(organization_id,reuniao_id,segredo_hash,expira_em) values('${a}','${ra}','hash-novo',now()+interval '1 day')`,
+    ])
+      expect(
+        sql(
+          `select public.fn_lgpd_cascade_redact_contact('${a}','${ca}',gen_random_uuid());${denied(comando, "23503")}`,
+        ),
+      ).toBe("ok");
+  });
 });

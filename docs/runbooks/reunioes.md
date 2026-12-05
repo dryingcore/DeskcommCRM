@@ -22,7 +22,7 @@ pnpm local:up
 
 O primeiro comando gera credenciais em `.env.local` e `.runtime/reunioes/livekit.yaml`, com permissão restrita, e inicia a imagem fixada em `docker-compose.reunioes.yml`. Repetir preserva as chaves. O app precisa ser recriado para carregar as variáveis novas. O script recusa sobrescrever credenciais já configuradas fora desse setup. Portas de sinalização 7880/TCP e mídia 7881/TCP e 7882/UDP ficam em loopback. Abra **http://localhost:3000**. Acesso por IP HTTP na rede local não habilita câmera/microfone no navegador.
 
-O compose é apenas local. Não o use como topologia de produção ou prova de conectividade de convidados pela internet. O webhook local aponta ao app na porta 3000; teste em outra porta deve ajustar apenas o arquivo local em `.runtime`, que não é versionado nem enviado à imagem.
+O compose é apenas local. Não o use como topologia de produção ou prova de conectividade de convidados pela internet. O script conecta o LiveKit à rede da stack existente, por alias interno. O webhook usa `http://app:3000` nessa rede, independente da porta publicada no host. Teste com app fora do Docker deve ajustar apenas o arquivo local em `.runtime`, que não é versionado nem enviado à imagem.
 
 Para o roteiro de aceite, use o app **buildado**, não `next dev`:
 

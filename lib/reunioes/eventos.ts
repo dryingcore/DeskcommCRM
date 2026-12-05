@@ -94,10 +94,26 @@ export async function manterReunioes(requestId: string) {
   );
   if (!existe[0]?.existe) return { apagadas: 0, encerradas: 0 };
   const ligado = await moduloLigado(createAdminClient(), "reunioes");
+  const apagadas = await query<{ organization_id: string; total: string }>(
+    `with podadas as (delete from public.reunioes_mensagens where id in (select m.id from public.reunioes_mensagens m join public.reunioes r on r.organization_id=m.organization_id and r.id=m.reuniao_id left join public.reunioes_config c on c.organization_id=r.organization_id where r.estado='encerrada' and r.encerrada_em<now()-make_interval(days=>coalesce(c.retencao_dias,90)) order by m.id limit 1000) returning organization_id) select organization_id,count(*)::text as total from podadas group by organization_id`,
+  );
+  for (const r of apagadas)
+    void audit({
+      action: "retention.sweep_run",
+      organizationId: r.organization_id,
+      requestId,
+      metadata: { reunioes_mensagens: Number(r.total) },
+    });
+  await query(
+    "delete from public.reunioes_eventos where id in (select id from public.reunioes_eventos where criada_em<now()-interval '7 days' limit 1000)",
+  );
   let encerradas = 0;
-  if (await servidorPronto()) {
+  const abertas = await query<{ existe: boolean }>(
+    "select exists(select 1 from public.reunioes where estado in ('aberta','encerrando')) as existe",
+  );
+  if (abertas[0]?.existe && (await servidorPronto())) {
     const pendentes = await query<Reuniao>(
-      "select r.* from public.reunioes r left join public.reunioes_config c on c.organization_id=r.organization_id join public.organizations o on o.id=r.organization_id where r.estado='encerrando' or (r.estado='aberta' and (not $1 or not coalesce(c.habilitado,false) or not public.fn_org_operante(o.id))) order by r.atividade_em limit 10",
+      "select r.* from public.reunioes r left join public.reunioes_config c on c.organization_id=r.organization_id join public.organizations o on o.id=r.organization_id left join public.contacts ct on ct.organization_id=r.organization_id and ct.id=r.contato_id where r.estado='encerrando' or (r.estado='aberta' and (not $1 or not coalesce(c.habilitado,false) or not public.fn_org_operante(o.id) or coalesce(ct.is_anonymized,false))) order by r.atividade_em limit 10",
       [ligado],
     );
     for (const r of pendentes) {
@@ -142,18 +158,5 @@ export async function manterReunioes(requestId: string) {
     }
     encerradas += ausentes.length;
   }
-  const apagadas = await query<{ organization_id: string; total: string }>(
-    `with podadas as (delete from public.reunioes_mensagens where id in (select m.id from public.reunioes_mensagens m join public.reunioes r on r.organization_id=m.organization_id and r.id=m.reuniao_id left join public.reunioes_config c on c.organization_id=r.organization_id where r.estado='encerrada' and r.encerrada_em<now()-make_interval(days=>coalesce(c.retencao_dias,90)) order by m.id limit 1000) returning organization_id) select organization_id,count(*)::text as total from podadas group by organization_id`,
-  );
-  for (const r of apagadas)
-    void audit({
-      action: "retention.sweep_run",
-      organizationId: r.organization_id,
-      requestId,
-      metadata: { reunioes_mensagens: Number(r.total) },
-    });
-  await query(
-    "delete from public.reunioes_eventos where id in (select id from public.reunioes_eventos where criada_em<now()-interval '7 days' limit 1000)",
-  );
   return { apagadas: apagadas.reduce((n, r) => n + Number(r.total), 0), encerradas };
 }

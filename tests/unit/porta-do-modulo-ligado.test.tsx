@@ -397,7 +397,9 @@ describe("nenhum caminho de menu é escrito à mão", () => {
     // avisa, em vez de o caminho passar a mentir em silêncio.
     const semHub = MODULOS_OPCIONAIS.flatMap((m) =>
       NAV_CATALOG.filter((d) => (d as { modulo?: string }).modulo === m),
-    ).filter((d) => !NAV_GROUPS.find((g) => g.id === d.group)?.hub && !d.sidebar);
+    ).filter(
+      (d) => !NAV_GROUPS.find((g) => g.id === d.group)?.hub && !("sidebar" in d && d.sidebar),
+    );
     expect(semHub.map((d) => d.href)).toEqual([]);
   });
 });

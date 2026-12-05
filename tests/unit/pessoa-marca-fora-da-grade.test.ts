@@ -54,6 +54,14 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: vi.fn(() => true),
 }));
 
+// Esta fixture mede grade/ocupação. Módulos opcionais ficam desligados, sem
+// consultar o Supabase real pelo client administrativo no meio de testes unitários.
+vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
+  moduloLigado: vi.fn(async () => false),
+  moduloLigadoComMemo: vi.fn(async () => false),
+}));
+
 const { alterarAgendamentoHandler, marcarAgendamentoHandler, podeMarcarForaDaGrade } = await import(
   "@/app/api/v1/agenda/agendamentos/_handler"
 );

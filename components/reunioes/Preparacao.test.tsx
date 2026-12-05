@@ -21,7 +21,7 @@ describe("preparação de mídia local", () => {
     render(<Preparacao {...props} />);
     await waitFor(() => expect(enumerar).toHaveBeenCalled());
     expect(capturar).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Câmera desligada", exact: true })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Câmera desligada" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -30,7 +30,7 @@ describe("preparação de mídia local", () => {
     const parar = vi.fn();
     capturar.mockResolvedValue({ getTracks: () => [{ stop: parar }], getAudioTracks: () => [] });
     const tela = render(<Preparacao {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Câmera desligada", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Câmera desligada" }));
     await waitFor(() =>
       expect(capturar).toHaveBeenCalledWith({ audio: false, video: { deviceId: undefined } }),
     );
@@ -47,7 +47,7 @@ describe("preparação de mídia local", () => {
     );
     const parar = vi.fn();
     const tela = render(<Preparacao {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Câmera desligada", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Câmera desligada" }));
     tela.unmount();
     await act(async () =>
       resolver({ getTracks: () => [{ stop: parar }], getAudioTracks: () => [] }),
@@ -58,14 +58,14 @@ describe("preparação de mídia local", () => {
     capturar.mockRejectedValue(new DOMException("Negado", "NotAllowedError"));
     const entrar = vi.fn();
     render(<Preparacao {...props} onEntrar={entrar} />);
-    fireEvent.click(screen.getByRole("button", { name: "Câmera desligada", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Câmera desligada" }));
     await screen.findByRole("alert");
-    expect(screen.getByRole("button", { name: "Entrar na reunião", exact: true })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Câmera ligada", exact: true }));
+    expect(screen.getByRole("button", { name: "Entrar na reunião" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Câmera ligada" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Entrar na reunião", exact: true })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Entrar na reunião" })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Entrar na reunião", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar na reunião" }));
     expect(entrar).toHaveBeenCalledWith("", {
       microfone: false,
       camera: false,
