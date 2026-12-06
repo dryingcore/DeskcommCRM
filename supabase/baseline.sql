@@ -96217,7 +96217,7 @@ do $f$ begin perform public.fn_normalizar_posse_do_public(); end $f$;
 
 notify pgrst, 'reload schema';
 
--- manifest: 9661 - Reuniões opcionais: provisiona salas, participantes, convites e chat com isolamento por organização, histórico e retenção. Sem transcrição ou gravação.
+-- manifest: 9667 - Reuniões opcionais: provisiona salas, participantes, convites e chat com isolamento por organização, histórico e retenção. Sem transcrição ou gravação.
 create or replace function public.fn_reunioes_validar_contato()
 returns trigger language plpgsql set search_path=public,pg_temp as $guard$
 begin
