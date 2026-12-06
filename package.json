@@ -49,7 +49,9 @@
     "curso:capturar": "tsx curso/capturar.ts",
     "curso:jornadas": "tsx curso/capturar-jornadas.ts",
     "curso:montar": "tsx curso/montar.ts",
-    "medir:acervo-waha": "tsx scripts/medir-acervo-waha.ts"
+    "medir:acervo-waha": "tsx scripts/medir-acervo-waha.ts",
+    "reunioes:local": "node scripts/reunioes-local.mjs",
+    "reunioes:qa": "node --env-file-if-exists=.env.local scripts/seed-reunioes-qa.mjs && playwright test --config=playwright.reunioes.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.78",
@@ -112,7 +114,10 @@
     "tailwind-merge": "^3.7.3",
     "web-push": "^4.0.0",
     "ws": "^8.23.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@livekit/components-react": "^2.9.26",
+    "livekit-client": "^2.26.2",
+    "livekit-server-sdk": "^2.20.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

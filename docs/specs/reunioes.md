@@ -1,0 +1,46 @@
+# Reuniões integradas do fork
+
+Destino: módulo nativo opcional `reunioes`, com adaptador LiveKit. Sem instalar, a operação comum continua inteira; a provisionadora da migration 9661 só cria tabelas quando a instalação escolhe o módulo. Jitsi por link continua independente. Transcrição e gravação ficam fora desta entrega.
+
+A instalação conecta o servidor em Administração → Configuração da instalação → Reuniões online. Os valores usam `valorDaInstalacao`: banco primeiro, ambiente como piso; segredos usam o cofre existente. A empresa liga o recurso e escolhe a retenção em Atendimento → Reuniões → Configurar. A tela informa quando falta configuração. São decisões separadas; instalar não ativa empresas automaticamente.
+
+## Autoridade e ciclo
+
+Equipe autenticada lê histórico da própria empresa. Atendente ou superior cria; qualquer membro pode participar. Organizador ou gestão abre a sala, emite/revoga convites e encerra para todos. Administrador configura a empresa. Toda escrita interna aplica `requireSupportWrite`; a organização vem da sessão validada por `requireRole`, nunca do corpo.
+
+O menu do Inbox abre as reuniões vinculadas ao contato. A criação verifica contato da mesma empresa, não anonimizado, também no banco. Se o resolvedor canônico encontra um negócio aberto, a criação registra `meeting_created` na timeline desse negócio na mesma instrução SQL. Sem negócio resolvido, o vínculo aparece na lista de reuniões do contato e a auditoria continua disponível.
+
+Estados: `planejada` → `aberta` → `encerrando` → `encerrada`. Entrada e fechamento serializam pela linha da reunião. O estado `encerrando` é persistido antes da chamada remota, bloqueia novos tokens e permite repetir o encerramento. A lista oferece Concluir encerramento; o cron também retoma. Fechar uma reunião planejada não depende da mídia. Uma sala vazia termina pelo servidor; uma reunião encerrada não reabre: cria-se outra reunião.
+
+O servidor precisa desabilitar criação automática de salas. O CRM cria explicitamente e emite JWT de três minutos, limitado ao nome aleatório da sala e ao UUID do participante, sem `roomCreate` nem atualização de identidade. Nome de sala não é reutilizado entre reuniões. O identificador do evento LiveKit é opaco (`EV_...`), separado dos UUIDs do domínio. Webhooks verificam assinatura e checksum do corpo original; recibo por ID, SID da sala e relógio do evento impedem duplicação e eventos de outra encarnação. Falta de webhook é reconciliada pelo cron após dez minutos.
+
+## Convidados e privacidade
+
+Convites têm 256 bits aleatórios no path, validade de sete dias e apenas SHA-256 no banco. Nada envia o convite automaticamente a terceiros: a pessoa copia o link. Entrada externa exige nome e gera sessão de doze horas em cookie HttpOnly, SameSite=Strict, limitado ao caminho daquele convite. O servidor decide reunião e autor pela sessão; Origin e limites por IP/convite protegem as escritas públicas. Convidado aguarda a abertura pelo organizador.
+
+Quem tem o link e uma sessão de participante pode ler o chat da reunião, inclusive mensagens anteriores à sua entrada. A preparação informa a persistência do histórico. Convidado não recebe IDs de contato ou propriedade da empresa. Convite revogado ou vencido e empresa desativada/suspensa bloqueiam consultas e emissão de credenciais novas. O cliente sai ao receber 401/403/404. O cron, a cada cinco minutos, também remove conexões com associação revogada ou convite indisponível, e encerra salas desativadas, inclusive depois da desinstalação lógica do módulo. Esse prazo é o limite de revogação de uma conexão de mídia já estabelecida, sujeito à disponibilidade do servidor.
+
+Tabelas têm organização obrigatória, RLS e FKs entre reunião, participante e mensagem. A sessão autenticada lê somente reuniões, configuração e chat da própria empresa. Participantes, convites e recibos de evento são exclusivos do servidor e chegam pela API autorizada; hashes não são expostos por PostgREST. Escrita passa pelo servidor e filtra organização. A cascata LGPD redige título, nomes e mensagens das reuniões ligadas ao contato. Depois da anonimização, novos participantes, convites e mensagens desse encontro são recusados também no banco; o cron encerra a mídia remanescente. A retenção remove mensagens em lotes de mil após o prazo contado do encerramento; não remove automaticamente participantes ou auditoria. O expurgo ocorre antes das chamadas de mídia, inclusive se o LiveKit estiver fora do ar. O cron roda também para empresas desativadas e registra o expurgo por empresa.
+
+## Interação e recuperação
+
+Prévia usa mídia local efêmera: não pede token, não entra numa sala e encerra capturas ao desmontar, inclusive respostas atrasadas. Dispositivos começam desligados. A sala oferece câmera, microfone, tela compartilhada, seleção de entrada, grade/destaque, tela cheia, chat e participantes em painéis. A reentrada começa com mídia desligada; a reconexão da sessão usa o ciclo de tracks do SDK e revalida a entrada no CRM sem reaplicar escolhas antigas de mídia.
+
+Chat usa banco, chave idempotente por participante e paginação por bigint. Sinais confiáveis do LiveKit antecipam a atualização; consulta a cada cinco segundos recupera sinais perdidos. Carregar mensagens anteriores é independente do cursor de novas mensagens. Texto é renderizado como texto, sem HTML. Reações usam canal não confiável, enum fechado, identidade do participante LiveKit e duração medida no receptor; a carga não pode escolher remetente ou duração. Mão levantada é persistida.
+
+REST interno: `/api/v1/reunioes` (GET/POST), `/configuracao` (GET/PATCH), `/:id` (GET) e POST `/:id/{entrar,convites,revogar,encerrar,mensagens,mao,sair}`. Listagem usa cursor opaco assinado e desempate por UUID. Chat recebe `antes` ou `depois` como ID decimal. Público: `/api/public/reunioes/:convite`, GET `estado`, POST `entrar`, `mensagens`, `mao`, `sair`. Webhook: POST `/api/v1/webhooks/reunioes`; manutenção: GET/POST `/api/v1/cron/reunioes`, com segredo canônico de cron.
+
+## Living System Checklist
+
+1. Entrada: equipe pela sessão do CRM; convidado pelo convite e cookie; eventos pela assinatura LiveKit.
+2. Saída: `SalaReuniao`/`ListaReunioes`, histórico, timeline de negócio resolvido e adaptador de mídia.
+3. Registro: ações `reunioes.*` em `api_audit_log`; chat e presença nas tabelas do módulo.
+4. Visibilidade: painéis da chamada, diálogo Histórico, lista por contato e auditoria existente.
+5. Porta: `NAV_CATALOG` em Atendimento; menu do Inbox para o contato; convite público separado.
+6. Anti-morte: encerramento pendente visível e repetível; cron retoma fechamento e reconcilia salas ausentes. Reunião não envia follow-up automaticamente: o encerramento é explícito e não cria uma demanda comercial.
+7. Configuração: cofre da instalação, instalação do módulo e configuração da empresa, com estado de falta na tela.
+8. Continuidade: contexto preservado no contato/negócio, chat acessível à equipe; esta entrega não chama a IA nem promete transcrição ou resumo automático.
+9. Retorno: falha de rede mantém encerramento pendente; retry e cron alteram o estado; o chat recupera mensagens pelo cursor. Não há decisão automática de atendimento ou avaliação da conversa.
+10. Mapa: `docs/architecture/reunioes.architecture.json`, com entradas e saídas concretas.
+
+A entrada no inventário de prova dos módulos acrescenta as seis tabelas à mesma régua de RLS, sem remover ou enfraquecer as asserções existentes.

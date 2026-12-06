@@ -57,6 +57,11 @@ export {
   // videochamada (#2440): ícone de câmera, não Video (que no Phosphor é a
   // janela de player) — junto do Phone do DialButton, a família é a mesma.
   VideoCamera,
+  VideoCameraSlash,
+  HandPalm,
+  SpeakerHigh,
+  MonitorArrowUp,
+  PushPin,
   List,
   Bell,
   BellSlash,
@@ -64,6 +69,11 @@ export {
   EnvelopeSimple,
   PaperPlaneTilt,
   Smiley,
+  ThumbsUp,
+  HandsClapping,
+  Heart,
+  Confetti,
+  SmileyWink,
   Fire,
   Voicemail,
   Waveform,
