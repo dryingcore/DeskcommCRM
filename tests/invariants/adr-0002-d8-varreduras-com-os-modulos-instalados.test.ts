@@ -154,6 +154,32 @@ beforeAll(() => {
  * arquivo tem de EXISTIR: exceção que aponta para teste que sumiu não prova nada.
  */
 const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao: string }> = {
+  // Reuniões entra na mesma varredura dos módulos existentes. A régua fica
+  // intacta; a prova própria semeia duas empresas e confere leitura e recusas.
+  reunioes: {
+    arquivo: "tests/invariants/reunioes-modulo.test.ts",
+    razao: "JWT de A lê a reunião de A, não a de B, e a sessão não consegue escrever diretamente.",
+  },
+  reunioes_config: {
+    arquivo: "tests/invariants/reunioes-modulo.test.ts",
+    razao: "Duas configurações semeadas: JWT de A lê exatamente a própria empresa e não escreve.",
+  },
+  reunioes_participantes: {
+    arquivo: "tests/invariants/reunioes-modulo.test.ts",
+    razao: "Dados e hashes de participante ficam no servidor: anon e authenticated não leem nem o identificador.",
+  },
+  reunioes_mensagens: {
+    arquivo: "tests/invariants/reunioes-modulo.test.ts",
+    razao: "Mensagens semeadas em A e B: JWT de A lê apenas a mensagem da própria empresa; FK recusa cruzamento.",
+  },
+  reunioes_convites: {
+    arquivo: "tests/invariants/reunioes-modulo.test.ts",
+    razao: "Convites são exclusivos do servidor: anon e authenticated recebem permission denied para o hash.",
+  },
+  reunioes_eventos: {
+    arquivo: "tests/invariants/reunioes-modulo.test.ts",
+    razao: "Recibos assinados pertencem ao servidor: a sessão não consulta nem altera o identificador externo.",
+  },
   amigo_connections: {
     arquivo: "tests/invariants/amigo-modulo.test.ts",
     razao:

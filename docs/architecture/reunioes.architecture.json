@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Reuniões integradas do fork",
+    "title": "Reuniões integradas",
     "subtitle": "CRM, convidados, mídia e histórico com isolamento por empresa",
     "output": "reunioes.html",
     "quality_profile": "standard"
@@ -29,13 +29,7 @@
       "label": "externo"
     }
   ],
-  "mainPath": [
-    "crm",
-    "auth",
-    "service",
-    "db",
-    "history"
-  ],
+  "mainPath": ["crm", "auth", "service", "db", "history"],
   "nodes": [
     {
       "id": "crm",

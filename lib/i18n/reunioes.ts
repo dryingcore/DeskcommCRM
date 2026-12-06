@@ -1,4 +1,7 @@
 export const TEXTOS_REUNIOES = {
+  "Converse com a equipe e convidados e consulte o histórico do encontro.": {
+    es: "Conversa con el equipo e invitados y consulta el historial de la reunión.",
+  },
   "Encontros com equipe e convidados, chat e interações dentro do CRM.": {
     es: "Reuniones con el equipo e invitados, chat e interacciones dentro del CRM.",
   },

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("Rode pnpm test:db");
 const migration = readFileSync(
-  "supabase/migrations/20261205173000_9659_reunioes_modulo_opcional.sql",
+  "supabase/migrations/20261206215022_9667_reunioes_modulo_opcional.sql",
   "utf8",
 );
 const a = "dc001122-0000-4000-8000-000000000001",
@@ -51,6 +51,7 @@ const fixtures = `
 select public.fn_reunioes_provisionar();
 insert into public.modulos_instalados(modulo,estado) values('reunioes','ativo') on conflict(modulo) do update set estado='ativo';
 insert into public.organizations(id,slug,legal_name,display_name) values('${a}','reunioes-test-a','A','A'),('${b}','reunioes-test-b','B','B');
+insert into public.reunioes_config(organization_id) values('${a}'),('${b}');
 insert into auth.users(id,email) values('${u}','reunioes@invariant.test');
 insert into public.user_organizations(user_id,organization_id,role,accepted_at) values('${u}','${a}','viewer',now());
 insert into public.contacts(id,organization_id,name) values('${ca}','${a}','Contato A'),('${cb}','${b}','Contato B');
@@ -75,7 +76,7 @@ describe("Reuniões: módulo opcional e fronteiras no Postgres real", () => {
   it("a configuração começa desativada", () =>
     expect(
       sql(
-        `insert into public.reunioes_config(organization_id) values('${a}'); select not habilitado and retencao_dias=90 from public.reunioes_config where organization_id='${a}';`,
+        `select not habilitado and retencao_dias=90 from public.reunioes_config where organization_id='${a}';`,
       ),
     ).toBe("t"));
   for (const role of ["anon", "authenticated"]) {
@@ -93,6 +94,12 @@ describe("Reuniões: módulo opcional e fronteiras no Postgres real", () => {
           `set local role ${role};${denied("perform sessao_hash from public.reunioes_participantes")}`,
         ),
       ).toBe("ok");
+      expect(
+        sql(`set local role ${role};${denied("perform id from public.reunioes_participantes")}`),
+      ).toBe("ok");
+      expect(
+        sql(`set local role ${role};${denied("perform id from public.reunioes_eventos")}`),
+      ).toBe("ok");
     });
   }
   it("RLS lê apenas a empresa atual e não permite escrita direta", () => {
@@ -103,6 +110,11 @@ describe("Reuniões: módulo opcional e fronteiras no Postgres real", () => {
       ),
     ).toBe("t");
     expect(sql(`${asUser}select count(*)=1 from public.reunioes_mensagens;`)).toBe("t");
+    expect(
+      sql(
+        `${asUser}select count(*)=1 and bool_and(organization_id='${a}'::uuid) from public.reunioes_config;`,
+      ),
+    ).toBe("t");
     expect(
       sql(`${asUser}${denied(`update public.reunioes set titulo='Intrusão' where id='${ra}'`)}`),
     ).toBe("ok");

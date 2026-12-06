@@ -1,6 +1,6 @@
 # Reuniões integradas do fork
 
-Destino: módulo nativo opcional `reunioes`, com adaptador LiveKit. Sem instalar, a operação comum continua inteira; a provisionadora da migration 9659 só cria tabelas quando a instalação escolhe o módulo. Jitsi por link continua independente. Transcrição e gravação ficam fora desta entrega.
+Destino: módulo nativo opcional `reunioes`, com adaptador LiveKit. Sem instalar, a operação comum continua inteira; a provisionadora da migration 9667 só cria tabelas quando a instalação escolhe o módulo. Jitsi por link continua independente. Transcrição e gravação ficam fora desta entrega.
 
 A instalação conecta o servidor em Administração → Configuração da instalação → Reuniões online. Os valores usam `valorDaInstalacao`: banco primeiro, ambiente como piso; segredos usam o cofre existente. A empresa liga o recurso e escolhe a retenção em Atendimento → Reuniões → Configurar. A tela informa quando falta configuração. São decisões separadas; instalar não ativa empresas automaticamente.
 
@@ -20,7 +20,7 @@ Convites têm 256 bits aleatórios no path, validade de sete dias e apenas SHA-2
 
 Quem tem o link e uma sessão de participante pode ler o chat da reunião, inclusive mensagens anteriores à sua entrada. A preparação informa a persistência do histórico. Convidado não recebe IDs de contato ou propriedade da empresa. Convite revogado ou vencido e empresa desativada/suspensa bloqueiam consultas e emissão de credenciais novas. O cliente sai ao receber 401/403/404. O cron, a cada cinco minutos, também remove conexões com associação revogada ou convite indisponível, e encerra salas desativadas, inclusive depois da desinstalação lógica do módulo. Esse prazo é o limite de revogação de uma conexão de mídia já estabelecida, sujeito à disponibilidade do servidor.
 
-Tabelas têm organização obrigatória, RLS e FKs entre reunião, participante e mensagem. A sessão autenticada só lê colunas permitidas; hashes e convites não são expostos por PostgREST. Escrita passa pelo servidor e filtra organização. A cascata LGPD redige título, nomes e mensagens das reuniões ligadas ao contato. Depois da anonimização, novos participantes, convites e mensagens desse encontro são recusados também no banco; o cron encerra a mídia remanescente. A retenção remove mensagens em lotes de mil após o prazo contado do encerramento; não remove automaticamente participantes ou auditoria. O expurgo ocorre antes das chamadas de mídia, inclusive se o LiveKit estiver fora do ar. O cron roda também para empresas desativadas e registra o expurgo por empresa.
+Tabelas têm organização obrigatória, RLS e FKs entre reunião, participante e mensagem. A sessão autenticada lê somente reuniões, configuração e chat da própria empresa. Participantes, convites e recibos de evento são exclusivos do servidor e chegam pela API autorizada; hashes não são expostos por PostgREST. Escrita passa pelo servidor e filtra organização. A cascata LGPD redige título, nomes e mensagens das reuniões ligadas ao contato. Depois da anonimização, novos participantes, convites e mensagens desse encontro são recusados também no banco; o cron encerra a mídia remanescente. A retenção remove mensagens em lotes de mil após o prazo contado do encerramento; não remove automaticamente participantes ou auditoria. O expurgo ocorre antes das chamadas de mídia, inclusive se o LiveKit estiver fora do ar. O cron roda também para empresas desativadas e registra o expurgo por empresa.
 
 ## Interação e recuperação
 
@@ -42,3 +42,9 @@ REST interno: `/api/v1/reunioes` (GET/POST), `/configuracao` (GET/PATCH), `/:id`
 8. Continuidade: contexto preservado no contato/negócio, chat acessível à equipe; esta entrega não chama a IA nem promete transcrição ou resumo automático.
 9. Retorno: falha de rede mantém encerramento pendente; retry e cron alteram o estado; o chat recupera mensagens pelo cursor. Não há decisão automática de atendimento ou avaliação da conversa.
 10. Mapa: `docs/architecture/reunioes.architecture.json`, com entradas e saídas concretas.
+
+A entrada no inventário de prova dos módulos acrescenta as seis tabelas à mesma régua de RLS, sem remover ou enfraquecer as asserções existentes.
+
+## Histórico da distribuição própria
+
+A migration privada `20261205173000_9659_reunioes_modulo_opcional.sql`, aplicada antes da atualização do fork, permanece sem alterações em `supabase/legacy-fork/`. Ela foi arquivada para não disputar o número 9659 com a migration oficial de conversas arquivadas. O histórico Git conserva o caminho original. A instalação e a atualização usam o baseline atual e a provisionadora da migration 9667; as tabelas e os dados existentes são preservados por DDL idempotente. Este arquivo histórico não faz parte da contribuição ao projeto original.

@@ -44,6 +44,11 @@ const ORDEM: readonly {
     },
   },
   {
+    grupo: "integracao",
+    titulo: "Reuniões online",
+    resumo: "Conecte o servidor LiveKit para receber equipe e convidados no CRM.",
+  },
+  {
     grupo: "seguranca",
     titulo: "Segurança e privacidade",
     resumo: "Contatos obrigatórios e as chaves que protegem o que está guardado.",

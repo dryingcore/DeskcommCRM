@@ -28,7 +28,9 @@ const DOIS = [
 describe("grupo Módulos gerado: sem módulo, nada muda", () => {
   for (const { platform, role } of PAPEIS) {
     it(`sidebarGroups idêntico com lista vazia ou ausente (${role ?? "plataforma"})`, () => {
-      const sem = sidebarGroups(platform, role);
+      // Mantém os módulos nativos iguais dos dois lados: este caso varia
+      // somente a lista de módulos conectados, o último argumento.
+      const sem = sidebarGroups(platform, role, undefined, [], []);
       expect(sidebarGroups(platform, role, undefined, [], [], [])).toEqual(sem);
       expect(sidebarGroups(platform, role, undefined, [], [], undefined)).toEqual(sem);
       expect(sem.some((g) => g.group.id === "modulos")).toBe(false);
@@ -49,7 +51,7 @@ describe("grupo Módulos gerado: sem módulo, nada muda", () => {
 
 describe("grupo Módulos gerado: com módulos", () => {
   it("aparece um grupo Módulos com um item /app/m/<slug> por módulo, e o resto fica igual", () => {
-    const base = sidebarGroups(false, "viewer");
+    const base = sidebarGroups(false, "viewer", undefined, [], []);
     const com = sidebarGroups(false, "viewer", undefined, [], [], DOIS);
     expect(com.slice(0, base.length)).toEqual(base);
     const g = com.find((x) => x.group.id === "modulos");
