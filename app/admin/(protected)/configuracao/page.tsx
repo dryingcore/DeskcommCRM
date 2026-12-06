@@ -30,11 +30,6 @@ const ORDEM: readonly {
   ponteiro?: { href: string; texto: string };
 }[] = [
   {
-    grupo: "integracao",
-    titulo: "Reuniões online",
-    resumo: "Conecte o servidor LiveKit para receber equipe e convidados no CRM.",
-  },
-  {
     grupo: "email",
     titulo: "E-mail",
     resumo: "Sem isto o sistema não envia convite para a equipe nem recuperação de senha.",
