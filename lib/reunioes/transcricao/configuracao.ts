@@ -21,14 +21,13 @@ interface Linha extends OpcoesStt {
 }
 const padrao = opcoesSttSchema.parse({ provedor: "deepgram" });
 async function daInstalacao(): Promise<CredencialStt | null> {
-  const nomes = [
-    "REUNIOES_STT_PROVEDOR",
-    "REUNIOES_STT_MODELO",
-    "REUNIOES_STT_IDIOMA",
-    "REUNIOES_STT_REGIAO",
-    "REUNIOES_STT_API_KEY",
-  ];
-  const valores = await Promise.all(nomes.map((n) => valorDaInstalacao(n)));
+  const valores = await Promise.all([
+    valorDaInstalacao("REUNIOES_STT_PROVEDOR"),
+    valorDaInstalacao("REUNIOES_STT_MODELO"),
+    valorDaInstalacao("REUNIOES_STT_IDIOMA"),
+    valorDaInstalacao("REUNIOES_STT_REGIAO"),
+    valorDaInstalacao("REUNIOES_STT_API_KEY"),
+  ]);
   const opcoes = opcoesSttSchema.safeParse({
     provedor: valores[0]?.valor || "deepgram",
     modelo: valores[1]?.valor || "nova-3",

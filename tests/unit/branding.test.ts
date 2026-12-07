@@ -1102,6 +1102,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "painel onde o usuário gera a PRÓPRIA chave da OpenAI. O endereço é do fornecedor e é a informação que a tela tem de dar — mandar para outro lugar seria pior.",
   },
+  "console.deepgram.com": {
+    categoria: "CONSOLE",
+    motivo:
+      "painel onde a empresa gera a própria chave do serviço cloud de transcrição. O link de ConfiguracaoTranscricao aponta ao fornecedor; não identifica a marca da instalação.",
+  },
   "console.anthropic.com": {
     categoria: "CONSOLE",
     motivo: "painel de chaves da Anthropic. Mesmo caso: é de onde a credencial do usuário sai.",
@@ -1483,6 +1488,8 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // apenas `api.openai.com` no fluxo SIWC.
       "chatgpt.com",
       "console.anthropic.com",
+      // Painel do provedor STT: a empresa cria a chave que conecta pela tela.
+      "console.deepgram.com",
       // Decisão escrita: é o painel de chaves do Jev, o mesmo caso dos outros
       // CONSOLE — o link "Onde pegar a chave" da tela de Credenciais.
       "console.typesafe.ai",
