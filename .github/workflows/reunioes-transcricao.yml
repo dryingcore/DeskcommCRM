@@ -32,8 +32,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pnpm test:db tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
-      - name: Kit self-host
-        run: pnpm test:shell
+      # A suíte completa do kit permanece nas partes 9/10 do ci.yml.
+      # Aqui validamos o overlay novo e a imagem publicada, sem repetir toda a suíte.
+      - name: Modelo Compose da transcrição
+        run: docker compose --env-file /dev/null -f docker-compose.transcricao.yml config --quiet
   imagens:
     if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar
