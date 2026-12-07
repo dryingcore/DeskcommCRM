@@ -492,7 +492,10 @@ export function ListaReunioes({
                   )}
                   <Historico mensagens={historico.mensagens} />
                   {selecionada && (
-                    <HistoricoTranscricao base={`/api/v1/reunioes/${selecionada.id}`} />
+                    <HistoricoTranscricao
+                      key={selecionada.id}
+                      base={`/api/v1/reunioes/${selecionada.id}`}
+                    />
                   )}
                   {historico.pode_encerrar && selecionada?.estado !== "encerrada" && (
                     <Button

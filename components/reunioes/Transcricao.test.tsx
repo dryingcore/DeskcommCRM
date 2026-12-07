@@ -77,19 +77,37 @@ describe("Painel de transcrição", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Abra o painel");
   });
   it("poll usa cursor sem perder falas anteriores", async () => {
-    m.chamar.mockResolvedValue(dados);
+    const fala = (id: string, texto: string) => ({
+      id,
+      texto,
+      sessao_id: "sessao",
+      participante_id: "p",
+      nome: "Pessoa",
+      inicio_em: "2026-12-06T10:00:00Z",
+      fim_em: "2026-12-06T10:00:01Z",
+    });
+    m.chamar
+      .mockResolvedValueOnce({ ...dados, trechos: [fala("1", "Primeira fala")] })
+      .mockResolvedValueOnce({ ...dados, trechos: [fala("2", "Segunda fala")] });
     function Harness() {
       const e = useTranscricao("/api/v1/reunioes/a", false);
-      return <PainelTranscricao estado={e} />;
+      return (
+        <>
+          <button onClick={() => void e.recarregar()}>Atualizar falas</button>
+          <PainelTranscricao estado={e} />
+        </>
+      );
     }
     render(<Harness />);
-    await waitFor(() =>
-      expect(m.chamar).toHaveBeenCalledWith(
-        "/api/v1/reunioes/a",
-        "/transcricao",
-        undefined,
-        expect.any(AbortSignal),
-      ),
+    await screen.findByText("Primeira fala");
+    fireEvent.click(screen.getByRole("button", { name: "Atualizar falas" }));
+    await screen.findByText("Segunda fala");
+    expect(screen.getByText("Primeira fala")).toBeVisible();
+    expect(m.chamar).toHaveBeenLastCalledWith(
+      "/api/v1/reunioes/a",
+      "/transcricao?depois=1",
+      undefined,
+      undefined,
     );
   });
 });
