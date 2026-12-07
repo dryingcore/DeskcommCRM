@@ -20,7 +20,7 @@ jobs:
       - uses: ./.github/actions/preparar-node
         timeout-minutes: 5
       - name: Adapter cloud e limites de áudio
-        run: node workers/reunioes-transcricao/provedores.node-test.mjs
+        run: pnpm --dir workers/reunioes-transcricao test
       - name: Tipos
         run: pnpm typecheck
         env:

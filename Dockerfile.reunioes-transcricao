@@ -3,7 +3,7 @@ WORKDIR /app/workers/reunioes-transcricao
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 COPY workers/reunioes-transcricao/package.json workers/reunioes-transcricao/pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile
-COPY workers/reunioes-transcricao/main.mjs workers/reunioes-transcricao/provedores.mjs ./
+COPY workers/reunioes-transcricao/main.mjs workers/reunioes-transcricao/provedores.mjs workers/reunioes-transcricao/sessao.mjs ./
 COPY lib/reunioes/transcricao/provedores.json /app/lib/reunioes/transcricao/provedores.json
 ENV NODE_ENV=production NODE_OPTIONS=--max-old-space-size=256
 USER node
