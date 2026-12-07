@@ -1,5 +1,8 @@
 export const TEXTOS_REUNIOES = {
-  "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat e a transcrição das reuniões encerradas.": {es:"Activa la función para esta empresa y elige cuánto tiempo guardar el chat y la transcripción de las reuniones finalizadas."},
+  "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat e a transcrição das reuniões encerradas.":
+    {
+      es: "Activa la función para esta empresa y elige cuánto tiempo guardar el chat y la transcripción de las reuniones finalizadas.",
+    },
   Transcrição: { es: "Transcripción" },
   "Conectar transcrição": { es: "Conectar transcripción" },
   "Permitir transcrição nesta empresa": { es: "Permitir transcripción en esta empresa" },

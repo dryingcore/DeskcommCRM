@@ -1,5 +1,6 @@
 name: Reuniões — transcrição cloud do fork
 on:
+  workflow_call:
   push:
     branches: [custom, feat/reunioes-transcricao-cloud]
   pull_request:
@@ -34,7 +35,7 @@ jobs:
       - name: Kit self-host
         run: pnpm test:shell
   imagens:
-    if: github.repository == 'dryingcore/DeskcommCRM' && github.event_name == 'push'
+    if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar
     runs-on: ubuntu-latest
     timeout-minutes: 50
