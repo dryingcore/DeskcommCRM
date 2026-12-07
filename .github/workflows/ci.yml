@@ -1,7 +1,6 @@
 name: ci
 
 on:
-  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -887,11 +886,3 @@ jobs:
           # reprovando derruba o check obrigatório. `skipped` também reprova, de
           # propósito — perna pulada não mediu nada.
           [ "$MAJORS" = "success" ]
-
-  transcricao-cloud-manual:
-    if: github.repository == 'dryingcore/DeskcommCRM' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/reunioes-transcricao-cloud'
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/reunioes-transcricao.yml
-    secrets: inherit

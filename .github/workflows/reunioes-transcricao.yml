@@ -1,6 +1,6 @@
 name: Reuniões — transcrição cloud do fork
 on:
-  workflow_call:
+  workflow_dispatch:
   push:
     branches: [custom, feat/reunioes-transcricao-cloud]
   pull_request:
@@ -10,24 +10,21 @@ permissions:
 jobs:
   validar:
     if: github.repository == 'dryingcore/DeskcommCRM'
+    concurrency:
+      group: ${{ github.workflow }}-stt-validar-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9.15.9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/preparar-node
+        timeout-minutes: 5
       - name: Adapter cloud e limites de áudio
         run: node workers/reunioes-transcricao/provedores.node-test.mjs
       - name: Tipos
         run: pnpm typecheck
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Regressões de reuniões e credenciais
         run: pnpm exec vitest run lib/reunioes components/reunioes --maxWorkers=2 --no-file-parallelism
       - name: RLS, LGPD e atualização idempotente do módulo
@@ -37,6 +34,9 @@ jobs:
   imagens:
     if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar
+    concurrency:
+      group: ${{ github.workflow }}-stt-imagens-${{ matrix.imagem }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:

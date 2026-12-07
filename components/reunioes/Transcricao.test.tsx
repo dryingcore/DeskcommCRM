@@ -28,13 +28,13 @@ describe("Painel de transcrição", () => {
   it("organizador confirma o envio cloud antes de iniciar", async () => {
     const e = estado(dados);
     render(<PainelTranscricao estado={e} />);
-    fireEvent.click(screen.getByRole("button", { name: "Iniciar transcrição", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar transcrição" }));
     expect(e.controlar).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "O áudio dos microfones será enviado ao provedor cloud conectado.",
     );
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Iniciar transcrição", exact: true }).at(-1)!,
+      screen.getAllByRole("button", { name: "Iniciar transcrição" }).at(-1)!,
     );
     await waitFor(() => expect(e.controlar).toHaveBeenCalledWith("iniciar"));
   });

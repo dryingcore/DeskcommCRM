@@ -40,7 +40,7 @@ O comando cria uma empresa e duas contas sintéticas no Supabase local, instala 
 - **Chat temporariamente desatualizado**: o aviso some quando uma consulta volta a funcionar. Sinais de mídia não substituem o banco; mensagens confirmadas voltam pelo cursor.
 - **Convite deixou de valer**: pedir um link novo ao organizador. Revogação de mídia ativa é reforçada pelo cron em até uma rodada; não é uma revogação instantânea de JWT já emitido.
 - **Mídia funciona no localhost mas falha em outra rede**: validar HTTPS/WSS, ICE e TURN com dispositivos e redes reais. O teste local não cobre Safari/iOS, Firefox, Android, firewall corporativo ou qualidade de áudio em hardware real.
-- **Retenção**: remove o texto do chat vencido; participantes e auditoria permanecem. Não configura gravação, transcrição nem envio de resumo.
+- **Retenção**: remove o texto do chat e da transcrição vencidos; participantes e auditoria permanecem. Não configura gravação nem envio de resumo.
 
 O cron `/api/v1/cron/reunioes` usa o segredo existente do scheduler e aparece no crontab distribuído. Sem tabelas, sai sem efeito. Desinstalar/desativar não apaga histórico. A especificação de acesso, persistência e privacidade está em [Reuniões integradas](../specs/reunioes.md).
 
