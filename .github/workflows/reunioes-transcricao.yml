@@ -21,6 +21,10 @@ jobs:
         timeout-minutes: 5
       - name: Adapter cloud e limites de áudio
         run: pnpm --dir workers/reunioes-transcricao test
+      - name: Lint do módulo e serviço de transcrição
+        run: pnpm exec eslint lib/reunioes components/reunioes workers/reunioes-transcricao
+        env:
+          NODE_OPTIONS: --max-old-space-size=512
       - name: Tipos
         run: pnpm typecheck
         env:

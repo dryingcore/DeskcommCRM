@@ -8,8 +8,8 @@ function preparar(autorizado = true, revogarAoConectar = false) {
   const signal = new AbortController(),
     adapters = [],
     streams = [];
-  let room,
-    sequencia = 0,
+  const salas = [];
+  let sequencia = 0,
     soltarAntiga;
   const fimAntiga = new Promise((resolve) => {
     soltarAntiga = resolve;
@@ -26,7 +26,7 @@ function preparar(autorizado = true, revogarAoConectar = false) {
       this.subscribed = valor;
       if (valor) {
         this.track = { id: ++sequencia, kind: "audio" };
-        room.emit("subscribed", this.track, this, participante);
+        salas[0].emit("subscribed", this.track, this, participante);
       }
     },
   };
@@ -35,7 +35,7 @@ function preparar(autorizado = true, revogarAoConectar = false) {
     remoteParticipants = new Map([["pessoa", participante]]);
     constructor() {
       super();
-      room = this;
+      salas.push(this);
     }
     async connect() {
       this.emit("published", pub, participante);
@@ -100,7 +100,7 @@ function preparar(autorizado = true, revogarAoConectar = false) {
     },
     { rtc, api, abrir, signal: signal.signal, log: () => {}, pulsoMs: 100000 },
   );
-  return { trabalho, signal, pub, participante, adapters, streams, room: () => room, soltarAntiga };
+  return { trabalho, signal, pub, participante, adapters, streams, room: () => salas[0], soltarAntiga };
 }
 test("mic desligado e religado: fechamento atrasado da faixa antiga preserva a nova", async () => {
   const x = preparar();
