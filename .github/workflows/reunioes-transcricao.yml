@@ -28,6 +28,9 @@ jobs:
       - name: Regressões de reuniões e credenciais
         run: pnpm exec vitest run lib/reunioes components/reunioes --maxWorkers=2 --no-file-parallelism
       - name: RLS, LGPD e atualização idempotente do módulo
+        # O kit consulta a release do projeto pai quando o fork não tem release.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: pnpm test:db tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
       - name: Kit self-host
         run: pnpm test:shell
@@ -46,10 +49,10 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - dockerfile: Dockerfile
-            imagem: deskcommcrm-app
           - dockerfile: Dockerfile.reunioes-transcricao
             imagem: deskcommcrm-transcricao
+          - dockerfile: Dockerfile
+            imagem: deskcommcrm-app
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -70,3 +73,22 @@ jobs:
             ${{ github.ref == 'refs/heads/custom' && format('ghcr.io/dryingcore/{0}:custom', matrix.imagem) || format('ghcr.io/dryingcore/{0}:transcricao-preview', matrix.imagem) }}
           cache-from: type=gha,scope=${{ matrix.imagem }}
           cache-to: type=gha,mode=max,scope=${{ matrix.imagem }}
+      - name: Provar inicialização e encerramento do serviço STT
+        if: matrix.imagem == 'deskcommcrm-transcricao'
+        run: |
+          set -euo pipefail
+          docker run -d --name stt-smoke --memory=384m --cpus=1 --network=none \
+            -e REUNIOES_TRANSCRICAO_ENABLED=false \
+            ghcr.io/dryingcore/deskcommcrm-transcricao:${{ github.sha }}
+          trap 'docker rm -f stt-smoke >/dev/null 2>&1 || true' EXIT
+          pronto=0
+          for tentativa in $(seq 1 15); do
+            if docker exec stt-smoke node -e "fetch('http://127.0.0.1:8788').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              pronto=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$pronto" != 1 ]; then docker logs stt-smoke; exit 1; fi
+          docker stop --time 10 stt-smoke >/dev/null
+          [ "$(docker inspect -f '{{.State.ExitCode}}' stt-smoke)" = 0 ]
