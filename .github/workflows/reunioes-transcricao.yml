@@ -1,0 +1,71 @@
+name: Reuniões — transcrição cloud do fork
+on:
+  push:
+    branches: [custom, feat/reunioes-transcricao-cloud]
+  pull_request:
+    branches: [custom]
+permissions:
+  contents: read
+jobs:
+  validar:
+    if: github.repository == 'dryingcore/DeskcommCRM'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Adapter cloud e limites de áudio
+        run: node workers/reunioes-transcricao/provedores.node-test.mjs
+      - name: Tipos
+        run: pnpm typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: Regressões de reuniões e credenciais
+        run: pnpm exec vitest run lib/reunioes components/reunioes --maxWorkers=2 --no-file-parallelism
+      - name: RLS, LGPD e atualização idempotente do módulo
+        run: pnpm test:db tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
+      - name: Kit self-host
+        run: pnpm test:shell
+  imagens:
+    if: github.repository == 'dryingcore/DeskcommCRM' && github.event_name == 'push'
+    needs: validar
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      max-parallel: 1
+      matrix:
+        include:
+          - dockerfile: Dockerfile
+            imagem: deskcommcrm-app
+          - dockerfile: Dockerfile.reunioes-transcricao
+            imagem: deskcommcrm-transcricao
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar artefato identificado pelo commit
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          build-args: NODE_HEAP_MB=6144
+          tags: |
+            ghcr.io/dryingcore/${{ matrix.imagem }}:${{ github.sha }}
+            ${{ github.ref == 'refs/heads/custom' && format('ghcr.io/dryingcore/{0}:custom', matrix.imagem) || format('ghcr.io/dryingcore/{0}:transcricao-preview', matrix.imagem) }}
+          cache-from: type=gha,scope=${{ matrix.imagem }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.imagem }}

@@ -27,6 +27,8 @@ import {
   type RetratoReuniao,
 } from "@/lib/reunioes/contratos";
 import { chamar } from "./api";
+import { ConfiguracaoTranscricao } from "./ConfiguracaoTranscricao";
+import { HistoricoTranscricao } from "./Transcricao";
 const ESTADOS = {
   planejada: "Agendada",
   aberta: "Em andamento",
@@ -385,7 +387,7 @@ export function ListaReunioes({
             <DialogTitle>{t("Configurar reuniões")}</DialogTitle>
             <DialogDescription>
               {t(
-                "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat das reuniões encerradas.",
+                "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat e a transcrição das reuniões encerradas.",
               )}
             </DialogDescription>
           </DialogHeader>
@@ -398,6 +400,7 @@ export function ListaReunioes({
                   await apiClient.patch("/api/v1/reunioes/configuracao", {
                     habilitado: rascunho.habilitado,
                     retencao_dias: rascunho.retencao_dias,
+                    transcricao_habilitada: !!rascunho.transcricao_habilitada,
                   });
                   setConfigurando(false);
                   await carregar();
@@ -414,6 +417,17 @@ export function ListaReunioes({
                 />
                 {t("Ativar reuniões nesta empresa")}
               </label>
+              <label className="flex items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!rascunho.transcricao_habilitada}
+                  onChange={(e) =>
+                    setRascunho((c) => (c ? { ...c, transcricao_habilitada: e.target.checked } : c))
+                  }
+                />
+                {t("Permitir transcrição nesta empresa")}
+              </label>
+              <ConfiguracaoTranscricao />
               <div className="space-y-2">
                 <Label htmlFor="retencao-reuniao">{t("Guardar histórico por quantos dias?")}</Label>
                 <Input
@@ -477,6 +491,9 @@ export function ListaReunioes({
                     </Button>
                   )}
                   <Historico mensagens={historico.mensagens} />
+                  {selecionada && (
+                    <HistoricoTranscricao base={`/api/v1/reunioes/${selecionada.id}`} />
+                  )}
                   {historico.pode_encerrar && selecionada?.estado !== "encerrada" && (
                     <Button
                       variant="secondary"

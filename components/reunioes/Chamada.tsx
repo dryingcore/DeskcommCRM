@@ -70,6 +70,7 @@ import {
   type RetratoReuniao,
 } from "@/lib/reunioes/contratos";
 import { chamar } from "./api";
+import { useTranscricao, PainelTranscricao, SinalTranscricao } from "./Transcricao";
 
 const ICONES_REACAO = {
   "👍": ThumbsUp,
@@ -173,7 +174,8 @@ export function Chamada({
   const room = useRoomContext();
   const conexao = useConnectionState();
   const { canPlayAudio, startAudio } = useAudioPlayback(room);
-  const participantes = useParticipants();
+  const participantes = useParticipants().filter((p) => !p.identity.startsWith("stt-"));
+  const transcricao = useTranscricao(base);
   const { localParticipant, isCameraEnabled, isMicrophoneEnabled, isScreenShareEnabled } =
     useLocalParticipant();
   const tracks = useTracks(
@@ -182,8 +184,8 @@ export function Chamada({
       { source: Track.Source.ScreenShare, withPlaceholder: false },
     ],
     { onlySubscribed: false },
-  );
-  const [painel, setPainel] = useState<"chat" | "pessoas" | null>(null);
+  ).filter((r) => !r.participant.identity.startsWith("stt-"));
+  const [painel, setPainel] = useState<"chat" | "pessoas" | "transcricao" | null>(null);
   const [retrato, setRetrato] = useState<RetratoReuniao | null>(null);
   const [temAnteriores, setTemAnteriores] = useState(false);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
@@ -429,6 +431,7 @@ export function Chamada({
                 ? `${participantes.length} · ${t("Na reunião")}`
                 : t("Conectando à reunião…")}
           </p>
+          <SinalTranscricao estado={transcricao} />
         </div>
         <Button
           variant="ghost"
@@ -531,11 +534,21 @@ export function Chamada({
         {painel && (
           <aside
             className="absolute inset-0 z-20 flex min-h-0 flex-col border-l bg-background sm:static sm:w-80 sm:shrink-0"
-            aria-label={painel === "chat" ? t("Chat da reunião") : t("Participantes")}
+            aria-label={
+              painel === "chat"
+                ? t("Chat da reunião")
+                : painel === "transcricao"
+                  ? t("Transcrição")
+                  : t("Participantes")
+            }
           >
             <div className="flex shrink-0 items-center justify-between border-b px-4 py-3">
               <h2 className="font-semibold">
-                {painel === "chat" ? t("Chat da reunião") : t("Participantes")}
+                {painel === "chat"
+                  ? t("Chat da reunião")
+                  : painel === "transcricao"
+                    ? t("Transcrição")
+                    : t("Participantes")}
               </h2>
               <Button
                 variant="ghost"
@@ -546,7 +559,9 @@ export function Chamada({
                 <X />
               </Button>
             </div>
-            {painel === "pessoas" ? (
+            {painel === "transcricao" ? (
+              <PainelTranscricao estado={transcricao} />
+            ) : painel === "pessoas" ? (
               <ScrollArea className="min-h-0 flex-1">
                 <ul className="space-y-2 p-3">
                   {participantes.map((p) => (
@@ -776,6 +791,13 @@ export function Chamada({
               {maos.size}
             </span>
           )}
+        </Button>
+        <Button
+          variant={painel === "transcricao" ? "primary" : "secondary"}
+          aria-pressed={painel === "transcricao"}
+          onClick={() => setPainel((p) => (p === "transcricao" ? null : "transcricao"))}
+        >
+          {t("Transcrição")}
         </Button>
         <Button
           variant={painel === "chat" ? "primary" : "secondary"}

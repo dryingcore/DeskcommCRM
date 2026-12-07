@@ -136,6 +136,11 @@ export function Preparacao({
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6 p-4 py-8 lg:grid-cols-[1.3fr_1fr] lg:p-8">
       <div className="space-y-4">
+        <p className="rounded-lg border bg-surface-elevated p-3 text-sm text-muted-foreground">
+          {t(
+            "O organizador pode ativar transcrição por um provedor cloud. Você verá um aviso na reunião. O texto fica no histórico; o áudio não é guardado pelo CRM.",
+          )}
+        </p>
         <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border bg-surface-elevated">
           <video
             ref={video}

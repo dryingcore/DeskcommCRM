@@ -1,4 +1,90 @@
 export const TEXTOS_REUNIOES = {
+  "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat e a transcrição das reuniões encerradas.": {es:"Activa la función para esta empresa y elige cuánto tiempo guardar el chat y la transcripción de las reuniones finalizadas."},
+  Transcrição: { es: "Transcripción" },
+  "Conectar transcrição": { es: "Conectar transcripción" },
+  "Permitir transcrição nesta empresa": { es: "Permitir transcripción en esta empresa" },
+  "Testar transcrição da instalação": { es: "Probar transcripción de la instalación" },
+  "Testar credencial salva": { es: "Probar credencial guardada" },
+  "Salvar chave da empresa": { es: "Guardar clave de la empresa" },
+  "Chave da empresa": { es: "Clave de la empresa" },
+  "Usar padrão da instalação": { es: "Usar configuración de la instalación" },
+  "Credencial própria da empresa": { es: "Credencial propia de la empresa" },
+  "Credencial padrão da instalação": { es: "Credencial de la instalación" },
+  "Nenhuma credencial conectada": { es: "Ninguna credencial conectada" },
+  "Cole uma nova chave para conectar ou substituir": {
+    es: "Pega una nueva clave para conectar o sustituir",
+  },
+  "Abrir Deepgram": { es: "Abrir Deepgram" },
+  Modelo: { es: "Modelo" },
+  Idioma: { es: "Idioma" },
+  Região: { es: "Región" },
+  "Configuração salva.": { es: "Configuración guardada." },
+  "Aguardando serviço de transcrição": { es: "Esperando al servicio de transcripción" },
+  "Transcrição ativa": { es: "Transcripción activa" },
+  "Pausando transcrição": { es: "Pausando transcripción" },
+  "Transcrição pausada": { es: "Transcripción pausada" },
+  "Transcrição concluída": { es: "Transcripción finalizada" },
+  "Transcrição interrompida": { es: "Transcripción interrumpida" },
+  "Iniciar transcrição": { es: "Iniciar transcripción" },
+  "Pausar transcrição": { es: "Pausar transcripción" },
+  "Carregar falas anteriores": { es: "Cargar intervenciones anteriores" },
+  "Texto da transcrição": { es: "Texto de la transcripción" },
+  "Texto removido": { es: "Texto eliminado" },
+  "Não foi possível carregar a transcrição.": { es: "No se pudo cargar la transcripción." },
+  "Use a chave da empresa ou a configuração padrão da instalação. O provedor cobra o consumo da conta correspondente.":
+    {
+      es: "Usa la clave de la empresa o la configuración de la instalación. El proveedor cobra el consumo a la cuenta correspondiente.",
+    },
+  "Crie uma API key na conta do Deepgram com permissão de transcrição. Salve antes de testar. A chave fica no cofre e nunca é exibida novamente.":
+    {
+      es: "Crea una API key en la cuenta de Deepgram con permiso de transcripción. Guarda antes de probar. La clave se guarda en la caja fuerte y no vuelve a mostrarse.",
+    },
+  "Estado da transcrição indisponível. Abra o painel para tentar novamente.": {
+    es: "Estado de la transcripción no disponible. Abre el panel para volver a intentar.",
+  },
+  "Seu microfone é enviado ao provedor cloud e o texto fica no histórico.": {
+    es: "Tu micrófono se envía al proveedor cloud y el texto se guarda en el historial.",
+  },
+  "A transcrição pode conter erros. Confira informações importantes com quem falou.": {
+    es: "La transcripción puede contener errores. Confirma la información importante con quien habló.",
+  },
+  "As falas aparecerão aqui quando a transcrição estiver ativa.": {
+    es: "Las intervenciones aparecerán aquí cuando la transcripción esté activa.",
+  },
+  "Quem administra a empresa pode conectar o provedor e ativar a transcrição em Configurar reuniões.":
+    {
+      es: "La administración de la empresa puede conectar el proveedor y activar la transcripción en Configurar reuniones.",
+    },
+  "O áudio dos microfones será enviado ao provedor cloud conectado. O texto ficará no histórico desta reunião e poderá ser consultado pelos participantes autorizados, conforme a retenção da empresa. Não guardamos o áudio. Avise os participantes antes de continuar.":
+    {
+      es: "El audio de los micrófonos se enviará al proveedor cloud conectado. El texto quedará en el historial de esta reunión para los participantes autorizados, según la retención de la empresa. No guardamos el audio. Avisa a los participantes antes de continuar.",
+    },
+  "O organizador pode ativar transcrição por um provedor cloud. Você verá um aviso na reunião. O texto fica no histórico; o áudio não é guardado pelo CRM.":
+    {
+      es: "El organizador puede activar la transcripción mediante un proveedor cloud. Verás un aviso en la reunión. El texto se guarda en el historial; el CRM no guarda el audio.",
+    },
+  "Confira a chave e as permissões do provedor em Configurar reuniões.": {
+    es: "Revisa la clave y los permisos del proveedor en Configurar reuniones.",
+  },
+  "O serviço de transcrição não respondeu. Peça a quem administra a instalação para verificar o serviço e tente iniciar novamente.":
+    {
+      es: "El servicio de transcripción no respondió. Pide a la administración que revise el servicio y vuelve a iniciar.",
+    },
+  "O limite de 16 microfones para transcrição foi atingido. Reduza os microfones e inicie novamente.":
+    {
+      es: "Se alcanzó el límite de 16 micrófonos para transcripción. Reduce los micrófonos y vuelve a iniciar.",
+    },
+  "A sessão de transcrição atingiu seis horas. Inicie uma nova sessão para continuar.": {
+    es: "La sesión de transcripción alcanzó seis horas. Inicia una nueva sesión para continuar.",
+  },
+  "O provedor atingiu um limite da conta. Confira o saldo e os limites antes de iniciar novamente.":
+    {
+      es: "El proveedor alcanzó un límite de la cuenta. Revisa el saldo y los límites antes de volver a iniciar.",
+    },
+  "A transcrição parou. Confira o serviço e tente iniciar novamente. O texto já salvo continua disponível.":
+    {
+      es: "La transcripción se detuvo. Revisa el servicio y vuelve a iniciar. El texto guardado sigue disponible.",
+    },
   "Converse com a equipe e convidados e consulte o histórico do encontro.": {
     es: "Conversa con el equipo e invitados y consulta el historial de la reunión.",
   },

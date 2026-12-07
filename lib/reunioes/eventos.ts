@@ -8,6 +8,7 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clienteLiveKit, servidorPronto, configuracaoLiveKit } from "./livekit";
 import type { Reuniao } from "./contratos";
+import { manterTranscricoes } from "./transcricao/service";
 import { fecharSala } from "./service";
 
 const eventoSchema = z.object({
@@ -15,7 +16,14 @@ const eventoSchema = z.object({
   event: z.string().max(80),
   createdAt: z.coerce.number().int().positive(),
   room: z.object({ name: z.string().max(200), sid: z.string().max(200) }),
-  participant: z.object({ identity: z.uuid() }).optional(),
+  participant: z
+    .object({
+      identity: z.union([
+        z.uuid(),
+        z.string().regex(/^stt-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+      ]),
+    })
+    .optional(),
 });
 /** O SDK verifica assinatura e SHA-256 do corpo original, antes de qualquer escrita. */
 export async function verificarEvento(corpo: string, authorization: string) {
@@ -25,6 +33,7 @@ export async function verificarEvento(corpo: string, authorization: string) {
   );
 }
 export async function receberEvento(evento: z.infer<typeof eventoSchema>) {
+  if (evento.participant?.identity.startsWith("stt-")) return;
   if (!(await moduloLigado(createAdminClient(), "reunioes"))) return;
   const db = await getRequestPool().connect();
   try {
@@ -93,6 +102,7 @@ export async function manterReunioes(requestId: string) {
     "select to_regclass('public.reunioes') is not null as existe",
   );
   if (!existe[0]?.existe) return { apagadas: 0, encerradas: 0 };
+  await manterTranscricoes();
   const ligado = await moduloLigado(createAdminClient(), "reunioes");
   const apagadas = await query<{ organization_id: string; total: string }>(
     `with podadas as (delete from public.reunioes_mensagens where id in (select m.id from public.reunioes_mensagens m join public.reunioes r on r.organization_id=m.organization_id and r.id=m.reuniao_id left join public.reunioes_config c on c.organization_id=r.organization_id where r.estado='encerrada' and r.encerrada_em<now()-make_interval(days=>coalesce(c.retencao_dias,90)) order by m.id limit 1000) returning organization_id) select organization_id,count(*)::text as total from podadas group by organization_id`,

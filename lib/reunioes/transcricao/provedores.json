@@ -1,0 +1,15 @@
+{
+  "deepgram": {
+    "nome": "Deepgram",
+    "modelos": ["nova-3", "nova-2"],
+    "idiomas": ["pt-BR", "pt-PT", "en", "es", "multi"],
+    "regioes": {
+      "global": "api.deepgram.com",
+      "eu": "api.eu.deepgram.com"
+    },
+    "modeloPadrao": "nova-3",
+    "idiomaPadrao": "pt-BR",
+    "streaming": true,
+    "parciais": true
+  }
+}

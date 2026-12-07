@@ -13,7 +13,11 @@ export const mensagemSchema = z
   .strict();
 export const convidadoSchema = z.object({ nome: z.string().trim().min(1).max(80) }).strict();
 export const configuracaoSchema = z
-  .object({ habilitado: z.boolean(), retencao_dias: z.number().int().min(1).max(3650) })
+  .object({
+    habilitado: z.boolean(),
+    retencao_dias: z.number().int().min(1).max(3650),
+    transcricao_habilitada: z.boolean().optional(),
+  })
   .strict();
 export const maoSchema = z.object({ levantada: z.boolean() }).strict();
 export const REACOES = ["👍", "👏", "❤️", "😂", "🎉", "🤔"] as const;
@@ -52,6 +56,7 @@ export interface Configuracao {
   habilitado: boolean;
   retencao_dias: number;
   servidor_pronto: boolean;
+  transcricao_habilitada?: boolean;
 }
 export interface RetratoReuniao {
   reuniao: Reuniao;

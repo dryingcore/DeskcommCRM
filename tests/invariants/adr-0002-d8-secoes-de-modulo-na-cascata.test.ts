@@ -129,7 +129,7 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
     // a ausência de seções que a migration 0480 decidiu; cadências declara as duas seções
     // antes de provisionar tabelas, para o mesmo baseline servir módulo ausente e instalado.
     expect(sql(`select coalesce(string_agg(modulo || '/' || tabela, '|' order by modulo, tabela), '')
-      from public.modulo_secoes_lgpd;`)).toBe("cadencias/email_cadence_enrollments|cadencias/email_cadence_events|reunioes/reunioes|reunioes/reunioes_mensagens|reunioes/reunioes_participantes");
+      from public.modulo_secoes_lgpd;`)).toBe("cadencias/email_cadence_enrollments|cadencias/email_cadence_events|reunioes/reunioes|reunioes/reunioes_mensagens|reunioes/reunioes_participantes|reunioes/reunioes_transcricao_trechos|reunioes/reunioes_transcricoes");
     expect(sql(`select count(*) from public.modulo_secoes_lgpd where modulo = 'honorarios';`)).toBe("0");
     // E o guard é o da D8, lido do catálogo (não do arquivo): o corpo tem de resolver a
     // tabela com to_regclass antes de qualquer comando.

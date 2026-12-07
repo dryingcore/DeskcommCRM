@@ -1,0 +1,20 @@
+# Overlay opcional. O serviço permanece desligado sem --profile transcricao.
+# A imagem vem do CI; nenhuma compilação é feita na máquina de quem instala.
+services:
+  transcricao:
+    image: ${TRANSCRICAO_IMAGE:-ghcr.io/dryingcore/deskcommcrm-transcricao:custom}
+    profiles: [transcricao]
+    init: true
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 1
+    stop_grace_period: 15s
+    environment:
+      REUNIOES_TRANSCRICAO_ENABLED: "true"
+      REUNIOES_TRANSCRICAO_APP_URL: http://app:3000
+      INTERNAL_CRON_SECRET: ${INTERNAL_CRON_SECRET:-}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp:size=16m, noexec, nosuid]

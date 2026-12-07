@@ -29,7 +29,13 @@
       "label": "externo"
     }
   ],
-  "mainPath": ["crm", "auth", "service", "db", "history"],
+  "mainPath": [
+    "crm",
+    "auth",
+    "service",
+    "db",
+    "history"
+  ],
   "nodes": [
     {
       "id": "crm",
@@ -93,6 +99,20 @@
       "col": 8,
       "type": "service",
       "label": "Cofre da instalação e escolha da empresa"
+    },
+    {
+      "id": "stt",
+      "lane": "execucao",
+      "col": 6,
+      "type": "service",
+      "label": "Worker opcional: concessão, PCM e adapter STT"
+    },
+    {
+      "id": "cloud-stt",
+      "lane": "externo",
+      "col": 7,
+      "type": "service",
+      "label": "Deepgram cloud; credencial da empresa ou instalação"
     }
   ],
   "edges": [
@@ -167,6 +187,42 @@
       "from": "service",
       "to": "history",
       "label": "auditoria e estado de falha"
+    },
+    {
+      "id": "e12",
+      "from": "service",
+      "to": "stt",
+      "label": "concessão e autorização atual"
+    },
+    {
+      "id": "e13",
+      "from": "rtc",
+      "to": "stt",
+      "label": "microfones autorizados"
+    },
+    {
+      "id": "e14",
+      "from": "stt",
+      "to": "cloud-stt",
+      "label": "PCM por TLS e chave no header"
+    },
+    {
+      "id": "e15",
+      "from": "cloud-stt",
+      "to": "stt",
+      "label": "parciais e finais normalizados"
+    },
+    {
+      "id": "e16",
+      "from": "stt",
+      "to": "db",
+      "label": "texto idempotente pelo controle autenticado"
+    },
+    {
+      "id": "e17",
+      "from": "db",
+      "to": "history",
+      "label": "transcrição com retenção e LGPD"
     }
   ]
 }

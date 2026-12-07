@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { TesteSttInstalacao } from "@/components/reunioes/TesteSttInstalacao";
 import { useState } from "react";
 
 import { CampoEditavel, Origem } from "@/components/admin/CampoDaInstalacao";
@@ -116,6 +117,7 @@ export function PainelDeConfiguracao({ grupos, idioma }: { grupos: Grupo[]; idio
               ),
             )}
           </div>
+          {g.grupo === "integracao" && <TesteSttInstalacao />}
         </Card>
       ))}
     </div>

@@ -1,0 +1,273 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { useT } from "@/hooks/i18n/useT";
+import { juntarTrechos, type RetratoTranscricao } from "@/lib/reunioes/transcricao/contratos";
+import { chamar } from "./api";
+
+const ESTADOS = {
+  aguardando: "Aguardando serviço de transcrição",
+  ativa: "Transcrição ativa",
+  parando: "Pausando transcrição",
+  pausada: "Transcrição pausada",
+  concluida: "Transcrição concluída",
+  falhou: "Transcrição interrompida",
+} as const;
+const ERROS: Record<string, string> = {
+  credencial_recusada: "Confira a chave e as permissões do provedor em Configurar reuniões.",
+  servico_ausente:
+    "O serviço de transcrição não respondeu. Peça a quem administra a instalação para verificar o serviço e tente iniciar novamente.",
+  limite_participantes:
+    "O limite de 16 microfones para transcrição foi atingido. Reduza os microfones e inicie novamente.",
+  limite_duracao:
+    "A sessão de transcrição atingiu seis horas. Inicie uma nova sessão para continuar.",
+  limite_provedor:
+    "O provedor atingiu um limite da conta. Confira o saldo e os limites antes de iniciar novamente.",
+};
+export function useTranscricao(base: string, aoVivo = true) {
+  const [dados, setDados] = useState<RetratoTranscricao | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const atual = useRef<RetratoTranscricao | null>(null);
+  const t = useT();
+  const carregar = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const ultimo = atual.current?.trechos.at(-1)?.id;
+        const d = await chamar<RetratoTranscricao>(
+          base,
+          "/transcricao" + (ultimo ? `?depois=${ultimo}` : ""),
+          undefined,
+          signal,
+        );
+        if (signal?.aborted) return;
+        const anterior = atual.current;
+        const unido = {
+          ...d,
+          trechos: juntarTrechos(anterior?.trechos ?? [], d.trechos),
+          tem_anteriores: anterior?.tem_anteriores ?? d.tem_anteriores,
+        };
+        atual.current = unido;
+        setDados(unido);
+        setErro(null);
+      } catch (e) {
+        if (!signal?.aborted)
+          setErro(e instanceof Error ? e.message : t("Não foi possível carregar a transcrição."));
+      }
+    },
+    [base, t],
+  );
+  useEffect(() => {
+    const a = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    atual.current = null;
+    const rodar = async () => {
+      await carregar(a.signal);
+      if (aoVivo && !a.signal.aborted) timer = setTimeout(() => void rodar(), 2000);
+    };
+    void rodar();
+    return () => {
+      a.abort();
+      clearTimeout(timer);
+    };
+  }, [carregar, aoVivo]);
+  const executar = async (fn: () => Promise<void>) => {
+    if (ocupado) return;
+    setOcupado(true);
+    setErro(null);
+    try {
+      await fn();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : t("Não foi possível concluir. Tente novamente."));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const controlar = (acao: "iniciar" | "pausar") =>
+    executar(async () => {
+      await chamar(base, "/transcricao", { acao });
+      await carregar();
+    });
+  const anteriores = () =>
+    executar(async () => {
+      const primeiro = atual.current?.trechos[0]?.id;
+      if (!primeiro) return;
+      const d = await chamar<RetratoTranscricao>(base, `/transcricao?antes=${primeiro}`);
+      const novo = {
+        ...atual.current!,
+        trechos: juntarTrechos(d.trechos, atual.current?.trechos ?? []),
+        tem_anteriores: d.tem_anteriores,
+      };
+      atual.current = novo;
+      setDados(novo);
+    });
+  return { dados, erro, ocupado, controlar, anteriores, recarregar: () => carregar() };
+}
+type Estado = ReturnType<typeof useTranscricao>;
+export function SinalTranscricao({ estado }: { estado: Estado }) {
+  const t = useT(),
+    sessao = estado.dados?.sessoes[0];
+  if (estado.erro)
+    return (
+      <p role="status" className="text-xs text-error">
+        {t("Estado da transcrição indisponível. Abra o painel para tentar novamente.")}
+      </p>
+    );
+  if (!sessao) return null;
+  return (
+    <p role="status" className="text-xs text-muted-foreground">
+      {t(ESTADOS[sessao.estado])}
+      {sessao.estado === "ativa"
+        ? ` · ${t("Seu microfone é enviado ao provedor cloud e o texto fica no histórico.")}`
+        : ""}
+    </p>
+  );
+}
+export function PainelTranscricao({
+  estado,
+  historico = false,
+}: {
+  estado: Estado;
+  historico?: boolean;
+}) {
+  const t = useT();
+  const { dados, erro, ocupado } = estado;
+  const [confirmar, setConfirmar] = useState(false);
+  const sessao = dados?.sessoes[0],
+    ativa = sessao && ["aguardando", "ativa", "parando"].includes(sessao.estado);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 space-y-2 border-b p-3 text-sm">
+        <p className="text-xs text-muted-foreground">
+          {t("A transcrição pode conter erros. Confira informações importantes com quem falou.")}
+        </p>
+        {!historico && <SinalTranscricao estado={estado} />}
+        {sessao?.erro_codigo && (
+          <p role="alert" className="text-error">
+            {t(
+              ERROS[sessao.erro_codigo] ??
+                "A transcrição parou. Confira o serviço e tente iniciar novamente. O texto já salvo continua disponível.",
+            )}
+          </p>
+        )}
+        {!historico &&
+          dados?.pode_controlar &&
+          (ativa ? (
+            <Button
+              variant="secondary"
+              disabled={ocupado || sessao.estado === "parando"}
+              onClick={() => void estado.controlar("pausar")}
+            >
+              {t("Pausar transcrição")}
+            </Button>
+          ) : (
+            <Button
+              disabled={ocupado || !dados.habilitada || !dados.configurado}
+              onClick={() => setConfirmar(true)}
+            >
+              {t("Iniciar transcrição")}
+            </Button>
+          ))}
+        {!historico && dados && !ativa && (!dados.habilitada || !dados.configurado) && (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              "Quem administra a empresa pode conectar o provedor e ativar a transcrição em Configurar reuniões.",
+            )}
+          </p>
+        )}
+        {erro && (
+          <div role="alert">
+            <p className="text-error">{erro}</p>
+            <Button variant="ghost" onClick={() => void estado.recarregar()}>
+              {t("Tentar novamente")}
+            </Button>
+          </div>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={t("Texto da transcrição")}>
+        {dados?.tem_anteriores && (
+          <Button variant="ghost" disabled={ocupado} onClick={() => void estado.anteriores()}>
+            {t("Carregar falas anteriores")}
+          </Button>
+        )}
+        {!dados && !erro && <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>}
+        {dados?.trechos.length === 0 && (
+          <p className="py-4 text-sm text-muted-foreground">
+            {t("As falas aparecerão aqui quando a transcrição estiver ativa.")}
+          </p>
+        )}
+        <ol className="space-y-3">
+          {dados?.trechos.map((f) => (
+            <li key={f.id} className="rounded-lg bg-surface-elevated p-3 text-sm">
+              <div className="mb-1 flex justify-between gap-2 text-xs text-muted-foreground">
+                <span className="font-semibold">{f.nome}</span>
+                <time dateTime={f.inicio_em}>
+                  {new Date(f.inicio_em).toLocaleTimeString(undefined, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  })}
+                </time>
+              </div>
+              <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+                {f.texto ?? t("Texto removido")}
+              </p>
+            </li>
+          ))}
+        </ol>
+        <div aria-live="off" className="mt-3 space-y-2 text-sm text-muted-foreground italic">
+          {dados?.parciais.map((f) => (
+            <p key={f.participante_id} className="[overflow-wrap:anywhere]">
+              <span className="font-semibold">{f.nome}: </span>
+              {f.texto}…
+            </p>
+          ))}
+        </div>
+      </div>
+      <Dialog open={confirmar} onOpenChange={setConfirmar}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("Iniciar transcrição")}</DialogTitle>
+            <DialogDescription>
+              {t(
+                "O áudio dos microfones será enviado ao provedor cloud conectado. O texto ficará no histórico desta reunião e poderá ser consultado pelos participantes autorizados, conforme a retenção da empresa. Não guardamos o áudio. Avise os participantes antes de continuar.",
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirmar(false)}>
+              {t("Cancelar")}
+            </Button>
+            <Button
+              disabled={ocupado}
+              onClick={() => {
+                setConfirmar(false);
+                void estado.controlar("iniciar");
+              }}
+            >
+              {t("Iniciar transcrição")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+export function HistoricoTranscricao({ base }: { base: string }) {
+  const t = useT();
+  const estado = useTranscricao(base, false);
+  return (
+    <section className="flex h-80 flex-col rounded-lg border">
+      <h3 className="border-b p-3 font-semibold">{t("Transcrição")}</h3>
+      <PainelTranscricao estado={estado} historico />
+    </section>
+  );
+}

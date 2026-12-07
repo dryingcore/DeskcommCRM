@@ -7,7 +7,7 @@ import { PORTAS_DE_TOKEN } from "@/lib/auth/portas-de-token";
 export const PUBLIC_PATHS: RegExp[] = [
   /^\/api\/v1\/webhooks\/reunioes$/,
   /^\/reunioes\/convite\/[A-Za-z0-9_-]{43}$/,
-  /^\/api\/public\/reunioes\/[A-Za-z0-9_-]{43}(?:\/(?:entrar|estado|mensagens|mao|sair))?$/,
+  /^\/api\/public\/reunioes\/[A-Za-z0-9_-]{43}(?:\/(?:entrar|estado|mensagens|mao|sair|transcricao))?$/,
   // Link público persistido: org e destino são resolvidos exclusivamente no servidor.
   /^\/api\/v1\/rastreio\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   /^\/$/,

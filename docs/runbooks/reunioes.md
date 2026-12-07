@@ -43,3 +43,16 @@ O comando cria uma empresa e duas contas sintéticas no Supabase local, instala 
 - **Retenção**: remove o texto do chat vencido; participantes e auditoria permanecem. Não configura gravação, transcrição nem envio de resumo.
 
 O cron `/api/v1/cron/reunioes` usa o segredo existente do scheduler e aparece no crontab distribuído. Sem tabelas, sai sem efeito. Desinstalar/desativar não apaga histórico. A especificação de acesso, persistência e privacidade está em [Reuniões integradas](../specs/reunioes.md).
+
+## Conectar a transcrição cloud
+
+1. Use uma imagem do app que inclua a migration de transcrição, aplique a atualização pelo procedimento do fork e mantenha Reuniões instalado. Não recrie nem zere o banco existente.
+2. Reuniões → Configurar → Conectar transcrição: escolha modelo, idioma e região, informe a API key do Deepgram, salve e clique em Testar credencial salva. O teste valida a chave; a permissão de streaming só se confirma na primeira chamada. Não envie chaves pelo chat ou em issues.
+3. Como alternativa já suportada pelo CRM para outras IAs, quem administra a instalação pode cadastrar uma chave padrão em Administração → Configuração da instalação. A empresa usa essa chave apenas quando não tem chave própria. A opção Usar padrão da instalação remove a chave própria; confira quem pagará o consumo. Trocas valem para novas sessões; pause e inicie novamente uma sessão existente.
+4. Ative Permitir transcrição nesta empresa e salve.
+5. No servidor, acrescente `docker-compose.transcricao.yml` aos arquivos de compose **já usados pela instalação**, mantendo os overrides do proxy, selecione `--profile transcricao`, e faça `pull transcricao` seguido de `up -d --no-build transcricao`. Use `TRANSCRICAO_IMAGE=ghcr.io/dryingcore/deskcommcrm-transcricao:COMMIT_PUBLICADO` para fixar a versão publicada pelo workflow Reuniões — transcrição cloud do fork. O segredo interno é o mesmo do app; não publique a porta do serviço.
+6. Durante uma reunião aberta, o organizador ou a gestão abre Transcrição, avisa os participantes e confirma Iniciar transcrição. A chave nunca aparece na chamada. Pausar interrompe novas falas; o texto confirmado continua no Histórico.
+
+Em desenvolvimento local, use a mesma rede do app e o overlay local existente, passando `.env.local` ao compose sem exibir seu conteúdo. O serviço tem teto de 384 MB e usa STT cloud, sem modelo local. Não faça build na máquina para operar: puxe a imagem publicada pelo CI.
+
+Uma instância atende uma reunião por vez. Sem instância disponível a solicitação falha após cerca de 30 segundos; o painel orienta a verificar o serviço e iniciar novamente. Não há fila duradoura de áudio: falas durante falhas não são recuperadas. Em credencial recusada, confira permissões, saldo e região no Deepgram. A transcrição pode errar e não deve ser tratada como registro literal garantido.
