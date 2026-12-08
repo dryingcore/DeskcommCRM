@@ -81,12 +81,17 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.imagem }}
       - name: Provar inicialização e encerramento do serviço STT
         if: matrix.imagem == 'deskcommcrm-transcricao'
+        env:
+          TRANSCRICAO_IMAGE: ghcr.io/dryingcore/deskcommcrm-transcricao:${{ github.sha }}
         run: |
           set -euo pipefail
-          docker run -d --name stt-smoke --memory=384m --cpus=1 --network=none \
-            -e REUNIOES_TRANSCRICAO_ENABLED=false \
-            ghcr.io/dryingcore/deskcommcrm-transcricao:${{ github.sha }}
           trap 'docker rm -f stt-smoke >/dev/null 2>&1 || true' EXIT
+          # Exercita o Compose entregue ao operador, inclusive mounts e limites.
+          printf 'services:\n  transcricao:\n    network_mode: none\n' > /tmp/stt-smoke.yml
+          docker compose -p stt-smoke --env-file /dev/null \
+            -f docker-compose.transcricao.yml -f /tmp/stt-smoke.yml --profile transcricao \
+            run -d --no-deps --name stt-smoke \
+            -e REUNIOES_TRANSCRICAO_ENABLED=false transcricao
           pronto=0
           for tentativa in $(seq 1 15); do
             if docker exec stt-smoke node -e "fetch('http://127.0.0.1:8788').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
