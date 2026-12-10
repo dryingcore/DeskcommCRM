@@ -23,6 +23,8 @@ export default defineConfig({
             "--renderer-process-limit=2",
             "--use-fake-device-for-media-stream",
             "--use-fake-ui-for-media-stream",
+            "--auto-select-desktop-capture-source=Entire screen",
+            "--enable-usermedia-screen-capturing",
           ],
         },
       },

@@ -406,6 +406,7 @@ export function Chamada({
       : indisponibilidadeDaTela(
           window.isSecureContext,
           typeof navigator.mediaDevices?.getDisplayMedia === "function",
+          t,
         );
   const enviar = async () => {
     const envio = texto.trim();
@@ -583,6 +584,7 @@ export function Chamada({
             {reacoes.map((r) => (
               <div
                 key={r.id}
+                role="img"
                 aria-label={`${t("Reação de")} ${r.nome}: ${r.emoji}`}
                 className="flex items-center gap-2 rounded-full border bg-background/95 px-3 py-2 shadow-sm"
               >
@@ -793,7 +795,7 @@ export function Chamada({
           variant={isScreenShareEnabled ? "primary" : "secondary"}
           aria-pressed={isScreenShareEnabled}
           disabled={!!ocupado || !conectar || (!isScreenShareEnabled && !!motivoTela)}
-          title={motivoTela ? t(motivoTela) : t("Compartilhar tela")}
+          title={motivoTela || t("Compartilhar tela")}
           aria-describedby={motivoTela ? "tela-indisponivel" : undefined}
           aria-label={isScreenShareEnabled ? t("Parar compartilhamento") : t("Compartilhar tela")}
           onClick={() =>
@@ -806,7 +808,7 @@ export function Chamada({
                   { videoCodec: "vp8" },
                 );
               } catch (e) {
-                throw new Error(t(mensagemDeErroDaTela(e)));
+                throw new Error(mensagemDeErroDaTela(e, t));
               }
             })
           }
@@ -1008,7 +1010,7 @@ export function Chamada({
             role="status"
             className="basis-full text-center text-xs text-muted-foreground"
           >
-            {t(motivoTela)}
+            {motivoTela}
           </p>
         )}
       </footer>

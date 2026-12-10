@@ -170,7 +170,7 @@ async function abrirSalaQa(browser: Browser, nome: string) {
   await pagina.getByLabel("Email", { exact: true }).fill(qa.users[0]!.email);
   await pagina.locator("#password").fill(qa.users[0]!.password);
   await pagina.getByRole("button", { name: "Entrar", exact: true }).click();
-  await pagina.waitForURL(/\/app(?:\/|$)/, { timeout: 60000 });
+  await pagina.waitForURL(/\/app\/[^/]+/, { timeout: 60000 });
   await pagina.goto(base + "/app/reunioes");
   await pagina.getByRole("button", { name: "Nova reunião", exact: true }).click();
   await pagina.getByLabel("Assunto da reunião").fill(nome);
@@ -233,6 +233,11 @@ test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no c
         ? "API nativa ativa"
         : "API não oferecida neste motor/ambiente; menus verificados na janela",
     });
+    const abrirMenuEmTelaCheia = async (nome: string) => {
+      if (fullscreen && !(await pagina.evaluate(() => !!document.fullscreenElement)))
+        await pagina.getByRole("button", { name: "Tela cheia", exact: true }).click();
+      return menuPintado(pagina, nome);
+    };
     await pagina.getByRole("button", { name: "Levantar a mão", exact: true }).click();
     await expect(pagina.getByText("Mãos levantadas · 1", { exact: true })).toBeVisible();
     await expect(
@@ -245,20 +250,20 @@ test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no c
         .getByText("Mão levantada", { exact: true }),
     ).toBeVisible();
     await pagina.getByRole("button", { name: "Fechar painel", exact: true }).click();
-    let menu = await menuPintado(pagina, "Reações");
+    let menu = await abrirMenuEmTelaCheia("Reações");
     const emoji = menu.getByRole("menuitem", { name: "Reagir 👏", exact: true });
     await expect(emoji).toHaveText(/👏/);
     await expect(emoji.locator("svg")).toHaveCount(0);
     await emoji.click();
     await expect(pagina.getByLabel("Reação de Você: 👏", { exact: true })).toBeVisible();
-    menu = await menuPintado(pagina, "Dispositivos");
+    menu = await abrirMenuEmTelaCheia("Dispositivos");
     await expect(menu).not.toHaveText("Carregando dispositivos…");
     await pagina.screenshot({
       path: info.outputPath("desktop-dispositivos.png"),
       animations: "disabled",
     });
     await pagina.keyboard.press("Escape");
-    menu = await menuPintado(pagina, "Mais ações");
+    menu = await abrirMenuEmTelaCheia("Mais ações");
     await menu.getByRole("menuitem", { name: "Encerrar", exact: true }).click();
     const dialogo = pagina.getByRole("dialog");
     await expect(dialogo.getByRole("button", { name: "Cancelar", exact: true })).toBeInViewport();
@@ -273,9 +278,10 @@ test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no c
       )
       .toBe(true);
     await dialogo.getByRole("button", { name: "Cancelar", exact: true }).click();
-    if (fullscreen)
+    if (await pagina.evaluate(() => !!document.fullscreenElement))
       await pagina.getByRole("button", { name: "Sair da tela cheia", exact: true }).click();
     await pagina.setViewportSize({ width: 390, height: 844 });
+    await pagina.emulateMedia({ colorScheme: "dark" });
     await menuPintado(pagina, "Reações");
     await pagina.screenshot({
       path: info.outputPath("mobile-reacoes.png"),
@@ -294,121 +300,174 @@ test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no c
   }
 });
 
-test("compartilhamento WebRTC: captura controlada chega ao convidado e encerra pelo navegador", async ({
-  browser,
-}, info) => {
-  const sala = await abrirSalaQa(browser, "QA compartilhamento WebRTC");
-  const { pagina } = sala;
-  const convidado = await browser.newContext({ viewport: { width: 1024, height: 768 } });
-  convidado.on("page", esperarARevelacaoNasCargas);
-  try {
-    const capacidades = await pagina.evaluate(() => ({
-      captura: typeof navigator.mediaDevices?.getDisplayMedia === "function",
-      canvas: typeof HTMLCanvasElement.prototype.captureStream === "function",
-    }));
-    info.annotations.push({
-      type: "captura",
-      description: JSON.stringify({
-        ...capacidades,
-        origem: "canvas de teste; transporte, decodificação e encerramento reais",
-      }),
-    });
-    if (!capacidades.captura) {
-      await expect(
-        pagina.getByRole("button", { name: "Compartilhar tela", exact: true }),
-      ).toBeDisabled();
-      test.skip(
-        true,
-        "Motor sem API de captura neste ambiente; não há promessa de captura nativa.",
-      );
-    }
+for (const fonte of ["controlada", "nativa"] as const) {
+  test(`compartilhamento WebRTC: captura ${fonte} chega ao convidado e encerra pelo navegador`, async ({
+    browser,
+    browserName,
+  }, info) => {
     test.skip(
-      !capacidades.canvas,
-      "Motor sem captureStream de canvas para a fonte controlada de teste.",
+      fonte === "nativa" && browserName === "webkit",
+      "O seletor nativo do WebKit headless não concede captura; exige validação de Safari/macOS real.",
     );
-    await pagina.getByRole("button", { name: "Mais ações", exact: true }).click();
-    await pagina.getByRole("menuitem", { name: "Convidar", exact: true }).click();
-    const link = await pagina.getByLabel("Link do convite").inputValue();
-    await pagina.keyboard.press("Escape");
-    const guest = await convidado.newPage();
-    await guest.goto(link);
-    await guest.getByLabel("Seu nome", { exact: true }).fill("Convidado de mídia");
-    await guest.getByRole("button", { name: "Entrar na reunião", exact: true }).click();
-    await expect(guest.getByText("2 · Na reunião", { exact: true })).toBeVisible();
-    // Substitui só o seletor externo: SDK, publicação, LiveKit, vídeo remoto e
-    // encerramento continuam reais. Não conta como prova do seletor do SO.
-    await pagina.evaluate(() => {
-      const qaWindow = window as Window & {
-        capturaQa?: { stream: MediaStream; ativacao: boolean; parar: () => void };
-      };
-      Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", {
-        configurable: true,
-        value: () => {
-          const ativacao = navigator.userActivation?.isActive ?? true;
-          const canvas = document.createElement("canvas");
-          canvas.width = 640;
-          canvas.height = 360;
-          const ctx = canvas.getContext("2d")!;
-          let n = 0;
-          const pintar = () => {
-            ctx.fillStyle = n++ % 2 ? "#4b7447" : "#99b68b";
-            ctx.fillRect(0, 0, 640, 360);
-            ctx.fillStyle = "white";
-            ctx.font = "30px sans-serif";
-            ctx.fillText("Compartilhamento QA", 30, 100);
-          };
-          pintar();
-          const timer = setInterval(pintar, 100);
-          const stream = canvas.captureStream(10);
-          stream
-            .getVideoTracks()[0]!
-            .addEventListener("ended", () => clearInterval(timer), { once: true });
+    const sala = await abrirSalaQa(browser, "QA compartilhamento WebRTC");
+    const { pagina } = sala;
+    const convidado = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+    convidado.on("page", esperarARevelacaoNasCargas);
+    try {
+      const capacidades = await pagina.evaluate(() => ({
+        captura: typeof navigator.mediaDevices?.getDisplayMedia === "function",
+        canvas: typeof HTMLCanvasElement.prototype.captureStream === "function",
+      }));
+      info.annotations.push({
+        type: "captura",
+        description: JSON.stringify({
+          ...capacidades,
+          origem:
+            fonte === "controlada"
+              ? "canvas de teste; transporte, decodificação e encerramento reais"
+              : "API nativa com fonte sintética do navegador de teste",
+        }),
+      });
+      if (!capacidades.captura) {
+        await expect(
+          pagina.getByRole("button", { name: "Compartilhar tela", exact: true }),
+        ).toBeDisabled();
+        test.skip(
+          true,
+          "Motor sem API de captura neste ambiente; não há promessa de captura nativa.",
+        );
+      }
+      test.skip(
+        fonte === "controlada" && !capacidades.canvas,
+        "Motor sem captureStream de canvas para a fonte controlada de teste.",
+      );
+      await pagina.getByRole("button", { name: "Mais ações", exact: true }).click();
+      await pagina.getByRole("menuitem", { name: "Convidar", exact: true }).click();
+      const link = await pagina.getByLabel("Link do convite").inputValue();
+      await pagina.keyboard.press("Escape");
+      const guest = await convidado.newPage();
+      await guest.goto(link);
+      await guest.getByLabel("Seu nome", { exact: true }).fill("Convidado de mídia");
+      await guest.getByRole("button", { name: "Entrar na reunião", exact: true }).click();
+      await expect(guest.getByText("2 · Na reunião", { exact: true })).toBeVisible();
+      // Fonte controlada exercita os três motores; a API nativa é chamada
+      // em Chromium/Firefox com as fontes sintéticas dos próprios navegadores.
+      await pagina.evaluate((origem) => {
+        const qaWindow = window as Window & {
+          capturaQa?: { ativacao: boolean; parar: () => void };
+        };
+        const capturar = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+        const observar = (stream: MediaStream, ativacao: boolean, limpar = () => {}) => {
+          const registros = new Map<MediaStreamTrack, Set<EventListenerOrEventListenerObject>>();
+          for (const track of stream.getTracks()) {
+            const callbacks = new Set<EventListenerOrEventListenerObject>();
+            registros.set(track, callbacks);
+            const adicionar = track.addEventListener.bind(track);
+            const remover = track.removeEventListener.bind(track);
+            Object.defineProperty(track, "addEventListener", {
+              configurable: true,
+              value: (
+                tipo: string,
+                callback: EventListenerOrEventListenerObject | null,
+                opcoes?: AddEventListenerOptions | boolean,
+              ) => {
+                if (tipo === "ended" && callback) callbacks.add(callback);
+                adicionar(tipo, callback, opcoes);
+              },
+            });
+            Object.defineProperty(track, "removeEventListener", {
+              configurable: true,
+              value: (
+                tipo: string,
+                callback: EventListenerOrEventListenerObject | null,
+                opcoes?: EventListenerOptions | boolean,
+              ) => {
+                if (tipo === "ended" && callback) callbacks.delete(callback);
+                remover(tipo, callback, opcoes);
+              },
+            });
+          }
           qaWindow.capturaQa = {
-            stream,
             ativacao,
             parar: () => {
-              clearInterval(timer);
-              for (const track of stream.getTracks()) {
+              limpar();
+              for (const [track, callbacks] of registros) {
+                const ouvintes = [...callbacks];
                 track.stop();
-                track.dispatchEvent(new Event("ended"));
+                // Firefox ignora ended sintético no MediaStreamTrack. Entrega
+                // os callbacks registrados sem fingir um evento nativo do SO.
+                const evento = new Event("ended");
+                for (const callback of ouvintes) {
+                  if (typeof callback === "function") callback.call(track, evento);
+                  else callback.handleEvent(evento);
+                }
               }
             },
           };
-          return Promise.resolve(stream);
-        },
+          return stream;
+        };
+        Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", {
+          configurable: true,
+          value: (opcoes: DisplayMediaStreamOptions) => {
+            const ativacao = navigator.userActivation?.isActive ?? true;
+            if (origem === "nativa")
+              return capturar(opcoes).then((stream) => observar(stream, ativacao));
+            const canvas = document.createElement("canvas");
+            canvas.width = 640;
+            canvas.height = 360;
+            const ctx = canvas.getContext("2d")!;
+            let n = 0;
+            const pintar = () => {
+              ctx.fillStyle = n++ % 2 ? "#4b7447" : "#99b68b";
+              ctx.fillRect(0, 0, 640, 360);
+              ctx.fillStyle = "white";
+              ctx.font = "30px sans-serif";
+              ctx.fillText("Compartilhamento QA", 30, 100);
+            };
+            pintar();
+            const timer = setInterval(pintar, 100);
+            return Promise.resolve(
+              observar(canvas.captureStream(10), ativacao, () => clearInterval(timer)),
+            );
+          },
+        });
+      }, fonte);
+      await pagina.bringToFront();
+      await pagina.getByRole("button", { name: "Compartilhar tela", exact: true }).click();
+      await expect(
+        pagina.getByRole("button", { name: "Parar compartilhamento", exact: true }),
+      ).toBeVisible();
+      const remoto = guest
+        .getByRole("article")
+        .filter({ has: guest.getByText(/ · Tela$/, { exact: false }) });
+      await expect(remoto).toBeVisible();
+      await expect
+        .poll(() =>
+          remoto
+            .locator("video")
+            .evaluate((v: HTMLVideoElement) => v.videoWidth > 0 && v.readyState >= 2),
+        )
+        .toBe(true);
+      expect(
+        await pagina.evaluate(
+          () => (window as Window & { capturaQa?: { ativacao: boolean } }).capturaQa?.ativacao,
+        ),
+      ).toBe(true);
+      await guest.screenshot({
+        path: info.outputPath("tela-recebida.png"),
+        animations: "disabled",
       });
-    });
-    await pagina.getByRole("button", { name: "Compartilhar tela", exact: true }).click();
-    await expect(
-      pagina.getByRole("button", { name: "Parar compartilhamento", exact: true }),
-    ).toBeVisible();
-    const remoto = guest
-      .getByRole("article")
-      .filter({ has: guest.getByText(/ · Tela$/, { exact: false }) });
-    await expect(remoto).toBeVisible();
-    await expect
-      .poll(() =>
-        remoto
-          .locator("video")
-          .evaluate((v: HTMLVideoElement) => v.videoWidth > 0 && v.readyState >= 2),
-      )
-      .toBe(true);
-    expect(
-      await pagina.evaluate(
-        () => (window as Window & { capturaQa?: { ativacao: boolean } }).capturaQa?.ativacao,
-      ),
-    ).toBe(true);
-    await guest.screenshot({ path: info.outputPath("tela-recebida.png"), animations: "disabled" });
-    await pagina.evaluate(() =>
-      (window as Window & { capturaQa?: { parar: () => void } }).capturaQa?.parar(),
-    );
-    await expect(
-      pagina.getByRole("button", { name: "Compartilhar tela", exact: true }),
-    ).toBeEnabled();
-    await expect(remoto).toHaveCount(0);
-    await expect(guest.getByText("2 · Na reunião", { exact: true })).toBeVisible();
-  } finally {
-    await convidado.close();
-    await sala.encerrar();
-  }
-});
+      await pagina.evaluate(() =>
+        (window as Window & { capturaQa?: { parar: () => void } }).capturaQa?.parar(),
+      );
+      await expect(
+        pagina.getByRole("button", { name: "Compartilhar tela", exact: true }),
+      ).toBeEnabled();
+      await expect(remoto).toHaveCount(0);
+      await expect(guest.getByText("2 · Na reunião", { exact: true })).toBeVisible();
+    } finally {
+      await convidado.close();
+      await sala.encerrar();
+    }
+  });
+}
