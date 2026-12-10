@@ -65,15 +65,9 @@ import {
 } from "@/lib/reunioes/contratos";
 import { chamar } from "./api";
 import { useTranscricao, PainelTranscricao, SinalTranscricao } from "./Transcricao";
+import { EmojiReuniao } from "./EmojiReuniao";
 import { indisponibilidadeDaTela, mensagemDeErroDaTela } from "@/lib/reunioes/midia-browser";
 
-function EmojiReacao({ emoji }: { emoji: string }) {
-  return (
-    <span className="text-3xl leading-none" aria-hidden="true">
-      {emoji}
-    </span>
-  );
-}
 interface ReacaoVisivel {
   id: string;
   nome: string;
@@ -126,9 +120,7 @@ function QuadroVideo({
       )}
       {mao && (
         <div className="absolute top-3 left-3 flex max-w-[calc(100%-4.5rem)] items-center gap-2 rounded-full border border-accent bg-background px-3 py-2 text-sm font-semibold shadow-sm">
-          <span className="text-2xl leading-none" aria-hidden="true">
-            ✋
-          </span>
+          <EmojiReuniao emoji="✋" className="size-6" />
           <span className="truncate">{t("Mão levantada")}</span>
         </div>
       )}
@@ -494,9 +486,7 @@ export function Chamada({
           aria-atomic="true"
           className="flex shrink-0 items-center gap-3 border-b border-accent/40 bg-accent-soft px-4 py-2"
         >
-          <span className="text-3xl leading-none" aria-hidden="true">
-            ✋
-          </span>
+          <EmojiReuniao emoji="✋" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-semibold">
               {t("Mãos levantadas")} · {maosVisiveis.length}
@@ -588,7 +578,7 @@ export function Chamada({
                 aria-label={`${t("Reação de")} ${r.nome}: ${r.emoji}`}
                 className="flex items-center gap-2 rounded-full border bg-background/95 px-3 py-2 shadow-sm"
               >
-                <EmojiReacao emoji={r.emoji} />
+                <EmojiReuniao emoji={r.emoji} />
                 <span className="truncate text-sm">{r.nome}</span>
               </div>
             ))}
@@ -654,11 +644,7 @@ export function Chamada({
                               : t("Microfone desligado")}
                         </p>
                       </div>
-                      {maos.has(p.identity) && (
-                        <span className="text-2xl" aria-hidden="true">
-                          ✋
-                        </span>
-                      )}
+                      {maos.has(p.identity) && <EmojiReuniao emoji="✋" className="size-6" />}
                     </li>
                   ))}
                 </ul>
@@ -832,9 +818,7 @@ export function Chamada({
             })
           }
         >
-          <span className="text-xl leading-none" aria-hidden="true">
-            ✋
-          </span>
+          <EmojiReuniao emoji="✋" className="size-5" />
           <span className={minhaMao ? "" : "sr-only md:not-sr-only"}>
             {minhaMao ? t("Abaixar a mão") : t("Levantar a mão")}
           </span>
@@ -859,7 +843,7 @@ export function Chamada({
                 aria-label={`${t("Reagir")} ${emoji}`}
                 className="min-h-11 min-w-11 justify-center p-2"
               >
-                <EmojiReacao emoji={emoji} />
+                <EmojiReuniao emoji={emoji} />
                 <span className="sr-only">{t("Reagir")}</span>
               </DropdownMenuItem>
             ))}

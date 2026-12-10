@@ -265,6 +265,17 @@ test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no c
     ).toBeVisible();
     await pagina.getByRole("button", { name: "Fechar painel", exact: true }).click();
     let menu = await abrirMenuEmTelaCheia("Reações");
+    await expect
+      .poll(() =>
+        menu
+          .locator("img")
+          .evaluateAll(
+            (imgs) =>
+              imgs.length === 6 &&
+              imgs.every((i) => i instanceof HTMLImageElement && i.complete && i.naturalWidth > 0),
+          ),
+      )
+      .toBe(true);
     const emoji = menu.getByRole("menuitem", { name: "Reagir 👏", exact: true });
     await expect(emoji).toHaveText(/👏/);
     await expect(emoji.locator("svg")).toHaveCount(0);

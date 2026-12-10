@@ -124,6 +124,7 @@ describe("controles da chamada", () => {
     const palma = within(menu).getByRole("menuitem", { name: "Reagir 👏" });
     expect(palma).toHaveTextContent("👏");
     expect(palma.querySelector("svg")).toBeNull();
+    expect(palma.querySelector("img")).toHaveAttribute("src", "/reunioes/emojis/1f44f.svg");
     fireEvent.click(palma);
     await screen.findByLabelText("Reação de Você: 👏");
     const [bytes, opcoes] = modelo.publicar.mock.calls[0]!;
