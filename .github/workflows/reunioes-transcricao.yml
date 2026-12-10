@@ -2,7 +2,7 @@ name: Reuniões — transcrição cloud do fork
 on:
   workflow_dispatch:
   push:
-    branches: [custom, feat/reunioes-transcricao-cloud]
+    branches: [custom, feat/reunioes-transcricao-cloud, fix/reunioes-controles-navegadores]
   pull_request:
     branches: [custom]
 permissions:

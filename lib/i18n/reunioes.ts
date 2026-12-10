@@ -1,4 +1,34 @@
 export const TEXTOS_REUNIOES = {
+  "Ver participantes": { es: "Ver participantes" },
+  "Reação de": { es: "Reacción de" },
+  "Sair da tela cheia": { es: "Salir de pantalla completa" },
+  "Carregando dispositivos…": { es: "Cargando dispositivos…" },
+  "Nenhum dispositivo disponível. Confira as permissões do navegador.": {
+    es: "No hay dispositivos disponibles. Revisa los permisos del navegador.",
+  },
+  "Não foi possível trocar o dispositivo.": { es: "No se pudo cambiar el dispositivo." },
+  "Saída de áudio": { es: "Salida de audio" },
+  "Para compartilhar a tela, abra a reunião por HTTPS ou localhost.": {
+    es: "Para compartir pantalla, abre la reunión por HTTPS o localhost.",
+  },
+  "Este navegador não permite compartilhar a tela. Você ainda pode assistir às telas dos participantes.":
+    {
+      es: "Este navegador no permite compartir pantalla. Puedes seguir viendo las pantallas de los participantes.",
+    },
+  "O compartilhamento não foi iniciado. Escolha uma tela e autorize o compartilhamento para tentar novamente.":
+    {
+      es: "No se inició la pantalla compartida. Elige una pantalla y autoriza el acceso para volver a intentarlo.",
+    },
+  "O sistema não permitiu capturar a tela. Confira a permissão de gravação de tela e tente novamente.":
+    {
+      es: "El sistema no permitió capturar la pantalla. Revisa el permiso de grabación de pantalla y vuelve a intentarlo.",
+    },
+  "Clique novamente em Compartilhar tela com a janela da reunião em foco.": {
+    es: "Vuelve a pulsar Compartir pantalla con la ventana de la reunión en primer plano.",
+  },
+  "Não foi possível compartilhar a tela. Confira as permissões do navegador e tente novamente.": {
+    es: "No se pudo compartir pantalla. Revisa los permisos del navegador y vuelve a intentarlo.",
+  },
   "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat e a transcrição das reuniões encerradas.":
     {
       es: "Activa la función para esta empresa y elige cuánto tiempo guardar el chat y la transcripción de las reuniones finalizadas.",

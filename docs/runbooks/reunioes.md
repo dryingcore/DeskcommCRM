@@ -34,6 +34,9 @@ O comando cria uma empresa e duas contas sintéticas no Supabase local, instala 
 
 ## Falhas e limites
 
+- **Mãos levantadas**: o aviso no alto da chamada informa nomes e quantidade; Ver participantes abre a lista com essas pessoas primeiro. Abaixar a mão remove o destaque. Reações mostram os emojis escolhidos por alguns segundos.
+- **Menus durante a chamada**: Dispositivos, Reações, Mais ações e seus diálogos ficam dentro da área em tela cheia. Dispositivos informa quando não há entradas ou falta permissão e oferece nova tentativa após erro.
+- **Compartilhamento de tela**: clique em Compartilhar tela e escolha a fonte no seletor do navegador. Precisa de HTTPS ou localhost e de um navegador com captura de tela. Permissões do sistema, como gravação de tela no macOS ou o seletor do ambiente Linux, também precisam permitir a captura. Parar compartilhamento ou o controle nativo do navegador encerra a transmissão. Navegadores sem a API podem assistir a telas; a interface explica quando não podem iniciar uma captura. O áudio da tela não é solicitado.
 - **Falta conectar o servidor**: conferir os campos da instalação. “Configurado” significa campos válidos; a entrada ainda pode falhar por TLS/rede/chave incorreta.
 - **Aguarde o organizador**: o convidado chegou antes de a reunião abrir. Pode tentar entrar novamente depois da abertura.
 - **Encerramento pendente**: a intenção está gravada e nenhum token novo sai. Repetir Concluir encerramento; o scheduler também tenta a cada cinco minutos. Conferir disponibilidade do LiveKit.
