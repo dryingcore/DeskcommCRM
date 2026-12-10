@@ -1,4 +1,19 @@
 export const TEXTOS_REUNIOES = {
+  "Filtrar reuniões": { es: "Filtrar reuniones" },
+  "Buscar por assunto": { es: "Buscar por asunto" },
+  "Estado da reunião": { es: "Estado de la reunión" },
+  "Todas as reuniões": { es: "Todas las reuniones" },
+  Agendadas: { es: "Programadas" },
+  "Lista de reuniões": { es: "Lista de reuniones" },
+  "Nenhuma reunião encontrada": { es: "No se encontraron reuniones" },
+  "Tente outro assunto ou limpe os filtros para ver as reuniões.": {
+    es: "Prueba otro asunto o borra los filtros para ver las reuniones.",
+  },
+  "Agendada para": { es: "Programada para" },
+  "Há mais reuniões. Carregue mais para ampliar a busca.": {
+    es: "Hay más reuniones. Carga más para ampliar la búsqueda.",
+  },
+
   "Ver participantes": { es: "Ver participantes" },
   "Reação de": { es: "Reacción de" },
   "Sair da tela cheia": { es: "Salir de pantalla completa" },

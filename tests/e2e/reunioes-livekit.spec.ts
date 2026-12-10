@@ -226,6 +226,77 @@ async function fecharMenu(pagina: Page) {
   await expect(pagina.getByRole("menu")).toHaveCount(0);
 }
 
+test("lista de reuniões: largura disponível, filtros e ações responsivas", async ({
+  browser,
+}, info) => {
+  const sala = await abrirSalaQa(browser, "QA lista ativa");
+  const { pagina, contexto } = sala;
+  let outraId: string | undefined;
+  try {
+    const tituloLongo = "QA planejamento " + "AssuntoExtensoSemEspacos".repeat(5);
+    const resposta = await contexto.request.post(base + "/api/v1/reunioes", {
+      data: { titulo: tituloLongo, chave: crypto.randomUUID() },
+      headers: { Origin: base },
+    });
+    expect(resposta.ok()).toBe(true);
+    outraId = (await resposta.json()).data.id;
+    await pagina.goto(base + "/app/reunioes");
+    const lista = pagina
+      .getByRole("heading", { name: "Reuniões", exact: true })
+      .locator("..")
+      .locator("..")
+      .locator("..");
+    await expect(lista.getByRole("heading", { name: tituloLongo, exact: true })).toBeVisible();
+    await expect(lista.getByRole("button", { name: "Nova reunião", exact: true })).toBeVisible();
+    for (const largura of [1920, 1280, 390, 320]) {
+      await pagina.setViewportSize({ width: largura, height: 900 });
+      await pagina.emulateMedia({ colorScheme: largura === 1280 ? "light" : "dark" });
+      const medidas = await lista.evaluate((el) => {
+        const main = el.closest("main")!;
+        const estilo = getComputedStyle(main);
+        return {
+          largura: el.getBoundingClientRect().width,
+          disponivel:
+            main.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight),
+          excesso: el.scrollWidth - el.clientWidth,
+        };
+      });
+      expect(Math.abs(medidas.largura - medidas.disponivel)).toBeLessThanOrEqual(2);
+      expect(medidas.excesso).toBeLessThanOrEqual(1);
+      const linha = lista
+        .getByRole("article")
+        .filter({ has: pagina.getByRole("heading", { name: tituloLongo, exact: true }) });
+      await linha.scrollIntoViewIfNeeded();
+      await expect(
+        linha.getByRole("link", { name: "Abrir reunião", exact: true }),
+      ).toBeInViewport();
+      await expect(linha.getByRole("button", { name: "Histórico", exact: true })).toBeInViewport();
+      await pagina.screenshot({
+        path: info.outputPath(`lista-${largura}.png`),
+        animations: "disabled",
+      });
+    }
+    const busca = lista.getByRole("searchbox", { name: "Buscar por assunto", exact: true });
+    await busca.fill("QA planejamento");
+    await expect(lista.getByRole("article")).toHaveCount(1);
+    await lista.getByRole("combobox", { name: "Estado da reunião", exact: true }).click();
+    await pagina.getByRole("option", { name: "Encerradas", exact: true }).click();
+    await expect(lista.getByText("Nenhuma reunião encontrada", { exact: true })).toBeVisible();
+    await lista
+      .getByRole("search")
+      .getByRole("button", { name: "Limpar filtros", exact: true })
+      .click();
+    await expect(lista.getByRole("heading", { name: tituloLongo, exact: true })).toBeVisible();
+  } finally {
+    if (outraId)
+      await contexto.request.post(base + `/api/v1/reunioes/${outraId}/encerrar`, {
+        data: {},
+        headers: { Origin: base },
+      });
+    await sala.encerrar();
+  }
+});
+
 test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no celular", async ({
   browser,
 }, info) => {

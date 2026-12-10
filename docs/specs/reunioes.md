@@ -24,6 +24,8 @@ Tabelas têm organização obrigatória, RLS e FKs entre reunião, participante 
 
 ## Interação e recuperação
 
+A lista usa toda a largura disponível na casca do CRM e apresenta assunto, horário, estado e ações em linhas responsivas. A busca por assunto ignora acentos e combina com o filtro de estado; o filtro Em andamento inclui encerramentos pendentes. Os filtros operam nas reuniões já carregadas e preservam a paginação, com aviso para ampliar a busca quando há mais páginas.
+
 Prévia usa mídia local efêmera: não pede token, não entra numa sala e encerra capturas ao desmontar, inclusive respostas atrasadas. Dispositivos começam desligados. A sala oferece câmera, microfone, tela compartilhada, seleção de entrada, grade/destaque, tela cheia, chat e participantes em painéis. A reentrada começa com mídia desligada; a reconexão da sessão usa o ciclo de tracks do SDK e revalida a entrada no CRM sem reaplicar escolhas antigas de mídia.
 
 Chat usa banco, chave idempotente por participante e paginação por bigint. Sinais confiáveis do LiveKit antecipam a atualização; consulta a cada cinco segundos recupera sinais perdidos. Carregar mensagens anteriores é independente do cursor de novas mensagens. Texto é renderizado como texto, sem HTML. Reações exibem o emoji escolhido e usam canal não confiável, enum fechado, identidade do participante LiveKit e duração medida no receptor; a carga não pode escolher remetente ou duração. Mão levantada é persistida, com aviso contínuo na chamada, nome, destaque no quadro e prioridade na lista de participantes.
