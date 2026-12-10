@@ -233,7 +233,8 @@ test("lista de reuniões: largura disponível, filtros e ações responsivas", a
   const { pagina, contexto } = sala;
   let outraId: string | undefined;
   try {
-    const tituloLongo = "QA planejamento " + "AssuntoExtensoSemEspacos".repeat(5);
+    const assunto = `QA planejamento ${crypto.randomUUID().slice(0, 8)}`;
+    const tituloLongo = assunto + " " + "AssuntoExtensoSemEspacos".repeat(5);
     const resposta = await contexto.request.post(base + "/api/v1/reunioes", {
       data: { titulo: tituloLongo, chave: crypto.randomUUID() },
       headers: { Origin: base },
@@ -277,7 +278,7 @@ test("lista de reuniões: largura disponível, filtros e ações responsivas", a
       });
     }
     const busca = lista.getByRole("searchbox", { name: "Buscar por assunto", exact: true });
-    await busca.fill("QA planejamento");
+    await busca.fill(assunto);
     await expect(lista.getByRole("article")).toHaveCount(1);
     await lista.getByRole("combobox", { name: "Estado da reunião", exact: true }).click();
     await pagina.getByRole("option", { name: "Encerradas", exact: true }).click();
