@@ -46,6 +46,8 @@ export default defineConfig({
   use: {
     baseURL,
     headless: true,
+    actionTimeout: 20000,
+    navigationTimeout: 30000,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },

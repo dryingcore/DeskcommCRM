@@ -102,7 +102,11 @@ test("equipe e convidado: mídia, chat, sinais, celular, reconexão e histórico
   ).toBeVisible({ timeout: 15000 });
   await guest.getByRole("button", { name: "Levantar a mão", exact: true }).click();
   await host.getByRole("button", { name: /Participantes/ }).click();
-  await expect(host.getByText("Mão levantada", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(
+    host
+      .getByRole("complementary", { name: "Participantes" })
+      .getByText("Mão levantada", { exact: true }),
+  ).toBeVisible({ timeout: 15000 });
   await guest.getByRole("button", { name: "Reações", exact: true }).click();
   await guest.getByRole("menuitem", { name: "Reagir 👏", exact: true }).click();
   await expect(host.getByLabel("Reação de Convidado QA: 👏", { exact: true })).toBeVisible({
@@ -166,6 +170,7 @@ async function abrirSalaQa(browser: Browser, nome: string) {
   const contexto = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   contexto.on("page", esperarARevelacaoNasCargas);
   const pagina = await contexto.newPage();
+  await pagina.bringToFront();
   await pagina.goto(base + "/login");
   await pagina.getByLabel("Email", { exact: true }).fill(qa.users[0]!.email);
   await pagina.locator("#password").fill(qa.users[0]!.password);
@@ -210,6 +215,15 @@ async function menuPintado(pagina: Page, nome: string) {
     .toBe(true);
   await expect(menu.locator('[role="menuitem"]').first()).toBeInViewport();
   return menu;
+}
+
+async function fecharMenu(pagina: Page) {
+  // Firefox/WebKit podem consumir o primeiro Escape ao sair de fullscreen.
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    if (!(await pagina.locator('[role="menu"][data-state="open"]').count())) break;
+    await pagina.keyboard.press("Escape");
+  }
+  await expect(pagina.getByRole("menu")).toHaveCount(0);
 }
 
 test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no celular", async ({
@@ -262,7 +276,7 @@ test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no c
       path: info.outputPath("desktop-dispositivos.png"),
       animations: "disabled",
     });
-    await pagina.keyboard.press("Escape");
+    await fecharMenu(pagina);
     menu = await abrirMenuEmTelaCheia("Mais ações");
     await menu.getByRole("menuitem", { name: "Encerrar", exact: true }).click();
     const dialogo = pagina.getByRole("dialog");
@@ -287,11 +301,11 @@ test("controles visíveis: mão, emojis e menus por teclado em tela cheia e no c
       path: info.outputPath("mobile-reacoes.png"),
       animations: "disabled",
     });
-    await pagina.keyboard.press("Escape");
+    await fecharMenu(pagina);
     await menuPintado(pagina, "Dispositivos");
-    await pagina.keyboard.press("Escape");
+    await fecharMenu(pagina);
     await menuPintado(pagina, "Mais ações");
-    await pagina.keyboard.press("Escape");
+    await fecharMenu(pagina);
     await expect(pagina.getByRole("button", { name: "Sair", exact: true })).toBeInViewport();
     await pagina.getByRole("button", { name: "Abaixar a mão", exact: true }).click();
     await expect(pagina.getByText("Mãos levantadas · 1", { exact: true })).toHaveCount(0);
@@ -346,6 +360,7 @@ for (const fonte of ["controlada", "nativa"] as const) {
       const link = await pagina.getByLabel("Link do convite").inputValue();
       await pagina.keyboard.press("Escape");
       const guest = await convidado.newPage();
+      await guest.bringToFront();
       await guest.goto(link);
       await guest.getByLabel("Seu nome", { exact: true }).fill("Convidado de mídia");
       await guest.getByRole("button", { name: "Entrar na reunião", exact: true }).click();
@@ -371,6 +386,7 @@ for (const fonte of ["controlada", "nativa"] as const) {
                 callback: EventListenerOrEventListenerObject | null,
                 opcoes?: AddEventListenerOptions | boolean,
               ) => {
+                if (!callback) return;
                 if (tipo === "ended" && callback) callbacks.add(callback);
                 adicionar(tipo, callback, opcoes);
               },
@@ -382,6 +398,7 @@ for (const fonte of ["controlada", "nativa"] as const) {
                 callback: EventListenerOrEventListenerObject | null,
                 opcoes?: EventListenerOptions | boolean,
               ) => {
+                if (!callback) return;
                 if (tipo === "ended" && callback) callbacks.delete(callback);
                 remover(tipo, callback, opcoes);
               },
@@ -440,6 +457,7 @@ for (const fonte of ["controlada", "nativa"] as const) {
       const remoto = guest
         .getByRole("article")
         .filter({ has: guest.getByText(/ · Tela$/, { exact: false }) });
+      await guest.bringToFront();
       await expect(remoto).toBeVisible();
       await expect
         .poll(() =>
@@ -457,12 +475,14 @@ for (const fonte of ["controlada", "nativa"] as const) {
         path: info.outputPath("tela-recebida.png"),
         animations: "disabled",
       });
+      await pagina.bringToFront();
       await pagina.evaluate(() =>
         (window as Window & { capturaQa?: { parar: () => void } }).capturaQa?.parar(),
       );
       await expect(
         pagina.getByRole("button", { name: "Compartilhar tela", exact: true }),
       ).toBeEnabled();
+      await guest.bringToFront();
       await expect(remoto).toHaveCount(0);
       await expect(guest.getByText("2 · Na reunião", { exact: true })).toBeVisible();
     } finally {
