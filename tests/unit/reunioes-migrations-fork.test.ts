@@ -1,0 +1,19 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+describe("atualização das migrations privadas de reuniões", () => {
+  const baseline = readFileSync("supabase/baseline.sql", "utf8");
+
+  it.each([
+    "20261206215022_9667_reunioes_modulo_opcional.sql",
+    "20261206234535_9668_reunioes_transcricao_cloud.sql",
+  ])("mantém %s integral no baseline usado pelo instalador", (nome) => {
+    const historico = readFileSync(`supabase/legacy-fork/${nome}`, "utf8").trim();
+    expect(baseline).toContain(historico);
+  });
+
+  it("reserva a sequência oficial ao upstream, sem disputar números com reuniões", () => {
+    expect(readdirSync("supabase/migrations").filter((nome) => nome.includes("_reunioes_")))
+      .toEqual([]);
+  });
+});
