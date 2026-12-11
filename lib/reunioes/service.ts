@@ -52,14 +52,19 @@ export async function exigirModulo(orgId?: string): Promise<void> {
 }
 export async function configuracao(orgId: string): Promise<Configuracao> {
   await exigirModulo(orgId);
-  const cfg = await queryOne<{ habilitado: boolean; retencao_dias: number }>(
-    "select habilitado,retencao_dias from public.reunioes_config where organization_id=$1 limit 1",
+  const cfg = await queryOne<{
+    habilitado: boolean;
+    retencao_dias: number;
+    transcricao_habilitada: boolean;
+  }>(
+    "select habilitado,retencao_dias,transcricao_habilitada from public.reunioes_config where organization_id=$1 limit 1",
     [orgId],
   );
   return {
     habilitado: cfg?.habilitado ?? false,
     retencao_dias: cfg?.retencao_dias ?? 90,
     servidor_pronto: await servidorPronto(),
+    transcricao_habilitada: cfg?.transcricao_habilitada ?? false,
   };
 }
 export async function exigirAtivo(orgId: string): Promise<void> {
@@ -79,12 +84,12 @@ export async function exigirAtivo(orgId: string): Promise<void> {
 }
 export async function configurar(
   ator: AtorReuniao,
-  cfg: { habilitado: boolean; retencao_dias: number },
+  cfg: { habilitado: boolean; retencao_dias: number; transcricao_habilitada?: boolean },
 ) {
   await exigirModulo(ator.orgId);
   await query(
-    "insert into public.reunioes_config(organization_id,habilitado,retencao_dias) values($1,$2,$3) on conflict(organization_id) do update set habilitado=excluded.habilitado,retencao_dias=excluded.retencao_dias",
-    [ator.orgId, cfg.habilitado, cfg.retencao_dias],
+    "insert into public.reunioes_config(organization_id,habilitado,retencao_dias,transcricao_habilitada) values($1,$2,$3,coalesce($4,false)) on conflict(organization_id) do update set habilitado=excluded.habilitado,retencao_dias=excluded.retencao_dias,transcricao_habilitada=coalesce($4,reunioes_config.transcricao_habilitada)",
+    [ator.orgId, cfg.habilitado, cfg.retencao_dias, cfg.transcricao_habilitada ?? null],
   );
   await registrar(ator.orgId, ator.usuarioId, null, "reunioes.configuradas", ator.requestId);
   return configuracao(ator.orgId);

@@ -277,6 +277,13 @@ const schema = z.object({
   REUNIOES_LIVEKIT_SERVER_URL: z.string().default(""),
   REUNIOES_LIVEKIT_API_KEY: z.string().default(""),
   REUNIOES_LIVEKIT_API_SECRET: z.string().default(""),
+  REUNIOES_STT_PROVEDOR: z.string().default("deepgram"),
+  REUNIOES_STT_MODELO: z.string().default("nova-3"),
+  REUNIOES_STT_IDIOMA: z.string().default("pt-BR"),
+  REUNIOES_STT_REGIAO: z.string().default("global"),
+  REUNIOES_STT_API_KEY: z.string().default(""),
+  REUNIOES_TRANSCRICAO_ENABLED: z.string().default("false"),
+  REUNIOES_TRANSCRICAO_APP_URL: z.string().default("http://app:3000"),
   JITSI_SERVER_URL: z
     .string()
     .optional()

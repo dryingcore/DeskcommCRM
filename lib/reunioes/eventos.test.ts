@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   listRooms: vi.fn(),
   servidorPronto: vi.fn(),
 }));
+vi.mock("./transcricao/service", () => ({ manterTranscricoes: vi.fn() }));
 vi.mock("@/lib/db", () => ({ query: m.query }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));

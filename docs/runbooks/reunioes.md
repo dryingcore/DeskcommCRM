@@ -32,14 +32,32 @@ pnpm reunioes:qa
 
 O comando cria uma empresa e duas contas sintéticas no Supabase local, instala o módulo pela função oficial e executa `playwright.reunioes.config.ts`. As credenciais ficam em `.runtime/reunioes/qa.json` e nunca são impressas. O script exige ambiente local; não altera o onboarding da conta do dono. O roteiro prova criação ligada ao contato sem negócio, prévia sem token, mídia entre equipe e convidado, chat, mão, reação, saída no celular, reentrada, reconexão com mídia desligada e encerramento com histórico. `REUNIOES_QA_BASE_URL` permite outra porta local. Capturas e traces ficam em `test-results/reunioes`, ignorados pelo Git.
 
+A configuração de QA tem projetos Chromium, Firefox e WebKit, executados com um worker. Prepare os navegadores de teste com `pnpm exec playwright install --with-deps chromium firefox webkit`; para executar apenas o roteiro Chromium existente, use `pnpm reunioes:qa --project chromium`. Os casos de controles medem menus e diálogos realmente pintados em tela cheia, teclado e celular, com temas claro/escuro. Os casos de mídia medem publicação, vídeo recebido e encerramento com fonte controlada nos três motores; Chromium e Firefox também usam a API nativa com fontes sintéticas dos navegadores de teste. O fim externo é simulado pela entrega dos callbacks registrados, pois o Firefox ignora `ended` sintético no MediaStreamTrack. Essas provas não validam o seletor do sistema, permissões de captura em hardware real ou Safari no macOS/iOS. Nenhum navegador é executado em paralelo por essa configuração.
+
 ## Falhas e limites
 
+- **Mãos levantadas**: o aviso no alto da chamada informa nomes e quantidade; Ver participantes abre a lista com essas pessoas primeiro. Abaixar a mão remove o destaque. Reações mostram os emojis escolhidos por alguns segundos.
+- **Menus durante a chamada**: Dispositivos, Reações, Mais ações e seus diálogos ficam dentro da área em tela cheia. Dispositivos informa quando não há entradas ou falta permissão e oferece nova tentativa após erro.
+- **Compartilhamento de tela**: clique em Compartilhar tela e escolha a fonte no seletor do navegador. Precisa de HTTPS ou localhost e de um navegador com captura de tela. Permissões do sistema, como gravação de tela no macOS ou o seletor do ambiente Linux, também precisam permitir a captura. Parar compartilhamento ou o controle nativo do navegador encerra a transmissão. Navegadores sem a API podem assistir a telas; a interface explica quando não podem iniciar uma captura. O áudio da tela não é solicitado.
 - **Falta conectar o servidor**: conferir os campos da instalação. “Configurado” significa campos válidos; a entrada ainda pode falhar por TLS/rede/chave incorreta.
 - **Aguarde o organizador**: o convidado chegou antes de a reunião abrir. Pode tentar entrar novamente depois da abertura.
 - **Encerramento pendente**: a intenção está gravada e nenhum token novo sai. Repetir Concluir encerramento; o scheduler também tenta a cada cinco minutos. Conferir disponibilidade do LiveKit.
 - **Chat temporariamente desatualizado**: o aviso some quando uma consulta volta a funcionar. Sinais de mídia não substituem o banco; mensagens confirmadas voltam pelo cursor.
 - **Convite deixou de valer**: pedir um link novo ao organizador. Revogação de mídia ativa é reforçada pelo cron em até uma rodada; não é uma revogação instantânea de JWT já emitido.
 - **Mídia funciona no localhost mas falha em outra rede**: validar HTTPS/WSS, ICE e TURN com dispositivos e redes reais. O teste local não cobre Safari/iOS, Firefox, Android, firewall corporativo ou qualidade de áudio em hardware real.
-- **Retenção**: remove o texto do chat vencido; participantes e auditoria permanecem. Não configura gravação, transcrição nem envio de resumo.
+- **Retenção**: remove o texto do chat e da transcrição vencidos; participantes e auditoria permanecem. Não configura gravação nem envio de resumo.
 
 O cron `/api/v1/cron/reunioes` usa o segredo existente do scheduler e aparece no crontab distribuído. Sem tabelas, sai sem efeito. Desinstalar/desativar não apaga histórico. A especificação de acesso, persistência e privacidade está em [Reuniões integradas](../specs/reunioes.md).
+
+## Conectar a transcrição cloud
+
+1. Use uma imagem do app que inclua a migration de transcrição, aplique a atualização pelo procedimento do fork e mantenha Reuniões instalado. Não recrie nem zere o banco existente.
+2. Reuniões → Configurar → Conectar transcrição: escolha modelo, idioma e região, informe a API key do Deepgram, salve e clique em Testar credencial salva. O teste valida a chave; a permissão de streaming só se confirma na primeira chamada. Não envie chaves pelo chat ou em issues.
+3. Como alternativa já suportada pelo CRM para outras IAs, quem administra a instalação pode cadastrar uma chave padrão em Administração → Configuração da instalação. A empresa usa essa chave apenas quando não tem chave própria. A opção Usar padrão da instalação remove a chave própria; confira quem pagará o consumo. Trocas valem para novas sessões; pause e inicie novamente uma sessão existente.
+4. Ative Permitir transcrição nesta empresa e salve.
+5. No servidor, acrescente `docker-compose.transcricao.yml` aos arquivos de compose **já usados pela instalação**, mantendo os overrides do proxy, selecione `--profile transcricao`, e faça `pull transcricao` seguido de `up -d --no-build transcricao`. Use `TRANSCRICAO_IMAGE=ghcr.io/dryingcore/deskcommcrm-transcricao:COMMIT_PUBLICADO` para fixar a versão publicada pelo workflow Reuniões — transcrição cloud do fork. O segredo interno é o mesmo do app; não publique a porta do serviço.
+6. Durante uma reunião aberta, o organizador ou a gestão abre Transcrição, avisa os participantes e confirma Iniciar transcrição. A chave nunca aparece na chamada. Pausar interrompe novas falas; o texto confirmado continua no Histórico.
+
+Em desenvolvimento local, use a mesma rede do app e o overlay local existente, passando `.env.local` ao compose sem exibir seu conteúdo. O serviço tem teto de 384 MB e usa STT cloud, sem modelo local. Não faça build na máquina para operar: puxe a imagem publicada pelo CI.
+
+Uma instância atende uma reunião por vez. Sem instância disponível a solicitação falha após cerca de 30 segundos; o painel orienta a verificar o serviço e iniciar novamente. Não há fila duradoura de áudio: falas durante falhas não são recuperadas. Em credencial recusada, confira permissões, saldo e região no Deepgram. A transcrição pode errar e não deve ser tratada como registro literal garantido.

@@ -29,6 +29,7 @@
  * `tests/unit/audit-lista-do-painel-e-derivada.test.tsx` reprova quem tentar.
  */
 export const AUDIT_ACTIONS = [
+  "reunioes.stt_configurado", "reunioes.stt_testado", "reunioes.transcricao_iniciada", "reunioes.transcricao_pausada", "reunioes.transcricao_finalizada",
   "reunioes.configuradas", "reunioes.criada", "reunioes.convite_criado", "reunioes.convites_revogados", "reunioes.entrada", "reunioes.encerrada", "reunioes.mensagem", "reunioes.mao_alterada", "reunioes.saida",
   // Módulo opcional `amigo` (#4227).
   "amigo.configured",

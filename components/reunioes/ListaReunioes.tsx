@@ -14,8 +14,24 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CalendarBlank, ChatsCircle, Copy, Gear, Plus, VideoCamera } from "@/lib/ui/icons";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  CalendarBlank,
+  ChatsCircle,
+  Copy,
+  Gear,
+  MagnifyingGlass,
+  Plus,
+  VideoCamera,
+} from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
+import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { randomId } from "@/lib/random-id";
 import { copyToClipboard } from "@/lib/clipboard";
 import { apiClient } from "@/lib/api/client";
@@ -27,6 +43,8 @@ import {
   type RetratoReuniao,
 } from "@/lib/reunioes/contratos";
 import { chamar } from "./api";
+import { ConfiguracaoTranscricao } from "./ConfiguracaoTranscricao";
+import { HistoricoTranscricao } from "./Transcricao";
 const ESTADOS = {
   planejada: "Agendada",
   aberta: "Em andamento",
@@ -47,6 +65,7 @@ export function ListaReunioes({
   contatoId?: string;
 }) {
   const t = useT();
+  const idioma = useTagDeIdioma();
   const [cursor, setCursor] = useState<string | null>(null);
   const [lista, setLista] = useState<Reuniao[]>([]);
   const [cfg, setCfg] = useState<Configuracao | null>(null);
@@ -56,6 +75,8 @@ export function ListaReunioes({
   const [criando, setCriando] = useState(false);
   const [configurando, setConfigurando] = useState(false);
   const [pendente, setPendente] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [filtro, setFiltro] = useState("todas");
   const [titulo, setTitulo] = useState("");
   const [data, setData] = useState("");
   const [link, setLink] = useState("");
@@ -144,11 +165,24 @@ export function ListaReunioes({
           : d,
       );
     });
+  const normalizar = (valor: string) =>
+    valor
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase();
+  const termo = normalizar(busca.trim());
+  const visiveis = lista.filter(
+    (r) =>
+      normalizar(r.titulo).includes(termo) &&
+      (filtro === "todas" ||
+        r.estado === filtro ||
+        (filtro === "aberta" && r.estado === "encerrando")),
+  );
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 lg:p-8">
+    <div data-reunioes-lista className="w-full min-w-0 space-y-6 p-4 md:p-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("Reuniões")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Reuniões")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("Converse com a equipe e seus convidados, com tudo no mesmo lugar.")}
           </p>
@@ -205,6 +239,54 @@ export function ListaReunioes({
           </p>
         </div>
       )}
+      {lista.length > 0 && (
+        <div
+          className="flex flex-col gap-3 sm:flex-row sm:items-center"
+          role="search"
+          aria-label={t("Filtrar reuniões")}
+        >
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
+            <Label htmlFor="busca-reunioes" className="sr-only">
+              {t("Buscar por assunto")}
+            </Label>
+            <MagnifyingGlass
+              size={18}
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id="busca-reunioes"
+              type="search"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder={t("Buscar por assunto")}
+              className="pl-10"
+            />
+          </div>
+          <Select value={filtro} onValueChange={setFiltro}>
+            <SelectTrigger className="w-full sm:w-52" aria-label={t("Estado da reunião")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">{t("Todas as reuniões")}</SelectItem>
+              <SelectItem value="aberta">{t("Em andamento")}</SelectItem>
+              <SelectItem value="planejada">{t("Agendadas")}</SelectItem>
+              <SelectItem value="encerrada">{t("Encerradas")}</SelectItem>
+            </SelectContent>
+          </Select>
+          {(busca || filtro !== "todas") && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setBusca("");
+                setFiltro("todas");
+              }}
+            >
+              {t("Limpar filtros")}
+            </Button>
+          )}
+        </div>
+      )}
       {carregando ? (
         <p role="status" className="py-16 text-center text-muted-foreground">
           {t("Carregando reuniões…")}
@@ -218,65 +300,133 @@ export function ListaReunioes({
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {lista.map((r) => (
-            <article key={r.id} className="flex flex-col gap-4 rounded-lg border bg-card p-5">
-              <div className="flex items-start gap-3">
-                <div className="rounded-md bg-accent-soft p-3 text-accent">
-                  <VideoCamera size={24} weight="duotone" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-semibold break-words">{r.titulo}</h2>
-                  <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                    <CalendarBlank size={14} />
-                    {new Date(r.agendada_em ?? r.criada_em).toLocaleString()}
-                  </p>
-                </div>
-                <Badge variant="neutral">{t(ESTADOS[r.estado])}</Badge>
-              </div>
-              <div className="mt-auto flex flex-wrap gap-2">
-                {r.estado !== "encerrada" && r.estado !== "encerrando" && (
-                  <>
-                    <Button asChild size="sm">
-                      <Link href={`/app/reunioes/${r.id}`}>{t("Abrir reunião")}</Link>
-                    </Button>
-                    <Button
-                      hidden={!administra && r.criador_id !== usuarioId}
-                      variant="secondary"
-                      size="sm"
-                      disabled={pendente}
-                      onClick={() => void convidar(r)}
+        <section
+          aria-label={t("Lista de reuniões")}
+          className="overflow-hidden rounded-lg border bg-surface"
+        >
+          {visiveis.length === 0 ? (
+            <div role="status" className="space-y-2 px-5 py-12 text-center">
+              <MagnifyingGlass
+                size={28}
+                className="mx-auto mb-3 text-muted-foreground"
+                aria-hidden
+              />
+              <h2 className="font-semibold">{t("Nenhuma reunião encontrada")}</h2>
+              <p className="text-sm text-muted-foreground">
+                {t("Tente outro assunto ou limpe os filtros para ver as reuniões.")}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y">
+              {visiveis.map((r) => (
+                <article
+                  key={r.id}
+                  className="flex min-w-0 flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:p-5"
+                >
+                  <div className="flex min-w-0 items-start gap-3 lg:items-center">
+                    <div
+                      className={
+                        r.estado === "aberta"
+                          ? "flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent"
+                          : "flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-elevated text-muted-foreground"
+                      }
                     >
-                      {t("Convidar")}
+                      <VideoCamera size={22} weight="duotone" aria-hidden />
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <h2 className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+                          {r.titulo}
+                        </h2>
+                        <Badge
+                          className="shrink-0"
+                          variant={
+                            r.estado === "aberta"
+                              ? "default"
+                              : r.estado === "encerrando"
+                                ? "warning"
+                                : r.estado === "planejada"
+                                  ? "info"
+                                  : "neutral"
+                          }
+                        >
+                          {t(ESTADOS[r.estado])}
+                        </Badge>
+                      </div>
+                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+                        <CalendarBlank size={14} aria-hidden />
+                        <span>{r.agendada_em ? t("Agendada para") : t("Criada em")}</span>
+                        <time dateTime={r.agendada_em ?? r.criada_em}>
+                          {new Date(r.agendada_em ?? r.criada_em).toLocaleString(idioma, {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                        </time>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {r.estado !== "encerrada" && r.estado !== "encerrando" && (
+                      <>
+                        <Button asChild variant="secondary" size="sm">
+                          <Link href={`/app/reunioes/${r.id}`}>
+                            <VideoCamera aria-hidden />
+                            {t("Abrir reunião")}
+                          </Link>
+                        </Button>
+                        {(administra || r.criador_id === usuarioId) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={pendente}
+                            onClick={() => void convidar(r)}
+                          >
+                            {t("Convidar")}
+                          </Button>
+                        )}
+                      </>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void ver(r)}
+                      disabled={pendente}
+                    >
+                      <ChatsCircle aria-hidden />
+                      {t("Histórico")}
                     </Button>
-                  </>
-                )}
-                <Button variant="ghost" size="sm" onClick={() => void ver(r)} disabled={pendente}>
-                  <ChatsCircle />
-                  {t("Histórico")}
-                </Button>
-                {r.estado === "encerrando" && (administra || r.criador_id === usuarioId) && (
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() =>
-                      void executar(async () => {
-                        await chamar(`/api/v1/reunioes/${r.id}`, "/encerrar", {});
-                        await carregar();
-                      })
-                    }
-                  >
-                    {t("Concluir encerramento")}
-                  </Button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                    {r.estado === "encerrando" && (administra || r.criador_id === usuarioId) && (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={pendente}
+                        onClick={() =>
+                          void executar(async () => {
+                            await chamar(`/api/v1/reunioes/${r.id}`, "/encerrar", {});
+                            await carregar();
+                          })
+                        }
+                      >
+                        {t("Concluir encerramento")}
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       )}
+      {cursor && (busca.trim() || filtro !== "todas") && (
+        <p className="text-sm text-muted-foreground">
+          {t("Há mais reuniões. Carregue mais para ampliar a busca.")}
+        </p>
+      )}
+
       {cursor && (
         <Button
           variant="secondary"
+          disabled={pendente}
           onClick={() =>
             void executar(async () => {
               const ultima = lista.at(-1);
@@ -385,7 +535,7 @@ export function ListaReunioes({
             <DialogTitle>{t("Configurar reuniões")}</DialogTitle>
             <DialogDescription>
               {t(
-                "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat das reuniões encerradas.",
+                "Ative o recurso para esta empresa e escolha por quanto tempo guardar o chat e a transcrição das reuniões encerradas.",
               )}
             </DialogDescription>
           </DialogHeader>
@@ -398,6 +548,7 @@ export function ListaReunioes({
                   await apiClient.patch("/api/v1/reunioes/configuracao", {
                     habilitado: rascunho.habilitado,
                     retencao_dias: rascunho.retencao_dias,
+                    transcricao_habilitada: !!rascunho.transcricao_habilitada,
                   });
                   setConfigurando(false);
                   await carregar();
@@ -414,6 +565,17 @@ export function ListaReunioes({
                 />
                 {t("Ativar reuniões nesta empresa")}
               </label>
+              <label className="flex items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!rascunho.transcricao_habilitada}
+                  onChange={(e) =>
+                    setRascunho((c) => (c ? { ...c, transcricao_habilitada: e.target.checked } : c))
+                  }
+                />
+                {t("Permitir transcrição nesta empresa")}
+              </label>
+              <ConfiguracaoTranscricao />
               <div className="space-y-2">
                 <Label htmlFor="retencao-reuniao">{t("Guardar histórico por quantos dias?")}</Label>
                 <Input
@@ -477,6 +639,12 @@ export function ListaReunioes({
                     </Button>
                   )}
                   <Historico mensagens={historico.mensagens} />
+                  {selecionada && (
+                    <HistoricoTranscricao
+                      key={selecionada.id}
+                      base={`/api/v1/reunioes/${selecionada.id}`}
+                    />
+                  )}
                   {historico.pode_encerrar && selecionada?.estado !== "encerrada" && (
                     <Button
                       variant="secondary"

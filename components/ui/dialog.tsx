@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
+import { usePortalContainer } from "./portal-container";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -41,8 +42,9 @@ const DialogContent = React.forwardRef<
   }
 >(({ className, children, disableCloseButton, ...props }, ref) => {
   const t = useT();
+  const container = usePortalContainer();
   return (
-    <DialogPortal>
+    <DialogPortal container={container}>
       <DialogOverlay />
       <DialogPrimitive.Content
         ref={ref}

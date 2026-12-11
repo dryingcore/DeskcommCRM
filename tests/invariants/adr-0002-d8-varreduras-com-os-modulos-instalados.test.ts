@@ -154,6 +154,19 @@ beforeAll(() => {
  * arquivo tem de EXISTIR: exceção que aponta para teste que sumiu não prova nada.
  */
 const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao: string }> = {
+  reunioes_stt_credenciais: {
+    arquivo: "tests/invariants/reunioes-transcricao.test.ts",
+    razao: "Dados de duas empresas semeados; sessões não leem nem escrevem; isolamento por FK no servidor.",
+  },
+  reunioes_transcricoes: {
+    arquivo: "tests/invariants/reunioes-transcricao.test.ts",
+    razao: "Dados de duas empresas semeados; sessões não leem nem escrevem; isolamento por FK no servidor.",
+  },
+  reunioes_transcricao_trechos: {
+    arquivo: "tests/invariants/reunioes-transcricao.test.ts",
+    razao: "Dados de duas empresas semeados; sessões não leem nem escrevem; isolamento por FK no servidor.",
+  },
+
   // Reuniões entra na mesma varredura dos módulos existentes. A régua fica
   // intacta; a prova própria semeia duas empresas e confere leitura e recusas.
   reunioes: {

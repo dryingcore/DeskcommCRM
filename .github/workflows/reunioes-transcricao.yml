@@ -1,0 +1,105 @@
+name: Reuniões — transcrição cloud do fork
+on:
+  workflow_dispatch:
+  push:
+    branches: [custom, feat/reunioes-transcricao-cloud, fix/reunioes-controles-navegadores]
+  pull_request:
+    branches: [custom]
+permissions:
+  contents: read
+jobs:
+  validar:
+    if: github.repository == 'dryingcore/DeskcommCRM'
+    concurrency:
+      group: ${{ github.workflow }}-stt-validar-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar-node
+        timeout-minutes: 5
+      - name: Adapter cloud e limites de áudio
+        run: pnpm --dir workers/reunioes-transcricao test
+      - name: Lint do módulo e serviço de transcrição
+        run: pnpm exec eslint lib/reunioes components/reunioes workers/reunioes-transcricao
+        env:
+          NODE_OPTIONS: --max-old-space-size=512
+      - name: Tipos
+        run: pnpm typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+      - name: Regressões de reuniões e credenciais
+        run: pnpm exec vitest run lib/reunioes components/reunioes --maxWorkers=2 --no-file-parallelism
+      - name: RLS, LGPD e atualização idempotente do módulo
+        # O kit consulta a release do projeto pai quando o fork não tem release.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm test:db tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
+      # A suíte completa do kit permanece nas partes 9/10 do ci.yml.
+      # Aqui validamos o overlay novo e a imagem publicada, sem repetir toda a suíte.
+      - name: Modelo Compose da transcrição
+        run: docker compose --env-file /dev/null -f docker-compose.transcricao.yml config --quiet
+  imagens:
+    if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: validar
+    concurrency:
+      group: ${{ github.workflow }}-stt-imagens-${{ matrix.imagem }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      max-parallel: 1
+      matrix:
+        include:
+          - dockerfile: Dockerfile.reunioes-transcricao
+            imagem: deskcommcrm-transcricao
+          - dockerfile: Dockerfile
+            imagem: deskcommcrm-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar artefato identificado pelo commit
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          build-args: NODE_HEAP_MB=6144
+          tags: |
+            ghcr.io/dryingcore/${{ matrix.imagem }}:${{ github.sha }}
+            ${{ github.ref == 'refs/heads/custom' && format('ghcr.io/dryingcore/{0}:custom', matrix.imagem) || format('ghcr.io/dryingcore/{0}:transcricao-preview', matrix.imagem) }}
+          cache-from: type=gha,scope=${{ matrix.imagem }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.imagem }}
+      - name: Provar inicialização e encerramento do serviço STT
+        if: matrix.imagem == 'deskcommcrm-transcricao'
+        env:
+          TRANSCRICAO_IMAGE: ghcr.io/dryingcore/deskcommcrm-transcricao:${{ github.sha }}
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f stt-smoke >/dev/null 2>&1 || true' EXIT
+          # Exercita o Compose entregue ao operador, inclusive mounts e limites.
+          printf 'services:\n  transcricao:\n    network_mode: none\n' > /tmp/stt-smoke.yml
+          docker compose -p stt-smoke --env-file /dev/null \
+            -f docker-compose.transcricao.yml -f /tmp/stt-smoke.yml --profile transcricao \
+            run -d --no-deps --name stt-smoke \
+            -e REUNIOES_TRANSCRICAO_ENABLED=false transcricao
+          pronto=0
+          for tentativa in $(seq 1 15); do
+            if docker exec stt-smoke node -e "fetch('http://127.0.0.1:8788').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              pronto=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$pronto" != 1 ]; then docker logs stt-smoke; exit 1; fi
+          docker stop --time 10 stt-smoke >/dev/null
+          [ "$(docker inspect -f '{{.State.ExitCode}}' stt-smoke)" = 0 ]
