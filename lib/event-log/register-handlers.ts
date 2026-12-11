@@ -1,3 +1,4 @@
+import { insightsReuniaoHandler } from "@/lib/reunioes/insights/processador";
 import { followupGatilhoPresencaHandler } from "@/lib/followup/gatilho-presenca.handler";
 import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.handler";
 /**
@@ -63,6 +64,7 @@ export function ensureHandlersRegistered(): void {
   registerHandler(aiSentimentHandler);
   registerHandler(aiHandoffFromSentimentHandler);
   registerHandler(ragIndexerHandler);
+  registerHandler(insightsReuniaoHandler);
   registerHandler(lgpdExportHandler);
   registerHandler(lgpdRedactHandler);
   registerHandler(automationRulesHandler);

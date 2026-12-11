@@ -134,9 +134,11 @@ export function SinalTranscricao({ estado }: { estado: Estado }) {
 export function PainelTranscricao({
   estado,
   historico = false,
+  onAnalisar,
 }: {
   estado: Estado;
   historico?: boolean;
+  onAnalisar?: (id: string) => void;
 }) {
   const t = useT();
   const { dados, erro, ocupado } = estado;
@@ -220,6 +222,11 @@ export function PainelTranscricao({
               <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
                 {f.texto ?? t("Texto removido")}
               </p>
+              {onAnalisar && f.texto && (
+                <Button size="sm" variant="ghost" onClick={() => onAnalisar(f.id)}>
+                  {t("Analisar nos insights")}
+                </Button>
+              )}
             </li>
           ))}
         </ol>

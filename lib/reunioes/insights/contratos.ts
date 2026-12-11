@@ -1,0 +1,118 @@
+import { z } from "zod";
+
+export const configuracaoInsightsSchema = z
+  .object({
+    habilitado: z.boolean().default(false),
+    automatico: z.boolean().default(false),
+    objetivo: z.string().trim().max(2000).default(""),
+    participantes_ids: z.array(z.uuid()).max(16).default([]),
+    fontes_ids: z.array(z.uuid()).max(20).default([]),
+    web: z.enum(["desligada", "sites", "aberta"]).default("desligada"),
+    sites: z.array(z.url().max(500)).max(10).default([]),
+    limite_por_reuniao: z.number().int().min(1).max(100).default(30),
+  })
+  .strict()
+  .superRefine((d, ctx) => {
+    if (d.automatico && !d.participantes_ids.length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Escolha quem deve ser acompanhado.",
+        path: ["participantes_ids"],
+      });
+    if (d.web === "sites" && !d.sites.length)
+      ctx.addIssue({ code: "custom", message: "Informe os sites permitidos.", path: ["sites"] });
+    if (
+      new Set(d.participantes_ids).size !== d.participantes_ids.length ||
+      new Set(d.fontes_ids).size !== d.fontes_ids.length
+    )
+      ctx.addIssue({ code: "custom", message: "Remova as escolhas repetidas." });
+  });
+export type ConfiguracaoInsights = z.infer<typeof configuracaoInsightsSchema>;
+export const CONFIGURACAO_INSIGHTS = configuracaoInsightsSchema.parse({});
+export const acaoInsightsSchema = z.discriminatedUnion("acao", [
+  z
+    .object({
+      acao: z.literal("configurar"),
+      revisao: z.number().int().nonnegative(),
+      configuracao: configuracaoInsightsSchema,
+    })
+    .strict(),
+  z
+    .object({
+      acao: z.literal("analisar"),
+      trecho_id: z.string().regex(/^\d{1,18}$/),
+      chave: z.uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      acao: z.literal("feedback"),
+      insight_id: z.uuid(),
+      valor: z.enum(["util", "incorreto", "descartado"]),
+    })
+    .strict(),
+  z.object({ acao: z.literal("remover_documento"), documento_id: z.uuid() }).strict(),
+]);
+export const deteccaoSchema = z
+  .object({
+    oportunidades: z
+      .array(
+        z
+          .object({
+            tipo: z.enum(["pergunta", "objecao", "duvida"]),
+            pergunta: z.string().trim().min(5).max(500),
+            citacao: z.string().trim().min(3).max(1000),
+            pesquisar_web: z.boolean(),
+            consulta_web: z.string().trim().max(180),
+          })
+          .strict(),
+      )
+      .max(3),
+  })
+  .strict();
+export const respostaInsightSchema = z
+  .object({
+    resposta: z.string().trim().max(1800),
+    fundamento: z.string().trim().max(1500),
+    proxima_pergunta: z.string().trim().max(500),
+    fontes_ids: z.array(z.string().max(100)).max(8),
+    sustentada: z.boolean(),
+  })
+  .strict();
+export interface FonteInsight {
+  id: string;
+  nome: string;
+  texto: string;
+  origem: "acervo" | "documento" | "web";
+  url?: string;
+  consultada_em?: string;
+}
+export interface Insight {
+  id: string;
+  tipo: "pergunta" | "objecao" | "duvida";
+  pergunta: string | null;
+  citacao: string | null;
+  resposta: z.infer<typeof respostaInsightSchema> | null;
+  fontes: FonteInsight[] | null;
+  criada_em: string;
+  participante_nome: string | null;
+  feedback: string | null;
+}
+export interface DocumentoInsights {
+  id: string;
+  nome: string;
+  estado: "aguardando" | "pronto" | "falhou";
+  erro: string | null;
+}
+export interface RetratoInsights {
+  configuracao: ConfiguracaoInsights;
+  revisao: number;
+  pode_configurar: boolean;
+  pode_conectar_pesquisa: boolean;
+  insights: Insight[];
+  trabalhos: Array<{ id: string; estado: string; erro: string | null }>;
+  documentos: DocumentoInsights[];
+  participantes: Array<{ id: string; nome: string }>;
+  fontes: Array<{ id: string; nome: string }>;
+  pesquisa_configurada: boolean;
+}

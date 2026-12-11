@@ -7,6 +7,7 @@ describe("atualização das migrations privadas de reuniões", () => {
   it.each([
     "20261206215022_9667_reunioes_modulo_opcional.sql",
     "20261206234535_9668_reunioes_transcricao_cloud.sql",
+    "20261211145310_9682_reunioes_insights_cloud.sql",
   ])("mantém %s integral no baseline usado pelo instalador", (nome) => {
     const historico = readFileSync(`supabase/legacy-fork/${nome}`, "utf8").trim();
     expect(baseline.includes(historico)).toBe(true);

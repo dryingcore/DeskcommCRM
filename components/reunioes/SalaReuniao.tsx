@@ -7,10 +7,19 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { chamar } from "./api";
 import { Preparacao, type EscolhasMidia } from "./Preparacao";
+import { PrepararInsights } from "./Insights";
 import { Chamada } from "./Chamada";
 import type { CredenciaisSala, RetratoReuniao } from "@/lib/reunioes/contratos";
 
-export function SalaReuniao({ id, convite }: { id?: string; convite?: string }) {
+export function SalaReuniao({
+  id,
+  convite,
+  permitirInsights = false,
+}: {
+  id?: string;
+  convite?: string;
+  permitirInsights?: boolean;
+}) {
   const t = useT();
   const base = convite ? `/api/public/reunioes/${convite}` : `/api/v1/reunioes/${id}`;
   const [titulo, setTitulo] = useState(t("Reunião"));
@@ -102,13 +111,20 @@ export function SalaReuniao({ id, convite }: { id?: string; convite?: string }) 
     );
   if (!credenciais || !escolhas)
     return (
-      <Preparacao
-        titulo={titulo}
-        convidado={!!convite}
-        pendente={pendente}
-        erro={erro}
-        onEntrar={(nome, midia) => void entrar(nome, midia)}
-      />
+      <div className="space-y-3">
+        <Preparacao
+          titulo={titulo}
+          convidado={!!convite}
+          pendente={pendente}
+          erro={erro}
+          onEntrar={(nome, midia) => void entrar(nome, midia)}
+        />
+        {permitirInsights && !convite && (
+          <div className="flex justify-center pb-4">
+            <PrepararInsights base={base} />
+          </div>
+        )}
+      </div>
     );
   return (
     <LiveKitRoom
@@ -137,6 +153,7 @@ export function SalaReuniao({ id, convite }: { id?: string; convite?: string }) 
         convidado={!!convite}
         participanteId={credenciais.participante_id}
         erroInicial={erro}
+        permitirInsights={permitirInsights}
       />
     </LiveKitRoom>
   );

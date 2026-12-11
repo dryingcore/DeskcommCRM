@@ -113,6 +113,46 @@
       "col": 7,
       "type": "service",
       "label": "Deepgram cloud; credencial da empresa ou instalação"
+    },
+    {
+      "id": "insights-api",
+      "lane": "borda",
+      "col": 3,
+      "type": "backend",
+      "label": "Insights privados",
+      "sublabel": "configuração, anexos, análise e feedback por reunião"
+    },
+    {
+      "id": "insights-fila",
+      "lane": "execucao",
+      "col": 4,
+      "type": "backend",
+      "label": "Processador de insights",
+      "sublabel": "event_log, seleção semântica, prazo e cancelamento"
+    },
+    {
+      "id": "insights-contexto",
+      "lane": "banco",
+      "col": 5,
+      "type": "database",
+      "label": "Contexto autorizado",
+      "sublabel": "RAG da empresa e trechos exclusivos da reunião"
+    },
+    {
+      "id": "insights-cloud",
+      "lane": "externo",
+      "col": 6,
+      "type": "external",
+      "label": "IA e pesquisa cloud",
+      "sublabel": "runModelCall por empresa; pesquisa opcional"
+    },
+    {
+      "id": "insights-painel",
+      "lane": "humano",
+      "col": 7,
+      "type": "frontend",
+      "label": "Painel Insights",
+      "sublabel": "resposta, fontes, próximo passo e feedback privados"
     }
   ],
   "edges": [
@@ -223,6 +263,60 @@
       "from": "db",
       "to": "history",
       "label": "transcrição com retenção e LGPD"
+    },
+    {
+      "id": "e18",
+      "from": "crm",
+      "to": "insights-api",
+      "label": "equipe prepara contexto"
+    },
+    {
+      "id": "e19",
+      "from": "db",
+      "to": "insights-fila",
+      "label": "fala final agenda evento"
+    },
+    {
+      "id": "e20",
+      "from": "insights-api",
+      "to": "insights-fila",
+      "label": "análise manual idempotente"
+    },
+    {
+      "id": "e21",
+      "from": "insights-fila",
+      "to": "insights-contexto",
+      "label": "consulta autorizada"
+    },
+    {
+      "id": "e22",
+      "from": "insights-contexto",
+      "to": "insights-fila",
+      "label": "trechos com origem"
+    },
+    {
+      "id": "e23",
+      "from": "insights-fila",
+      "to": "insights-cloud",
+      "label": "chamadas com limite e prazo"
+    },
+    {
+      "id": "e24",
+      "from": "insights-cloud",
+      "to": "insights-fila",
+      "label": "resultado validado"
+    },
+    {
+      "id": "e25",
+      "from": "insights-fila",
+      "to": "insights-painel",
+      "label": "cartão persistido com fontes"
+    },
+    {
+      "id": "e26",
+      "from": "insights-painel",
+      "to": "insights-api",
+      "label": "feedback altera próxima análise"
     }
   ]
 }

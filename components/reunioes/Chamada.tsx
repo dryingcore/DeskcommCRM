@@ -65,6 +65,7 @@ import {
 } from "@/lib/reunioes/contratos";
 import { chamar } from "./api";
 import { useTranscricao, PainelTranscricao, SinalTranscricao } from "./Transcricao";
+import { PainelInsights, useInsights } from "./Insights";
 import { EmojiReuniao } from "./EmojiReuniao";
 import { indisponibilidadeDaTela, mensagemDeErroDaTela } from "@/lib/reunioes/midia-browser";
 
@@ -153,12 +154,14 @@ export function Chamada({
   convidado,
   participanteId,
   erroInicial,
+  permitirInsights = false,
 }: {
   titulo: string;
   base: string;
   convidado: boolean;
   participanteId: string;
   erroInicial: string | null;
+  permitirInsights?: boolean;
 }) {
   const t = useT();
   const room = useRoomContext();
@@ -175,7 +178,10 @@ export function Chamada({
     ],
     { onlySubscribed: false },
   ).filter((r) => !r.participant.identity.startsWith("stt-"));
-  const [painel, setPainel] = useState<"chat" | "pessoas" | "transcricao" | null>(null);
+  const [painel, setPainel] = useState<"chat" | "pessoas" | "transcricao" | "insights" | null>(
+    null,
+  );
+  const insights = useInsights(base, permitirInsights && !convidado && painel === "insights");
   const [retrato, setRetrato] = useState<RetratoReuniao | null>(null);
   const [temAnteriores, setTemAnteriores] = useState(false);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
@@ -586,22 +592,29 @@ export function Chamada({
         </div>
         {painel && (
           <aside
-            className="absolute inset-0 z-20 flex min-h-0 flex-col border-l bg-background sm:static sm:w-80 sm:shrink-0"
+            className={cn(
+              "absolute inset-0 z-20 flex min-h-0 flex-col border-l bg-background sm:static sm:shrink-0",
+              painel === "insights" ? "sm:w-[min(26rem,45vw)]" : "sm:w-80",
+            )}
             aria-label={
               painel === "chat"
                 ? t("Chat da reunião")
-                : painel === "transcricao"
-                  ? t("Transcrição")
-                  : t("Participantes")
+                : painel === "insights"
+                  ? t("Insights")
+                  : painel === "transcricao"
+                    ? t("Transcrição")
+                    : t("Participantes")
             }
           >
             <div className="flex shrink-0 items-center justify-between border-b px-4 py-3">
               <h2 className="font-semibold">
                 {painel === "chat"
                   ? t("Chat da reunião")
-                  : painel === "transcricao"
-                    ? t("Transcrição")
-                    : t("Participantes")}
+                  : painel === "insights"
+                    ? t("Insights")
+                    : painel === "transcricao"
+                      ? t("Transcrição")
+                      : t("Participantes")}
               </h2>
               <Button
                 variant="ghost"
@@ -612,8 +625,20 @@ export function Chamada({
                 <X />
               </Button>
             </div>
-            {painel === "transcricao" ? (
-              <PainelTranscricao estado={transcricao} />
+            {painel === "insights" && permitirInsights && !convidado ? (
+              <PainelInsights estado={insights} base={base} falas={transcricao.dados?.trechos} />
+            ) : painel === "transcricao" ? (
+              <PainelTranscricao
+                estado={transcricao}
+                onAnalisar={
+                  permitirInsights && !convidado
+                    ? (id) => {
+                        setPainel("insights");
+                        void insights.analisar(id);
+                      }
+                    : undefined
+                }
+              />
             ) : painel === "pessoas" ? (
               <ScrollArea className="min-h-0 flex-1">
                 <ul className="space-y-2 p-3">
@@ -866,6 +891,15 @@ export function Chamada({
             </span>
           )}
         </Button>
+        {permitirInsights && !convidado && (
+          <Button
+            variant={painel === "insights" ? "primary" : "secondary"}
+            aria-pressed={painel === "insights"}
+            onClick={() => setPainel((p) => (p === "insights" ? null : "insights"))}
+          >
+            {t("Insights")}
+          </Button>
+        )}
         <Button
           variant={painel === "transcricao" ? "primary" : "secondary"}
           aria-pressed={painel === "transcricao"}

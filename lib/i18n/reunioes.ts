@@ -1,4 +1,118 @@
 export const TEXTOS_REUNIOES = {
+  Insights: { es: "Insights" },
+  Insight: { es: "Insight" },
+  "Insights da reunião": { es: "Insights de la reunión" },
+  "Histórico de insights": { es: "Historial de insights" },
+  "Preparar insights": { es: "Preparar insights" },
+  "Contexto e sugestões privados para a equipe autorizada.": {
+    es: "Contexto y sugerencias privados para el equipo autorizado.",
+  },
+  "Não foi possível carregar os insights. Tente novamente.": {
+    es: "No se pudieron cargar los insights. Inténtalo de nuevo.",
+  },
+  "Privado da equipe. Revise as sugestões antes de usá-las.": {
+    es: "Privado del equipo. Revisa las sugerencias antes de usarlas.",
+  },
+  "Resposta sugerida": { es: "Respuesta sugerida" },
+  "Pergunta para avançar": { es: "Pregunta para avanzar" },
+  "Fundamento e fontes": { es: "Fundamento y fuentes" },
+  "Nenhuma fonte disponível.": { es: "Ninguna fuente disponible." },
+  "Sem fundamento suficiente. Confirme com o lead antes de responder.": {
+    es: "Sin fundamento suficiente. Confirma con el prospecto antes de responder.",
+  },
+  "Configurar insights": { es: "Configurar insights" },
+  "Ativar insights nesta reunião": { es: "Activar insights en esta reunión" },
+  "Identificar perguntas automaticamente": { es: "Identificar preguntas automáticamente" },
+  "O modo automático precisa da transcrição ativa. Falas anteriores não são analisadas automaticamente.":
+    {
+      es: "El modo automático necesita una transcripción activa. Las intervenciones anteriores no se analizan automáticamente.",
+    },
+  "Objetivo e orientações comerciais": { es: "Objetivo y orientaciones comerciales" },
+  "Quem representa o lead?": { es: "¿Quién representa al prospecto?" },
+  "Materiais da empresa": { es: "Materiales de la empresa" },
+  "Pesquisa na web": { es: "Búsqueda web" },
+  "Somente sites autorizados": { es: "Solo sitios autorizados" },
+  "Web aberta": { es: "Web abierta" },
+  "Sites permitidos, um por linha": { es: "Sitios permitidos, uno por línea" },
+  "Limite de análises nesta reunião": { es: "Límite de análisis en esta reunión" },
+  "Salvar configuração": { es: "Guardar configuración" },
+  "Abrir provedores de IA": { es: "Abrir proveedores de IA" },
+  "Escolha o provedor e os modelos das duas tarefas de reunião nas configurações de IA da empresa.":
+    {
+      es: "Elige el proveedor y los modelos de las dos tareas de reunión en la configuración de IA de la empresa.",
+    },
+  "Documentos desta reunião": { es: "Documentos de esta reunión" },
+  "Adicionar PDF, TXT, Markdown ou CSV": { es: "Añadir PDF, TXT, Markdown o CSV" },
+  "Somente a equipe desta reunião consulta estes anexos. Guardamos o texto extraído, sem publicar no acervo geral. Até dez arquivos de 5 MB.":
+    {
+      es: "Solo el equipo de esta reunión consulta estos adjuntos. Guardamos el texto extraído sin publicarlo en la biblioteca general. Hasta diez archivos de 5 MB.",
+    },
+  "Não foi possível enviar o documento.": { es: "No se pudo enviar el documento." },
+  "Conectar pesquisa cloud": { es: "Conectar búsqueda en la nube" },
+  "Conectar pesquisa": { es: "Conectar búsqueda" },
+  "Chave da pesquisa da empresa": { es: "Clave de búsqueda de la empresa" },
+  "Tavily é o primeiro provedor de pesquisa. O consumo é cobrado pela conta conectada, com até cinco buscas por reunião.":
+    {
+      es: "Tavily es el primer proveedor de búsqueda. El consumo se cobra a la cuenta conectada, con hasta cinco búsquedas por reunión.",
+    },
+  "Testar com uma busca cloud": { es: "Probar con una búsqueda en la nube" },
+  "A gestão conecta a pesquisa; o organizador escolhe as fontes permitidas.": {
+    es: "La administración conecta la búsqueda; el organizador elige las fuentes permitidas.",
+  },
+  "Chave de pesquisa salva": { es: "Clave de búsqueda guardada" },
+  "Pesquisa não configurada": { es: "Búsqueda sin configurar" },
+  "Analisar uma fala concluída": { es: "Analizar una intervención terminada" },
+  "Selecione um trecho da transcrição": { es: "Selecciona un fragmento de la transcripción" },
+  "Analisar trecho": { es: "Analizar fragmento" },
+  "Analisar nos insights": { es: "Analizar en los insights" },
+  "Perguntas e objeções relevantes aparecerão aqui, em cartões com as fontes consultadas.": {
+    es: "Las preguntas y objeciones relevantes aparecerán aquí, en tarjetas con las fuentes consultadas.",
+  },
+  "Ver novas sugestões": { es: "Ver nuevas sugerencias" },
+  Objeção: { es: "Objeción" },
+  Dúvida: { es: "Duda" },
+  Pergunta: { es: "Pregunta" },
+  Desafixar: { es: "Desfijar" },
+  Fixar: { es: "Fijar" },
+  Copiado: { es: "Copiado" },
+  "Copiar resposta": { es: "Copiar respuesta" },
+  "Foi útil": { es: "Fue útil" },
+  Incorreto: { es: "Incorrecto" },
+  Descartar: { es: "Descartar" },
+  "Analisando a conversa…": { es: "Analizando la conversación…" },
+  "Acompanhando os participantes selecionados": {
+    es: "Siguiendo a los participantes seleccionados",
+  },
+  "Análise manual disponível": { es: "Análisis manual disponible" },
+  "Insights pausados": { es: "Insights pausados" },
+  Disponível: { es: "Disponible" },
+  "Preparando documento…": { es: "Preparando documento…" },
+  "Falha ao preparar. Confira a chave de conhecimento e envie novamente.": {
+    es: "No se pudo preparar. Revisa la clave de conocimiento y vuelve a enviarlo.",
+  },
+  "A análise demorou demais. Confira o serviço de processamento e analise o trecho novamente.": {
+    es: "El análisis tardó demasiado. Revisa el servicio de procesamiento y analiza el fragmento de nuevo.",
+  },
+  "O limite de análises desta reunião foi atingido.": {
+    es: "Se alcanzó el límite de análisis de esta reunión.",
+  },
+  "O orçamento de IA foi atingido. Peça à gestão para conferir o limite.": {
+    es: "Se alcanzó el presupuesto de IA. Pide a la administración que revise el límite.",
+  },
+  "A análise falhou. Confira o modelo, as credenciais e os materiais; depois analise o trecho novamente.":
+    {
+      es: "El análisis falló. Revisa el modelo, las credenciales y los materiales; después analiza el fragmento de nuevo.",
+    },
+  "A análise foi interrompida. Confira se os insights e a transcrição continuam ativos.": {
+    es: "El análisis se interrumpió. Comprueba que los insights y la transcripción siguen activos.",
+  },
+  "A análise não foi concluída. Tente outro trecho.": {
+    es: "El análisis no se completó. Prueba con otro fragmento.",
+  },
+  "Não encontrei fundamento suficiente nos materiais consultados.": {
+    es: "No encontré fundamento suficiente en los materiales consultados.",
+  },
+
   "Filtrar reuniões": { es: "Filtrar reuniones" },
   "Buscar por assunto": { es: "Buscar por asunto" },
   "Estado da reunião": { es: "Estado de la reunión" },

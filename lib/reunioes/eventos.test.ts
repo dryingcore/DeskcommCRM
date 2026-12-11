@@ -1,3 +1,4 @@
+vi.mock("./insights/retencao", () => ({ manterInsights: vi.fn() }));
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
