@@ -1,13 +1,25 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
-const manutencao = vi.hoisted(() => ({ query: vi.fn(), one: vi.fn() }));
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, describe, expect, it, vi } from "vitest";
+const manutencao = vi.hoisted(() => ({ query: vi.fn(), one: vi.fn(), embed: vi.fn() }));
 vi.mock("@/lib/db", () => ({ query: manutencao.query, queryOne: manutencao.one }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
+vi.mock("@/lib/env", () => ({ env: {} }));
+vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => pool }));
+vi.mock("@/lib/ai/embed", () => ({ embedTexts: manutencao.embed }));
 import { manterInsights } from "@/lib/reunioes/insights/retencao";
+import { bloquearContatoReuniao } from "@/lib/reunioes/insights/contato";
+import { indexarDocumento } from "@/lib/reunioes/insights/documentos";
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("Rode pnpm test:db");
+const pool = new pg.Pool({
+  connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
+  max: 4,
+});
+afterAll(() => pool.end());
 const migration = readFileSync(
   "supabase/legacy-fork/20261211145310_9682_reunioes_insights_cloud.sql",
   "utf8",
@@ -64,6 +76,137 @@ function negado(comando: string, code = "42501") {
 }
 const fala = `insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto) values('${a}','${ra}','${sa}','${pa}','${pa}',now(),now(),'Qual é o prazo de entrega?')`;
 describe("insights opcionais: banco, privacidade e atualização", () => {
+  it("indexa um anexo em lote com o SQL real e embeddings sintéticos", async () => {
+    const org = randomUUID(),
+      sala = randomUUID(),
+      doc = randomUUID();
+    await pool.query("select public.fn_reunioes_provisionar()");
+    await pool.query(
+      "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Anexo teste','Anexo teste')",
+      [org],
+    );
+    try {
+      await pool.query(
+        "insert into reunioes(id,organization_id,titulo,sala) values($1::uuid,$2,'Anexo',$1::text)",
+        [sala, org],
+      );
+      await pool.query(
+        "insert into reunioes_insights_documentos(id,organization_id,reuniao_id,nome,conteudo) values($1,$2,$3,'Privado.txt',$4)",
+        [doc, org, sala, "O plano inclui suporte durante o horário comercial.\n\n".repeat(200)],
+      );
+      manutencao.one.mockImplementation(
+        async (s: string, p: unknown[]) => (await pool.query(s, p)).rows[0] ?? null,
+      );
+      manutencao.query.mockImplementation(
+        async (s: string, p: unknown[]) => (await pool.query(s, p)).rows,
+      );
+      manutencao.embed.mockImplementation(async (partes: string[]) => ({
+        model: "teste",
+        embeddings: partes.map(() => Array(1536).fill(0.1)),
+      }));
+      await indexarDocumento(org, sala, doc);
+      const dados = (
+        await pool.query(
+          "select count(*)::int n,bool_and(vector_dims(embedding)=1536 and conteudo is not null) completos from reunioes_insights_trechos where organization_id=$1 and documento_id=$2",
+          [org, doc],
+        )
+      ).rows[0];
+      expect(dados.n).toBeGreaterThan(1);
+      expect(dados.completos).toBe(true);
+      expect(
+        (
+          await pool.query(
+            "select estado,concessao from reunioes_insights_documentos where id=$1",
+            [doc],
+          )
+        ).rows[0],
+      ).toEqual({ estado: "pronto", concessao: null });
+    } finally {
+      manutencao.one.mockReset();
+      manutencao.query.mockReset();
+      await pool.query("delete from organizations where id=$1", [org]);
+    }
+  });
+  it.each(["anonimizar", "publicar"])("concorrência LGPD: %s primeiro", async (primeiro) => {
+    const org = randomUUID(),
+      contato = randomUUID(),
+      sala = randomUUID();
+    await pool.query("select public.fn_reunioes_provisionar()");
+    await pool.query(
+      "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Locks insights','Locks insights')",
+      [org],
+    );
+    await pool.query(
+      "insert into contacts(id,organization_id,name) values($1,$2,'Lead de teste')",
+      [contato, org],
+    );
+    await pool.query(
+      "insert into reunioes(id,organization_id,titulo,sala,contato_id) values($1::uuid,$2,'Teste',$1::text,$3)",
+      [sala, org, contato],
+    );
+    const escritor = await pool.connect(),
+      anonimizador = await pool.connect();
+    try {
+      await escritor.query("begin; set local statement_timeout='10s'");
+      await anonimizador.query("begin; set local statement_timeout='10s'");
+      const pidEscritor = (await escritor.query("select pg_backend_pid() pid")).rows[0].pid;
+      const pidAnonimizador = (await anonimizador.query("select pg_backend_pid() pid")).rows[0].pid;
+      const redigir = () =>
+        anonimizador.query("select public.fn_lgpd_cascade_redact_contact($1,$2,null)", [
+          org,
+          contato,
+        ]);
+      const esperarBloqueio = async (pid: number, dono: number) => {
+        await expect
+          .poll(
+            async () => {
+              const r = await pool.query("select pg_blocking_pids($1) donos", [pid]);
+              return r.rows[0].donos.includes(dono);
+            },
+            { timeout: 3000, interval: 10 },
+          )
+          .toBe(true);
+      };
+      if (primeiro === "anonimizar") {
+        await redigir();
+        const tardio = bloquearContatoReuniao(escritor, org, sala).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        await esperarBloqueio(pidEscritor, pidAnonimizador);
+        await anonimizador.query("commit");
+        expect(await tardio).toMatchObject({ status: 403 });
+      } else {
+        await bloquearContatoReuniao(escritor, org, sala);
+        await escritor.query(
+          "insert into reunioes_insights_documentos(organization_id,reuniao_id,nome,conteudo) values($1,$2,'Privado','Resposta privada')",
+          [org, sala],
+        );
+        const redação = redigir().then(
+          () => ({ erro: null }),
+          (erro: unknown) => ({ erro }),
+        );
+        await esperarBloqueio(pidAnonimizador, pidEscritor);
+        await escritor.query("commit");
+        expect((await redação).erro).toBeNull();
+        await anonimizador.query("commit");
+        expect(
+          (
+            await pool.query(
+              "select count(*)::int n from reunioes_insights_documentos where organization_id=$1 and conteudo is not null",
+              [org],
+            )
+          ).rows[0].n,
+        ).toBe(0);
+      }
+    } finally {
+      await escritor.query("rollback");
+      await anonimizador.query("rollback");
+      escritor.release();
+      anonimizador.release();
+      await pool.query("delete from organizations where id=$1", [org]);
+    }
+  });
   it("a limpeza alcança a próxima página mesmo quando as primeiras 20 reuniões já estão vazias", async () => {
     manutencao.one.mockResolvedValue({ existe: true });
     manutencao.query.mockResolvedValue([]);

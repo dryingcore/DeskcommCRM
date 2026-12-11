@@ -29,6 +29,15 @@ vi.mock("../service", () => ({
     }
   },
 }));
+vi.mock("./contato", () => ({
+  bloquearContatoReuniao: async () => {},
+  transacaoContato: async (_org: string, _sala: string, fn: (db: unknown) => Promise<unknown>) =>
+    fn({
+      query: async (sql: string, params: unknown[]) => ({
+        rows: (await m.query(sql, params)) ?? [],
+      }),
+    }),
+}));
 import { acessoInsights, configurarInsights, solicitarInsight } from "./service";
 import { CONFIGURACAO_INSIGHTS } from "./contratos";
 const acesso = {

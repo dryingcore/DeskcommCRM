@@ -11,6 +11,7 @@ import {
   type DocumentoInsights,
 } from "./contratos";
 import { urlPublica } from "./regras";
+import { bloquearContatoReuniao, transacaoContato } from "./contato";
 
 export async function acessoInsights(a: AcessoReuniao, configurar = false, escrever = false) {
   if (!a.usuarioId) throw new ErroReuniao("forbidden", "Insights são privados da equipe.", 403);
@@ -93,6 +94,7 @@ export async function configurarInsights(
   const db = await getRequestPool().connect();
   try {
     await db.query("begin");
+    await bloquearContatoReuniao(db, a.orgId, a.reuniaoId);
     await db.query(
       "insert into public.reunioes_insights_config(organization_id,reuniao_id) values($1,$2) on conflict do nothing",
       [a.orgId, a.reuniaoId],
@@ -152,8 +154,13 @@ export async function solicitarInsight(a: AcessoReuniao, trecho: string, chave: 
   const c = await lerConfiguracao(a.orgId, a.reuniaoId);
   if (!c.configuracao.habilitado)
     throw new ErroReuniao("conflict", "Ative os insights antes de analisar.", 409);
-  const j = await queryOne<{ id: string }>(
-    `with novo as (
+  const j = await transacaoContato(
+    a.orgId,
+    a.reuniaoId,
+    async (db) =>
+      (
+        await db.query<{ id: string }>(
+          `with novo as (
     insert into public.reunioes_insights_trabalhos(organization_id,reuniao_id,usuario_id,participante_id,trecho_id,revisao,chave,modo,texto)
     select $1,$2,$3,t.participante_id,t.id,$4,$5,'manual',t.texto from public.reunioes_transcricao_trechos t
     where t.organization_id=$1 and t.reuniao_id=$2 and t.id=$6::bigint and t.texto is not null
@@ -162,7 +169,9 @@ export async function solicitarInsight(a: AcessoReuniao, trecho: string, chave: 
   ), evento as (insert into public.event_log(organization_id,event_type,entity_kind,entity_id,payload)
     select $1,'reunioes.insight_solicitado','reunioes',$2,jsonb_build_object('trabalho_id',id) from novo)
   select id from novo union all select id from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 and chave=$5 limit 1`,
-    [a.orgId, a.reuniaoId, a.usuarioId, c.revisao, chave, trecho],
+          [a.orgId, a.reuniaoId, a.usuarioId, c.revisao, chave, trecho],
+        )
+      ).rows[0],
   );
   if (!j)
     throw new ErroReuniao(

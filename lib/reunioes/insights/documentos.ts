@@ -3,6 +3,7 @@ import { query, queryOne } from "@/lib/db";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { chunkText } from "@/lib/ai/rag/chunker";
 import { embedTexts } from "@/lib/ai/embed";
+import { bloquearContatoReuniao } from "./contato";
 
 export async function indexarDocumento(org: string, reuniao: string, id: string) {
   const concessao = randomUUID();
@@ -21,6 +22,7 @@ export async function indexarDocumento(org: string, reuniao: string, id: string)
     const db = await getRequestPool().connect();
     try {
       await db.query("begin");
+      await bloquearContatoReuniao(db, org, reuniao);
       const atual = await db.query(
         "select id from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and id=$3 and conteudo=$4 and concessao=$5 and estado='aguardando' for update",
         [org, reuniao, id, doc.conteudo, concessao],
@@ -33,11 +35,25 @@ export async function indexarDocumento(org: string, reuniao: string, id: string)
         "delete from public.reunioes_insights_trechos where organization_id=$1 and reuniao_id=$2 and documento_id=$3",
         [org, reuniao, id],
       );
-      for (let i = 0; i < partes.length; i++)
-        await db.query(
-          "insert into public.reunioes_insights_trechos(organization_id,reuniao_id,documento_id,conteudo,embedding,modelo,posicao) values($1,$2,$3,$4,$5::vector,$6,$7)",
-          [org, reuniao, id, partes[i], JSON.stringify(embeddings[i]), model, i],
-        );
+      // Um lote evita manter o mutex de LGPD durante uma ida ao banco por trecho.
+      await db.query(
+        `insert into public.reunioes_insights_trechos(organization_id,reuniao_id,documento_id,conteudo,embedding,modelo,posicao)
+         select $1,$2,$3,p.conteudo,p.embedding::vector,$4,p.posicao
+         from jsonb_to_recordset($5::jsonb) as p(conteudo text,embedding text,posicao integer)`,
+        [
+          org,
+          reuniao,
+          id,
+          model,
+          JSON.stringify(
+            partes.map((conteudo, posicao) => ({
+              conteudo,
+              posicao,
+              embedding: JSON.stringify(embeddings[posicao]),
+            })),
+          ),
+        ],
+      );
       await db.query(
         "update public.reunioes_insights_documentos set estado='pronto',erro=null,concessao=null where organization_id=$1 and reuniao_id=$2 and id=$3 and concessao=$4",
         [org, reuniao, id, concessao],

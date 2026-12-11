@@ -6,6 +6,15 @@ vi.mock("@/lib/agent-engine/db/request-pool", () => ({
   getRequestPool: () => ({ connect: async () => ({ query: m.tx, release: () => {} }) }),
 }));
 vi.mock("@/lib/ai/embed", () => ({ embedTexts: m.embed }));
+vi.mock("./contato", () => ({
+  bloquearContatoReuniao: async () => {},
+  transacaoContato: async (_org: string, _sala: string, fn: (db: unknown) => Promise<unknown>) =>
+    fn({
+      query: async (sql: string, params: unknown[]) => ({
+        rows: (await m.query(sql, params)) ?? [],
+      }),
+    }),
+}));
 import { indexarDocumento } from "./documentos";
 beforeEach(() => {
   vi.resetAllMocks();

@@ -73,7 +73,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       buffer: Buffer.from("O plano inclui suporte durante o horário comercial."),
     });
     const respostaEnvio = await envio;
-    expect(respostaEnvio.status(), await respostaEnvio.text()).toBe(200);
+    expect(respostaEnvio.status()).toBe(200);
     await expect(dialog.getByText("Plano reservado.txt", { exact: true })).toBeVisible();
     const fonte = await db
       .from("ai_knowledge_sources")

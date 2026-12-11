@@ -29,13 +29,7 @@
       "label": "externo"
     }
   ],
-  "mainPath": [
-    "crm",
-    "auth",
-    "service",
-    "db",
-    "history"
-  ],
+  "mainPath": ["crm", "auth", "service", "db", "history"],
   "nodes": [
     {
       "id": "crm",
@@ -153,6 +147,14 @@
       "type": "frontend",
       "label": "Painel Insights",
       "sublabel": "resposta, fontes, próximo passo e feedback privados"
+    },
+    {
+      "id": "insights-privacidade",
+      "lane": "banco",
+      "col": 6,
+      "type": "backend",
+      "label": "Gravação protegida",
+      "sublabel": "mutex de LGPD, contato e reunião antes dos derivados"
     }
   ],
   "edges": [
@@ -317,6 +319,24 @@
       "from": "insights-painel",
       "to": "insights-api",
       "label": "feedback altera próxima análise"
+    },
+    {
+      "id": "e27",
+      "from": "insights-api",
+      "to": "insights-privacidade",
+      "label": "objetivo, anexos e falas manuais"
+    },
+    {
+      "id": "e28",
+      "from": "insights-fila",
+      "to": "insights-privacidade",
+      "label": "indexação e resposta final"
+    },
+    {
+      "id": "e29",
+      "from": "insights-privacidade",
+      "to": "db",
+      "label": "transação curta; anonimização serializada"
     }
   ]
 }

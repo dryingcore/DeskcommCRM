@@ -19,6 +19,7 @@ import {
 import { conferirResposta, falaUtil, lerJson, perguntaRepetida } from "./regras";
 import { pesquisar } from "./pesquisa";
 import { indexarDocumento } from "./documentos";
+import { transacaoContato } from "./contato";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 
 interface Trabalho {
@@ -281,8 +282,13 @@ async function processar(j: Trabalho): Promise<void> {
         await fim("cancelado");
         return;
       }
-      const salvo = await query(
-        `insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes,chamada_id)
+      const salvo = await transacaoContato(
+        j.organization_id,
+        j.reuniao_id,
+        async (db) =>
+          (
+            await db.query(
+              `insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes,chamada_id)
         select $1,$2,j.id,$5,$6,$7,$8,$9,$10 from public.reunioes_insights_trabalhos j
         join public.reunioes_insights_config c on c.organization_id=j.organization_id and c.reuniao_id=j.reuniao_id and c.revisao=j.revisao
         join public.reunioes r on r.organization_id=j.organization_id and r.id=j.reuniao_id
@@ -291,18 +297,20 @@ async function processar(j: Trabalho): Promise<void> {
         and ${ACESSO_ATUAL}
         and not exists(select 1 from public.contacts ct where ct.organization_id=r.organization_id and ct.id=r.contato_id and ct.is_anonymized)
         on conflict(trabalho_id,pergunta) do nothing returning id`,
-        [
-          j.organization_id,
-          j.reuniao_id,
-          j.id,
-          j.concessao,
-          o.tipo,
-          o.pergunta,
-          o.citacao,
-          JSON.stringify(conferida.resposta),
-          JSON.stringify(conferida.fontes),
-          chamada,
-        ],
+              [
+                j.organization_id,
+                j.reuniao_id,
+                j.id,
+                j.concessao,
+                o.tipo,
+                o.pergunta,
+                o.citacao,
+                JSON.stringify(conferida.resposta),
+                JSON.stringify(conferida.fontes),
+                chamada,
+              ],
+            )
+          ).rows,
       );
       gerados += salvo.length;
       anteriores.push({ pergunta: o.pergunta, incorreta: false });

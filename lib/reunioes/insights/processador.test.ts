@@ -27,6 +27,15 @@ vi.mock("../acesso-modulo", () => ({ exigirAtivo: async () => {} }));
 vi.mock("./configuracao", () => ({ lerConfiguracao: m.config }));
 vi.mock("./documentos", () => ({ indexarDocumento: vi.fn() }));
 vi.mock("./pesquisa", () => ({ pesquisar: vi.fn() }));
+vi.mock("./contato", () => ({
+  bloquearContatoReuniao: async () => {},
+  transacaoContato: async (_org: string, _sala: string, fn: (db: unknown) => Promise<unknown>) =>
+    fn({
+      query: async (sql: string, params: unknown[]) => ({
+        rows: (await m.query(sql, params)) ?? [],
+      }),
+    }),
+}));
 import { insightsReuniaoHandler } from "./processador";
 import { CONFIGURACAO_INSIGHTS } from "./contratos";
 import type { EventRow } from "@/lib/event-log/dispatcher";

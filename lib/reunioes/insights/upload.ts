@@ -9,6 +9,7 @@ import {
 } from "@/lib/ai/rag/ingest/documento";
 import { acessoInsights } from "./service";
 import { ErroReuniao, type AcessoReuniao } from "../service";
+import { bloquearContatoReuniao } from "./contato";
 export async function adicionarDocumento(a: AcessoReuniao, arquivo: File) {
   await acessoInsights(a, true, true);
   const extensao = resolverExtensao(arquivo.name, arquivo.type);
@@ -31,6 +32,7 @@ export async function adicionarDocumento(a: AcessoReuniao, arquivo: File) {
     db = await getRequestPool().connect();
   try {
     await db.query("begin");
+    await bloquearContatoReuniao(db, a.orgId, a.reuniaoId);
     await db.query("select id from public.reunioes where organization_id=$1 and id=$2 for update", [
       a.orgId,
       a.reuniaoId,
