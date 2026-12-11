@@ -8,6 +8,13 @@ as referências com `git fetch origin` e `git fetch upstream` e execute
 `git rev-list --left-right --count origin/custom...upstream/main`: o segundo número deve ser zero
 após uma sincronização. Os commits a mais são as alterações do fork.
 
+Antes de integrar a `main`, traga também as tags oficiais com `git fetch upstream --tags`.
+Compare os IDs de `git ls-remote --tags upstream` e `git ls-remote --tags origin` e espelhe
+somente as tags oficiais faltantes, sem forçar ou sobrescrever uma tag divergente. A automação
+de release reconhece assim as versões já cortadas no original, inclusive quando a atualização
+traz fragmentos de release já consumidos. O workflow de reuniões publica as imagens da
+distribuição `custom` pelo commit aprovado.
+
 Atualizações entram por merge em uma branch `sync/reunioes-upstream-*`, com PR para `custom`.
 O CI valida o módulo, isolamento, atualização com dados e imagens. A instância deve receber a
 imagem publicada pelo commit aprovado e o baseline correspondente, pelo procedimento de
