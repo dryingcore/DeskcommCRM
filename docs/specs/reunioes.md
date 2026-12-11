@@ -1,6 +1,6 @@
 # Reuniões integradas do fork
 
-Destino: módulo nativo opcional `reunioes`, com adaptador LiveKit. Sem instalar, a operação comum continua inteira; a provisionadora da migration 9667 só cria tabelas quando a instalação escolhe o módulo. Jitsi por link continua independente. Transcrição cloud é opcional e descrita abaixo. Gravação de áudio e vídeo fica fora desta entrega.
+Destino: módulo nativo opcional `reunioes`, com adaptador LiveKit. Sem instalar, a operação comum continua inteira; a provisionadora `fn_reunioes_provisionar` do baseline só cria tabelas quando a instalação escolhe o módulo. Jitsi por link continua independente. Transcrição cloud é opcional e descrita abaixo. Gravação de áudio e vídeo fica fora desta entrega.
 
 A instalação conecta o servidor em Administração → Configuração da instalação → Reuniões online. Os valores usam `valorDaInstalacao`: banco primeiro, ambiente como piso; segredos usam o cofre existente. A empresa liga o recurso e escolhe a retenção em Atendimento → Reuniões → Configurar. A tela informa quando falta configuração. São decisões separadas; instalar não ativa empresas automaticamente.
 
@@ -55,7 +55,7 @@ A entrada no inventário de prova dos módulos acrescenta as seis tabelas à mes
 
 ## Histórico da distribuição própria
 
-A migration privada `20261205173000_9659_reunioes_modulo_opcional.sql`, aplicada antes da atualização do fork, permanece sem alterações em `supabase/legacy-fork/`. Ela foi arquivada para não disputar o número 9659 com a migration oficial de conversas arquivadas. O histórico Git conserva o caminho original. A instalação e a atualização usam o baseline atual e a provisionadora da migration 9667; as tabelas e os dados existentes são preservados por DDL idempotente. Este arquivo histórico não faz parte da contribuição ao projeto original.
+A migration privada `20261205173000_9659_reunioes_modulo_opcional.sql`, aplicada antes da atualização do fork, permanece sem alterações em `supabase/legacy-fork/`. Ela foi arquivada para não disputar o número 9659 com a migration oficial de conversas arquivadas. O histórico Git conserva o caminho original. A instalação e a atualização usam o baseline atual e a provisionadora `fn_reunioes_provisionar` do baseline; as tabelas e os dados existentes são preservados por DDL idempotente. As migrations privadas 9667 (reuniões) e 9668 (transcrição) também permanecem intactas em `supabase/legacy-fork/`, pois o original passou a usar esses números para mudanças independentes. A sequência `supabase/migrations/` fica reservada ao original; o baseline contém integralmente as definições privadas e é a fonte de instalação e atualização deste fork. Os arquivos históricos são fixtures de regressão e não fazem parte da contribuição ao projeto original.
 
 ## Transcrição cloud opcional
 

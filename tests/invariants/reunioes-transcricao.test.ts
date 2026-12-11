@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("Rode pnpm test:db");
 const migration = readFileSync(
-  "supabase/migrations/20261206234535_9668_reunioes_transcricao_cloud.sql",
+  "supabase/legacy-fork/20261206234535_9668_reunioes_transcricao_cloud.sql",
   "utf8",
 );
 const id = (n: number) => `dcc96680-0000-4000-8000-${n.toString().padStart(12, "0")}`;

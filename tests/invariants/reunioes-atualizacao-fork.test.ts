@@ -12,7 +12,7 @@ const anterior = readFileSync(
   "utf8",
 );
 const atual = readFileSync(
-  "supabase/migrations/20261206215022_9667_reunioes_modulo_opcional.sql",
+  "supabase/legacy-fork/20261206215022_9667_reunioes_modulo_opcional.sql",
   "utf8",
 );
 
