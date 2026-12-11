@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { PortalScope } from "@/components/ui/portal-container";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +40,6 @@ import {
   Gear,
   DotsThree,
   SpeakerHigh,
-  HandPalm,
   Microphone,
   MicrophoneSlash,
   MonitorArrowUp,
@@ -47,12 +47,6 @@ import {
   PushPin,
   SignOut,
   Smiley,
-  Brain,
-  ThumbsUp,
-  HandsClapping,
-  Heart,
-  Confetti,
-  SmileyWink,
   Users,
   VideoCamera,
   VideoCameraSlash,
@@ -71,19 +65,9 @@ import {
 } from "@/lib/reunioes/contratos";
 import { chamar } from "./api";
 import { useTranscricao, PainelTranscricao, SinalTranscricao } from "./Transcricao";
+import { EmojiReuniao } from "./EmojiReuniao";
+import { indisponibilidadeDaTela, mensagemDeErroDaTela } from "@/lib/reunioes/midia-browser";
 
-const ICONES_REACAO = {
-  "👍": ThumbsUp,
-  "👏": HandsClapping,
-  "❤️": Heart,
-  "😂": SmileyWink,
-  "🎉": Confetti,
-  "🤔": Brain,
-};
-function IconeReacao({ emoji }: { emoji: string }) {
-  const Icone = ICONES_REACAO[emoji as keyof typeof ICONES_REACAO] ?? Smiley;
-  return <Icone size={24} weight="duotone" aria-hidden />;
-}
 interface ReacaoVisivel {
   id: string;
   nome: string;
@@ -112,6 +96,7 @@ function QuadroVideo({
     <article
       className={cn(
         "group relative flex min-h-32 items-center justify-center overflow-hidden rounded-lg border bg-surface-elevated",
+        mao && "border-accent ring-2 ring-accent/40",
         falando && "border-accent ring-2 ring-accent/40",
       )}
       aria-label={p.name || t("Participante")}
@@ -133,6 +118,12 @@ function QuadroVideo({
           {(p.name || "?").slice(0, 2).toUpperCase()}
         </div>
       )}
+      {mao && (
+        <div className="absolute top-3 left-3 flex max-w-[calc(100%-4.5rem)] items-center gap-2 rounded-full border border-accent bg-background px-3 py-2 text-sm font-semibold shadow-sm">
+          <EmojiReuniao emoji="✋" className="size-6" />
+          <span className="truncate">{t("Mão levantada")}</span>
+        </div>
+      )}
       <Button
         variant="secondary"
         size="icon"
@@ -149,7 +140,6 @@ function QuadroVideo({
           {p.isLocal ? ` · ${t("Você")}` : ""}
           {tela ? ` · ${t("Tela")}` : ""}
         </span>
-        {mao && <HandPalm className="text-accent" aria-label={t("Mão levantada")} />}
         <span aria-label={p.isMicrophoneEnabled ? t("Microfone ligado") : t("Microfone desligado")}>
           {p.isMicrophoneEnabled ? <Microphone size={16} /> : <MicrophoneSlash size={16} />}
         </span>
@@ -198,8 +188,17 @@ export function Chamada({
   const [conviteLink, setConviteLink] = useState("");
   const [confirmar, setConfirmar] = useState(false);
   const [dispositivos, setDispositivos] = useState<MediaDeviceInfo[]>([]);
+  const [carregandoDispositivos, setCarregandoDispositivos] = useState(false);
+  const [erroDispositivos, setErroDispositivos] = useState(false);
+  const leituraDispositivos = useRef(0);
+  const [telaCheia, setTelaCheia] = useState(false);
   const [reacoes, setReacoes] = useState<ReacaoVisivel[]>([]);
   const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const mudou = () => setTelaCheia(document.fullscreenElement === container.current);
+    document.addEventListener("fullscreenchange", mudou);
+    return () => document.removeEventListener("fullscreenchange", mudou);
+  }, []);
   const chatFim = useRef<HTMLDivElement>(null);
   const atualizar = useRef<() => Promise<void>>(async () => {});
   const ultimoId = useRef<string | undefined>(undefined);
@@ -372,6 +371,35 @@ export function Chamada({
     tracks.find((r) => r.source === Track.Source.ScreenShare);
   const externos = new Set(retrato?.participantes.filter((p) => p.convidado).map((p) => p.id));
   const maos = new Set(retrato?.participantes.filter((p) => p.mao_levantada).map((p) => p.id));
+  const maosVisiveis = participantes.filter((p) => maos.has(p.identity));
+  const pessoasOrdenadas = [...participantes].sort(
+    (a, b) => Number(maos.has(b.identity)) - Number(maos.has(a.identity)),
+  );
+  const dispositivosVisiveis = dispositivos.filter(
+    (d) => d.deviceId && (d.kind !== "audiooutput" || "setSinkId" in HTMLMediaElement.prototype),
+  );
+  const carregarDispositivos = async () => {
+    const leitura = ++leituraDispositivos.current;
+    setCarregandoDispositivos(true);
+    setErroDispositivos(false);
+    try {
+      if (!navigator.mediaDevices?.enumerateDevices) throw new Error("indisponivel");
+      const lista = await navigator.mediaDevices.enumerateDevices();
+      if (vivo.current && leitura === leituraDispositivos.current) setDispositivos(lista);
+    } catch {
+      if (vivo.current && leitura === leituraDispositivos.current) setErroDispositivos(true);
+    } finally {
+      if (vivo.current && leitura === leituraDispositivos.current) setCarregandoDispositivos(false);
+    }
+  };
+  const motivoTela =
+    typeof window === "undefined"
+      ? null
+      : indisponibilidadeDaTela(
+          window.isSecureContext,
+          typeof navigator.mediaDevices?.getDisplayMedia === "function",
+          t,
+        );
   const enviar = async () => {
     const envio = texto.trim();
     if (!envio) return;
@@ -404,9 +432,10 @@ export function Chamada({
     if (erroInicial) queueMicrotask(() => setErro(erroInicial));
   }, [erroInicial]);
   return (
-    <div
+    <PortalScope
       ref={container}
-      className="relative flex h-[calc(100dvh-9rem)] min-h-80 flex-col overflow-hidden rounded-lg border bg-background text-foreground"
+      data-reunioes-chamada
+      className="relative flex h-[calc(100dvh-9rem)] min-h-80 flex-col overflow-hidden rounded-lg border bg-background text-foreground [&:fullscreen]:h-dvh [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
     >
       <RoomAudioRenderer />
       {conectar && !canPlayAudio && (
@@ -436,16 +465,41 @@ export function Chamada({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={t("Tela cheia")}
+          aria-label={t(telaCheia ? "Sair da tela cheia" : "Tela cheia")}
+          aria-pressed={telaCheia}
           onClick={() =>
-            void container.current
-              ?.requestFullscreen?.()
-              .catch(() => setErro(t("Não foi possível abrir a tela cheia.")))
+            void operar("tela-cheia", async () => {
+              if (document.fullscreenElement === container.current) await document.exitFullscreen();
+              else if (container.current?.requestFullscreen)
+                await container.current.requestFullscreen();
+              else throw new Error(t("Não foi possível abrir a tela cheia."));
+            })
           }
         >
           <ArrowsOutSimple />
         </Button>
       </header>
+      {maosVisiveis.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="flex shrink-0 items-center gap-3 border-b border-accent/40 bg-accent-soft px-4 py-2"
+        >
+          <EmojiReuniao emoji="✋" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold">
+              {t("Mãos levantadas")} · {maosVisiveis.length}
+            </p>
+            <p className="truncate">
+              {maosVisiveis.map((p) => p.name || t("Participante")).join(", ")}
+            </p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => setPainel("pessoas")}>
+            {t("Ver participantes")}
+          </Button>
+        </div>
+      )}
       {(erro || erroSincronia) && (
         <div
           role="alert"
@@ -520,13 +574,12 @@ export function Chamada({
             {reacoes.map((r) => (
               <div
                 key={r.id}
+                role="img"
+                aria-label={`${t("Reação de")} ${r.nome}: ${r.emoji}`}
                 className="flex items-center gap-2 rounded-full border bg-background/95 px-3 py-2 shadow-sm"
               >
-                <IconeReacao emoji={r.emoji} />
-                <span className="truncate text-sm">
-                  {r.nome}
-                  <span className="sr-only"> · {r.emoji}</span>
-                </span>
+                <EmojiReuniao emoji={r.emoji} />
+                <span className="truncate text-sm">{r.nome}</span>
               </div>
             ))}
           </div>
@@ -564,10 +617,15 @@ export function Chamada({
             ) : painel === "pessoas" ? (
               <ScrollArea className="min-h-0 flex-1">
                 <ul className="space-y-2 p-3">
-                  {participantes.map((p) => (
+                  {pessoasOrdenadas.map((p) => (
                     <li
                       key={p.identity}
-                      className="flex items-center gap-3 rounded-md bg-surface-elevated p-3"
+                      className={cn(
+                        "flex items-center gap-3 rounded-md border p-3",
+                        maos.has(p.identity)
+                          ? "border-accent bg-accent-soft"
+                          : "border-transparent bg-surface-elevated",
+                      )}
                     >
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent">
                         {(p.name || "?").slice(0, 2).toUpperCase()}
@@ -586,9 +644,7 @@ export function Chamada({
                               : t("Microfone desligado")}
                         </p>
                       </div>
-                      {maos.has(p.identity) && (
-                        <HandPalm className="text-accent" aria-label={t("Mão levantada")} />
-                      )}
+                      {maos.has(p.identity) && <EmojiReuniao emoji="✋" className="size-6" />}
                     </li>
                   ))}
                 </ul>
@@ -724,13 +780,22 @@ export function Chamada({
         <Button
           variant={isScreenShareEnabled ? "primary" : "secondary"}
           aria-pressed={isScreenShareEnabled}
-          disabled={
-            !!ocupado || !conectar || typeof navigator.mediaDevices?.getDisplayMedia !== "function"
-          }
-          title={t("Compartilhar tela")}
+          disabled={!!ocupado || !conectar || (!isScreenShareEnabled && !!motivoTela)}
+          title={motivoTela || t("Compartilhar tela")}
+          aria-describedby={motivoTela ? "tela-indisponivel" : undefined}
+          aria-label={isScreenShareEnabled ? t("Parar compartilhamento") : t("Compartilhar tela")}
           onClick={() =>
             void operar("tela", async () => {
-              await localParticipant.setScreenShareEnabled(!isScreenShareEnabled);
+              try {
+                // Sem consulta/await anterior à captura: preserva a ativação do clique.
+                await localParticipant.setScreenShareEnabled(
+                  !isScreenShareEnabled,
+                  { audio: false },
+                  { videoCodec: "vp8" },
+                );
+              } catch (e) {
+                throw new Error(mensagemDeErroDaTela(e, t));
+              }
             })
           }
         >
@@ -753,8 +818,10 @@ export function Chamada({
             })
           }
         >
-          <HandPalm />
-          <span className="sr-only">{minhaMao ? t("Abaixar a mão") : t("Levantar a mão")}</span>
+          <EmojiReuniao emoji="✋" className="size-5" />
+          <span className={minhaMao ? "" : "sr-only md:not-sr-only"}>
+            {minhaMao ? t("Abaixar a mão") : t("Levantar a mão")}
+          </span>
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -762,14 +829,21 @@ export function Chamada({
               <Smiley />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
+          <DropdownMenuContent
+            side="top"
+            align="center"
+            collisionPadding={12}
+            className="grid min-w-0 grid-cols-3 gap-1 p-2"
+            aria-label={t("Reações")}
+          >
             {REACOES.map((emoji) => (
               <DropdownMenuItem
                 key={emoji}
                 onSelect={() => void operar("reacao", () => reagir(emoji))}
                 aria-label={`${t("Reagir")} ${emoji}`}
+                className="min-h-11 min-w-11 justify-center p-2"
               >
-                <IconeReacao emoji={emoji} />
+                <EmojiReuniao emoji={emoji} />
                 <span className="sr-only">{t("Reagir")}</span>
               </DropdownMenuItem>
             ))}
@@ -783,12 +857,12 @@ export function Chamada({
           <Users />
           <span className="sr-only">{t("Participantes")}</span>
           <span>{participantes.length}</span>
-          {maos.size > 0 && (
+          {maosVisiveis.length > 0 && (
             <span
               className="rounded-full bg-accent-soft px-1 text-xs text-accent"
               aria-label={t("Mãos levantadas")}
             >
-              {maos.size}
+              {maosVisiveis.length}
             </span>
           )}
         </Button>
@@ -811,37 +885,57 @@ export function Chamada({
           <span className="sr-only">{t("Chat da reunião")}</span>
           {naoLidas > 0 && <span className="text-xs">{naoLidas}</span>}
         </Button>
-        <DropdownMenu>
+        <DropdownMenu
+          onOpenChange={(aberto) => {
+            if (aberto) void carregarDispositivos();
+          }}
+        >
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="secondary"
-              aria-label={t("Dispositivos")}
-              onClick={() =>
-                void navigator.mediaDevices
-                  ?.enumerateDevices()
-                  .then(setDispositivos)
-                  .catch(() => setErro(t("Não foi possível listar os dispositivos.")))
-              }
-            >
+            <Button variant="secondary" aria-label={t("Dispositivos")}>
               <Gear />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {dispositivos
-              .filter(
-                (d) =>
-                  d.deviceId &&
-                  (d.kind !== "audiooutput" || "setSinkId" in HTMLMediaElement.prototype),
-              )
-              .map((d, i) => (
+          <DropdownMenuContent
+            side="top"
+            align="end"
+            collisionPadding={12}
+            className="max-w-[calc(100vw-2rem)] min-w-64"
+            aria-label={t("Dispositivos")}
+          >
+            {carregandoDispositivos ? (
+              <DropdownMenuItem disabled>{t("Carregando dispositivos…")}</DropdownMenuItem>
+            ) : erroDispositivos ? (
+              <>
+                <DropdownMenuItem disabled>
+                  {t("Não foi possível listar os dispositivos.")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    void carregarDispositivos();
+                  }}
+                >
+                  {t("Tentar novamente")}
+                </DropdownMenuItem>
+              </>
+            ) : dispositivosVisiveis.length === 0 ? (
+              <DropdownMenuItem disabled>
+                {t("Nenhum dispositivo disponível. Confira as permissões do navegador.")}
+              </DropdownMenuItem>
+            ) : (
+              dispositivosVisiveis.map((d, i) => (
                 <DropdownMenuItem
                   key={`${d.kind}:${d.deviceId}`}
+                  disabled={!!ocupado}
+                  className="whitespace-normal"
                   onSelect={() =>
                     void operar("dispositivo", async () => {
-                      await room.switchActiveDevice(
+                      const mudou = await room.switchActiveDevice(
                         d.kind as "audioinput" | "videoinput" | "audiooutput",
                         d.deviceId,
                       );
+                      if (mudou === false)
+                        throw new Error(t("Não foi possível trocar o dispositivo."));
                     })
                   }
                 >
@@ -852,9 +946,17 @@ export function Chamada({
                   ) : (
                     <VideoCamera />
                   )}
-                  {d.label || `${t("Dispositivo")} ${i + 1}`}
+                  {t(
+                    d.kind === "audioinput"
+                      ? "Microfone"
+                      : d.kind === "videoinput"
+                        ? "Câmera"
+                        : "Saída de áudio",
+                  )}
+                  : {d.label || `${t("Dispositivo")} ${i + 1}`}
                 </DropdownMenuItem>
-              ))}
+              ))
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         {retrato?.pode_encerrar && (
@@ -864,7 +966,7 @@ export function Chamada({
                 <DotsThree />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent side="top" align="end" collisionPadding={12}>
               <DropdownMenuItem
                 disabled={!!ocupado}
                 onSelect={() =>
@@ -886,6 +988,15 @@ export function Chamada({
           <SignOut />
           {t("Sair")}
         </Button>
+        {motivoTela && (
+          <p
+            id="tela-indisponivel"
+            role="status"
+            className="basis-full text-center text-xs text-muted-foreground"
+          >
+            {motivoTela}
+          </p>
+        )}
       </footer>
       <Dialog
         open={!!conviteLink}
@@ -954,6 +1065,6 @@ export function Chamada({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PortalScope>
   );
 }
