@@ -26,9 +26,11 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=512
       - name: Tipos
-        run: pnpm typecheck
+        # Mesmo orçamento do typecheck canônico em ci.yml; o projeto completo
+        # passou de 8 GB. Este limite é exclusivo do runner remoto.
+        run: pnpm typecheck --extendedDiagnostics
         env:
-          NODE_OPTIONS: --max-old-space-size=8192
+          NODE_OPTIONS: --max-old-space-size=12288
       - name: Regressões de reuniões e credenciais
         run: pnpm exec vitest run lib/reunioes components/reunioes --maxWorkers=2 --no-file-parallelism
       - name: RLS, LGPD e atualização idempotente do módulo
