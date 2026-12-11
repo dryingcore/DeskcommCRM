@@ -55,7 +55,10 @@ const ERROU = "7a5f0011-2222-4000-8000-000000000004";
  * `tests/invariants/lgpd-rotulo-opaco-e-external-id.test.ts`.
  */
 function rotuloDe(contactId: string): string {
-  return sql(`select name from public.contacts where id = '${contactId}';`).trim().split("\n").at(-1) ?? "";
+  return (
+    sql(`select name from public.contacts where id = '${contactId}';`).trim().split("\n").at(-1) ??
+    ""
+  );
 }
 
 beforeAll(() => {
@@ -114,8 +117,10 @@ function anonimizar(contato: string): void {
 }
 
 describe("D8 — a anonimização alcança as seções de módulo declaradas", () => {
-  it("o mecanismo existe e o registro contém somente as seções declaradas de cadências", () => {
-    expect(sql(`select (to_regclass('public.modulo_secoes_lgpd') is not null)::text;`)).toBe("true");
+  it("o mecanismo existe e o registro contém as seções declaradas dos módulos", () => {
+    expect(sql(`select (to_regclass('public.modulo_secoes_lgpd') is not null)::text;`)).toBe(
+      "true",
+    );
     expect(
       sql(`select count(*) from pg_proc where proname = 'fn_lgpd_redigir_secoes_de_modulo'
              and pronamespace = 'public'::regnamespace;`),
@@ -128,16 +133,24 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
     // O catálogo é exato: novas declarações não passam sem revisão. Honorários mantém
     // a ausência de seções que a migration 0480 decidiu; cadências declara as duas seções
     // antes de provisionar tabelas, para o mesmo baseline servir módulo ausente e instalado.
-    expect(sql(`select coalesce(string_agg(modulo || '/' || tabela, '|' order by modulo, tabela), '')
-      from public.modulo_secoes_lgpd;`)).toBe("cadencias/email_cadence_enrollments|cadencias/email_cadence_events|reunioes/reunioes|reunioes/reunioes_mensagens|reunioes/reunioes_participantes|reunioes/reunioes_transcricao_trechos|reunioes/reunioes_transcricoes");
-    expect(sql(`select count(*) from public.modulo_secoes_lgpd where modulo = 'honorarios';`)).toBe("0");
+    expect(
+      sql(`select coalesce(string_agg(modulo || '/' || tabela, '|' order by modulo, tabela), '')
+      from public.modulo_secoes_lgpd;`),
+    ).toBe(
+      "cadencias/email_cadence_enrollments|cadencias/email_cadence_events|reunioes/reunioes|reunioes/reunioes_insights|reunioes/reunioes_insights_config|reunioes/reunioes_insights_documentos|reunioes/reunioes_insights_trabalhos|reunioes/reunioes_insights_trechos|reunioes/reunioes_mensagens|reunioes/reunioes_participantes|reunioes/reunioes_transcricao_trechos|reunioes/reunioes_transcricoes",
+    );
+    expect(sql(`select count(*) from public.modulo_secoes_lgpd where modulo = 'honorarios';`)).toBe(
+      "0",
+    );
     // E o guard é o da D8, lido do catálogo (não do arquivo): o corpo tem de resolver a
     // tabela com to_regclass antes de qualquer comando.
-    expect(sql(`
+    expect(
+      sql(`
       select pg_get_functiondef(p.oid) from pg_proc p
        where p.proname = 'fn_lgpd_redigir_secoes_de_modulo'
          and p.pronamespace = 'public'::regnamespace;
-    `)).toContain("to_regclass(");
+    `),
+    ).toContain("to_regclass(");
   });
 
   it("MÓDULO NÃO INSTALADO: a seção declarada para tabela ausente PULA, sem erro", () => {
@@ -154,7 +167,9 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
     expect(linhaDe(AUSENTE)).toBe("O nome de Ana Ausente|querido Ana Ausente");
 
     expect(() => anonimizar(AUSENTE)).not.toThrow();
-    expect(sql(`select is_anonymized::text from public.contacts where id = '${AUSENTE}';`)).toBe("true");
+    expect(sql(`select is_anonymized::text from public.contacts where id = '${AUSENTE}';`)).toBe(
+      "true",
+    );
     // A seção apontava para uma tabela que não existe: nada foi tocado, e o contato foi
     // anonimizado do mesmo jeito. É esta a frase da D8.
     expect(linhaDe(AUSENTE)).toBe("O nome de Ana Ausente|querido Ana Ausente");
@@ -200,7 +215,9 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
     ).toContain("modulo_secao_invalida");
     expect(erro).toContain("sonda_quebrado");
     // A falha abortou a transação inteira: o contato NÃO foi anonimizado pela metade.
-    expect(sql(`select is_anonymized::text from public.contacts where id = '${ERROU}';`)).toBe("false");
+    expect(sql(`select is_anonymized::text from public.contacts where id = '${ERROU}';`)).toBe(
+      "false",
+    );
 
     sql(`delete from public.modulo_secoes_lgpd where modulo = 'sonda_quebrado';`);
   });

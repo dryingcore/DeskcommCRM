@@ -2,7 +2,7 @@ name: Reuniões — transcrição cloud do fork
 on:
   workflow_dispatch:
   push:
-    branches: [custom, feat/reunioes-transcricao-cloud, fix/reunioes-controles-navegadores, 'sync/reunioes-upstream-*']
+    branches: [custom, feat/reunioes-transcricao-cloud, fix/reunioes-controles-navegadores, 'sync/reunioes-upstream-*', 'feat/reunioes-insights*']
   pull_request:
     branches: [custom]
 permissions:
@@ -14,7 +14,7 @@ jobs:
       group: ${{ github.workflow }}-stt-validar-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/preparar-node
@@ -37,11 +37,13 @@ jobs:
         # O kit consulta a release do projeto pai quando o fork não tem release.
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm test:db tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/reunioes-atualizacao-fork.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
+        run: pnpm test:db tests/invariants/reunioes-insights.test.ts tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/reunioes-atualizacao-fork.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
       # A suíte completa do kit permanece nas partes 9/10 do ci.yml.
       # Aqui validamos o overlay novo e a imagem publicada, sem repetir toda a suíte.
       - name: Modelo Compose da transcrição
-        run: docker compose --env-file /dev/null -f docker-compose.transcricao.yml config --quiet
+        env:
+          LOCAL_ENV_FILE: /dev/null
+        run: docker compose --env-file /dev/null -f docker-compose.local.yml -f docker-compose.transcricao.yml config --quiet
   imagens:
     if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar
@@ -59,6 +61,8 @@ jobs:
         include:
           - dockerfile: Dockerfile.reunioes-transcricao
             imagem: deskcommcrm-transcricao
+          - dockerfile: Dockerfile.worker
+            imagem: deskcommcrm-worker
           - dockerfile: Dockerfile
             imagem: deskcommcrm-app
     steps:
@@ -84,6 +88,7 @@ jobs:
       - name: Provar inicialização e encerramento do serviço STT
         if: matrix.imagem == 'deskcommcrm-transcricao'
         env:
+          LOCAL_ENV_FILE: /dev/null
           TRANSCRICAO_IMAGE: ghcr.io/dryingcore/deskcommcrm-transcricao:${{ github.sha }}
         run: |
           set -euo pipefail
@@ -91,7 +96,7 @@ jobs:
           # Exercita o Compose entregue ao operador, inclusive mounts e limites.
           printf 'services:\n  transcricao:\n    network_mode: none\n' > /tmp/stt-smoke.yml
           docker compose -p stt-smoke --env-file /dev/null \
-            -f docker-compose.transcricao.yml -f /tmp/stt-smoke.yml --profile transcricao \
+            -f docker-compose.local.yml -f docker-compose.transcricao.yml -f /tmp/stt-smoke.yml --profile transcricao \
             run -d --no-deps --name stt-smoke \
             -e REUNIOES_TRANSCRICAO_ENABLED=false transcricao
           pronto=0

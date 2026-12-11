@@ -1,0 +1,171 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+import { expect, test } from "./helpers/test";
+import { lerCreds, loginComoDono } from "./helpers/login-admin";
+import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+
+/** Banco fresco real; respostas sintéticas persistidas, sem custo cloud ou servidor de mídia. */
+test("insights: preparar contexto privado, conferir fontes e registrar feedback pela tela", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(180000);
+  const cred = lerCreds();
+  await afirmarDonoDoServidor(cred.users.dono!.email);
+  const { url, serviceRole } = credenciaisSupabaseDeTeste();
+  if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname))
+    throw new Error("A prova exige Supabase local descartável.");
+  const db = createClient(url, serviceRole, { auth: { persistSession: false } });
+  const seed = JSON.parse(readFileSync(".e2e-creds.json", "utf8")) as {
+    org_id: string;
+    users: Record<string, { id: string }>;
+  };
+  const reuniao = randomUUID(),
+    participante = randomUUID(),
+    trabalho = randomUUID(),
+    insight = randomUUID();
+  const endpoint = `/api/v1/reunioes/${reuniao}/insights`;
+  await loginComoDono(page, cred);
+  await page.goto("/admin/modulos");
+  const modulo = page.getByTestId("modulo-reunioes");
+  await expect(modulo).toBeVisible();
+  const instalar = page.getByTestId("instalar-reunioes");
+  if (await instalar.isVisible()) await instalar.click();
+  await expect(modulo.getByText(/instalado/i)).toBeVisible({ timeout: 30000 });
+  const cfg = await db
+    .from("reunioes_config")
+    .upsert({ organization_id: seed.org_id, habilitado: true });
+  expect(cfg.error).toBeNull();
+  const criada = await db.from("reunioes").insert({
+    id: reuniao,
+    organization_id: seed.org_id,
+    criador_id: seed.users.dono!.id,
+    titulo: "Conversa comercial de teste",
+    sala: `insights-e2e-${reuniao}`,
+  });
+  expect(criada.error).toBeNull();
+  try {
+    await page.goto(`/app/reunioes/${reuniao}`);
+    await page.getByRole("button", { name: "Preparar insights", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("Configurar insights", { exact: true }).click();
+    await dialog
+      .getByRole("checkbox", { name: "Ativar insights nesta reunião", exact: true })
+      .check();
+    await dialog
+      .getByLabel("Objetivo e orientações comerciais")
+      .fill("Entender a objeção de preço e explicar o suporte incluído.");
+    await dialog.getByRole("button", { name: "Salvar configuração", exact: true }).click();
+    await expect
+      .poll(
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.habilitado,
+      )
+      .toBe(true);
+    await dialog.getByText("Documentos desta reunião", { exact: true }).click();
+    const envio = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith(`${endpoint}/documentos`),
+    );
+    await dialog.getByLabel("Adicionar PDF, TXT, Markdown ou CSV").setInputFiles({
+      name: "Plano reservado.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("O plano inclui suporte durante o horário comercial."),
+    });
+    const respostaEnvio = await envio;
+    expect(respostaEnvio.status()).toBe(200);
+    await expect(dialog.getByText("Plano reservado.txt", { exact: true })).toBeVisible();
+    const fonte = await db
+      .from("ai_knowledge_sources")
+      .select("id")
+      .eq("organization_id", seed.org_id)
+      .eq("name", "Plano reservado.txt");
+    expect(fonte.error).toBeNull();
+    expect(fonte.data).toEqual([]);
+    const p = await db.from("reunioes_participantes").insert({
+      id: participante,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      nome: "Lead de teste",
+    });
+    expect(p.error).toBeNull();
+    const j = await db.from("reunioes_insights_trabalhos").insert({
+      id: trabalho,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      usuario_id: seed.users.dono!.id,
+      participante_id: participante,
+      revisao: 1,
+      chave: randomUUID(),
+      modo: "manual",
+      estado: "concluido",
+    });
+    expect(j.error).toBeNull();
+    const i = await db.from("reunioes_insights").insert({
+      id: insight,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      trabalho_id: trabalho,
+      tipo: "objecao",
+      pergunta: "O que está incluído no preço?",
+      citacao: "Meu fornecedor cobra menos.",
+      resposta: {
+        resposta:
+          "Vamos comparar o que cada proposta inclui: nosso plano oferece suporte no horário comercial.",
+        fundamento: "O material informa o suporte incluído.",
+        proxima_pergunta: "A proposta atual também inclui suporte?",
+        fontes_ids: ["fonte-teste"],
+        sustentada: true,
+      },
+      fontes: [
+        {
+          id: "fonte-teste",
+          nome: "Plano reservado.txt",
+          texto: "O plano inclui suporte durante o horário comercial.",
+          origem: "documento",
+        },
+      ],
+    });
+    expect(i.error).toBeNull();
+    const cartao = dialog.getByRole("article", { name: "Insight: O que está incluído no preço?" });
+    const novas = dialog.getByRole("button", { name: /^Ver novas sugestões/ });
+    await expect(cartao.or(novas)).toBeVisible({ timeout: 15000 });
+    if (await novas.isVisible()) await novas.click();
+    await expect(cartao).toBeVisible({ timeout: 15000 });
+    await expect(cartao.getByText("Resposta sugerida", { exact: true })).toBeVisible();
+    await cartao.getByText("Fundamento e fontes", { exact: true }).click();
+    await expect(
+      cartao.getByText("O plano inclui suporte durante o horário comercial.", { exact: true }),
+    ).toBeVisible();
+    await cartao.getByRole("button", { name: "Incorreto", exact: true }).click();
+    await expect(cartao.getByRole("button", { name: "Incorreto", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const feedback = await db
+      .from("reunioes_insights_feedback")
+      .select("valor")
+      .eq("organization_id", seed.org_id)
+      .eq("reuniao_id", reuniao)
+      .eq("insight_id", insight);
+    expect(feedback.error).toBeNull();
+    expect(feedback.data?.[0]?.valor).toBe("incorreto");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await cartao.scrollIntoViewIfNeeded();
+    const caixa = await dialog.boundingBox();
+    expect(caixa!.width).toBeLessThanOrEqual(390);
+    await expect(cartao.getByRole("button", { name: "Foi útil", exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("insights-celular.png") });
+    // dispensa-da-espera: contexto sem página, usado somente para recusar acesso pela API.
+    const externo = await browser.newContext();
+    try {
+      const r = await externo.request.get(new URL(endpoint, page.url()).toString());
+      expect([401, 403]).toContain(r.status());
+      expect(await r.text()).not.toContain("Meu fornecedor cobra menos");
+    } finally {
+      await externo.close();
+    }
+  } finally {
+    await db.from("reunioes").delete().eq("organization_id", seed.org_id).eq("id", reuniao);
+  }
+});

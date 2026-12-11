@@ -58,13 +58,7 @@
  */
 
 /** O papel que o ponto cumpre — é como a tela agrupa, para quem não é engenheiro. */
-export type PapelDeIa =
-  | "atender"
-  | "entender"
-  | "proteger"
-  | "lembrar"
-  | "perceber"
-  | "melhorar";
+export type PapelDeIa = "atender" | "entender" | "proteger" | "lembrar" | "perceber" | "melhorar";
 
 export const PAPEIS: Record<PapelDeIa, { rotulo: string; explicacao: string }> = {
   atender: {
@@ -123,10 +117,7 @@ export interface CapacidadeExigida {
  * union é o que faz o `tsc` reprovar a volta, em vez de depender de alguém
  * reparar.
  */
-export type DestinoDeTelemetria =
-  | "llm_calls"
-  | "ai_agent_runs"
-  | "nenhum";
+export type DestinoDeTelemetria = "llm_calls" | "ai_agent_runs" | "nenhum";
 
 export interface PontoDeIa {
   /** Casa com o `purpose` passado ao seam, ou com o id do ponto fora dele. */
@@ -199,11 +190,33 @@ export const PONTO_VISAO_DE_IMAGEM = "visao_de_imagem";
 
 export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
+    id: "reunioes_detectar_oportunidade",
+    rotulo: "Identificar perguntas na reunião",
+    oQueFaz: "Reconhece perguntas, dúvidas e objeções nas falas selecionadas da reunião.",
+    papel: "entender",
+    exige: {},
+    emissor: "lib/reunioes/insights/processador.ts",
+    sintomaDeFalha:
+      "O painel de insights mostra a análise interrompida e permite analisar outro trecho.",
+    registraEm: "llm_calls",
+  },
+  {
+    id: "reunioes_sugerir_resposta",
+    rotulo: "Sugerir resposta na reunião",
+    oQueFaz: "Prepara uma sugestão privada para a equipe, fundamentada nos materiais autorizados.",
+    papel: "atender",
+    exige: {},
+    emissor: "lib/reunioes/insights/processador.ts",
+    sintomaDeFalha: "O painel informa a falha; a reunião continua normalmente.",
+    registraEm: "llm_calls",
+  },
+  {
     id: "agent_preview",
     rotulo: "Testar ou revisar resposta",
-    oQueFaz: "Prepara uma resposta com a versão e o conhecimento do agente, sem aplicar alterações ao cliente.",
+    oQueFaz:
+      "Prepara uma resposta com a versão e o conhecimento do agente, sem aplicar alterações ao cliente.",
     papel: "atender",
-    exige: {tools:true,imagem:true},
+    exige: { tools: true, imagem: true },
     emissor: "lib/agent-engine/agent/inbound-turn.ts",
     sintomaDeFalha: "O teste ou a sugestão não consegue preparar a resposta para revisão.",
     registraEm: "llm_calls",
@@ -286,18 +299,19 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "prospecting_agent_setup_chat",
     rotulo: "Montar agente por conversa",
-    oQueFaz: "Conversa com o administrador e prepara uma proposta de agente para uma campanha. A criação depende da confirmação no resumo.",
+    oQueFaz:
+      "Conversa com o administrador e prepara uma proposta de agente para uma campanha. A criação depende da confirmação no resumo.",
     papel: "melhorar",
     exige: {},
     emissor: "lib/prospecting/agent-chat.ts",
-    sintomaDeFalha: "A conversa de configuração mostra um erro e preserva o que foi escrito; nenhum agente é criado.",
+    sintomaDeFalha:
+      "A conversa de configuração mostra um erro e preserva o que foi escrito; nenhum agente é criado.",
     registraEm: "llm_calls",
   },
   {
     id: "draft_suggestion",
     rotulo: "Sugerir resposta ao atendente",
-    oQueFaz:
-      "Escreve um rascunho de resposta para o atendente humano revisar antes de enviar.",
+    oQueFaz: "Escreve um rascunho de resposta para o atendente humano revisar antes de enviar.",
     papel: "atender",
     exige: {},
     emissor: "lib/agent-engine/agent/draft-reply.ts",
@@ -358,8 +372,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "intent_router",
     rotulo: "Escolher qual agente atende",
-    oQueFaz:
-      "Lê a mensagem que chegou e decide qual dos seus agentes deve pegar aquela conversa.",
+    oQueFaz: "Lê a mensagem que chegou e decide qual dos seus agentes deve pegar aquela conversa.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/intent-classifier.ts",
@@ -375,8 +388,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "stage_classifier",
     rotulo: "Identificar a etapa do lead",
-    oQueFaz:
-      "Lê a conversa e sugere em que etapa do funil aquele cliente está de verdade.",
+    oQueFaz: "Lê a conversa e sugere em que etapa do funil aquele cliente está de verdade.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/stage-classifier.ts",
@@ -480,8 +492,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "jailbreak_detect",
     rotulo: "Barrar tentativa de manipulação",
-    oQueFaz:
-      "Percebe quando alguém tenta enganar o agente para ele fugir das suas regras.",
+    oQueFaz: "Percebe quando alguém tenta enganar o agente para ele fugir das suas regras.",
     papel: "proteger",
     exige: {},
     emissor: "lib/agent-engine/guardrails/jailbreak/classifier.ts",
@@ -556,8 +567,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "checkpoint",
     rotulo: "Fechar o atendimento",
-    oQueFaz:
-      "Escreve o resumo de encerramento do turno, que o próximo atendimento lê ao abrir.",
+    oQueFaz: "Escreve o resumo de encerramento do turno, que o próximo atendimento lê ao abrir.",
     papel: "lembrar",
     exige: {},
     emissor: "lib/agent-engine/agent/inbound-turn.ts",
@@ -588,8 +598,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "embedding_consultar",
     rotulo: "Buscar no seu material",
-    oQueFaz:
-      "Encontra, entre os seus documentos, os trechos que respondem à pergunta do cliente.",
+    oQueFaz: "Encontra, entre os seus documentos, os trechos que respondem à pergunta do cliente.",
     papel: "lembrar",
     exige: { embeddingDims: 1536 },
     emissor: "lib/agent-engine/edge/llm/embed.ts",
@@ -644,8 +653,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
         { provider: "elevenlabs", modelId: "scribe_v1", rotulo: "ElevenLabs (Scribe)" },
       ],
     },
-    sintomaDeFalha:
-      "O cliente manda áudio e o agente responde como se não tivesse recebido nada.",
+    sintomaDeFalha: "O cliente manda áudio e o agente responde como se não tivesse recebido nada.",
     registraEm: "llm_calls",
   },
   {

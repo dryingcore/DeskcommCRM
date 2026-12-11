@@ -1,0 +1,232 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const m = vi.hoisted(() => ({
+  query: vi.fn(),
+  one: vi.fn(),
+  tx: vi.fn(),
+  llm: vi.fn(),
+  config: vi.fn(),
+  base: vi.fn(),
+  embed: vi.fn(),
+  audit: vi.fn(),
+}));
+vi.mock("@/lib/db", () => ({ query: m.query, queryOne: m.one }));
+vi.mock("@/lib/audit", () => ({ audit: m.audit }));
+vi.mock("@/lib/env", () => ({ env: {} }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+vi.mock("@/lib/agent-engine/db/request-pool", () => ({
+  getRequestPool: () => ({ connect: async () => ({ query: m.tx, release: () => {} }) }),
+}));
+vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
+  runModelCall: m.llm,
+  llmEdgeConfigFromEnv: () => ({}),
+}));
+vi.mock("@/lib/ai/knowledge/busca", () => ({ buscarConhecimento: m.base }));
+vi.mock("@/lib/ai/embed", () => ({ embedText: m.embed }));
+vi.mock("../acesso-modulo", () => ({ exigirAtivo: async () => {} }));
+vi.mock("./configuracao", () => ({ lerConfiguracao: m.config }));
+vi.mock("./documentos", () => ({ indexarDocumento: vi.fn() }));
+vi.mock("./pesquisa", () => ({ pesquisar: vi.fn() }));
+vi.mock("./contato", () => ({
+  bloquearContatoReuniao: async () => {},
+  transacaoContato: async (_org: string, _sala: string, fn: (db: unknown) => Promise<unknown>) =>
+    fn({
+      query: async (sql: string, params: unknown[]) => ({
+        rows: (await m.query(sql, params)) ?? [],
+      }),
+    }),
+}));
+import { insightsReuniaoHandler } from "./processador";
+import { CONFIGURACAO_INSIGHTS } from "./contratos";
+import type { EventRow } from "@/lib/event-log/dispatcher";
+const ids = {
+  reuniao: "00000000-0000-4000-8000-000000000001",
+  trabalho: "00000000-0000-4000-8000-000000000002",
+};
+const evento: EventRow = {
+  id: "evento",
+  organization_id: "org-a",
+  entity_kind: "reunioes",
+  entity_id: ids.reuniao,
+  event_type: "reunioes.insight_solicitado",
+  payload: { trabalho_id: ids.trabalho },
+  metadata: {},
+  attempts: 0,
+  consumed_by: [],
+};
+const oportunidade = {
+  tipo: "pergunta",
+  pergunta: "Qual o prazo de entrega?",
+  citacao: "Qual é o prazo de entrega?",
+  pesquisar_web: false,
+  consulta_web: "",
+};
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.llm.mockReset();
+  m.config.mockResolvedValue({
+    configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"] },
+    revisao: 1,
+  });
+  m.one.mockImplementation(async (sql: string) =>
+    sql.startsWith("select *")
+      ? {
+          id: ids.trabalho,
+          organization_id: "org-a",
+          reuniao_id: ids.reuniao,
+          usuario_id: "vendedor",
+          participante_id: "lead",
+          revisao: 1,
+          modo: "manual",
+          estado: "aguardando",
+          texto: oportunidade.citacao,
+          trecho_id: "1",
+          criada_em: new Date(Date.now() - 5000).toISOString(),
+          prazo_em: new Date(Date.now() + 60000).toISOString(),
+        }
+      : sql.includes("as ok")
+        ? { ok: true }
+        : sql.includes("as total")
+          ? { total: "1" }
+          : { existe: false },
+  );
+  m.tx.mockImplementation(async (sql: string) => ({
+    rows: [],
+    rowCount: sql.includes("set estado='processando'") ? 1 : 0,
+  }));
+  m.query.mockImplementation(async (sql: string) =>
+    sql.includes("select id from public.ai_knowledge_sources")
+      ? [{ id: "f" }]
+      : sql.includes("select texto from")
+        ? [{ texto: oportunidade.citacao }]
+        : sql.includes("insert into public.reunioes_insights(")
+          ? [{ id: "cartao" }]
+          : [],
+  );
+  m.embed.mockResolvedValue({ embedding: [0.1], model: "teste", promptTokens: 1 });
+  m.base.mockResolvedValue({
+    trechos: [{ chunk_id: "fonte", source_name: "Política", content: "Entrega em três dias." }],
+  });
+  m.llm
+    .mockResolvedValueOnce({
+      result: { text: JSON.stringify({ oportunidades: [oportunidade] }) },
+      callId: null,
+    })
+    .mockResolvedValue({
+      result: {
+        text: JSON.stringify({
+          resposta: "O prazo é de três dias.",
+          fundamento: "Política de entrega",
+          proxima_pergunta: "Atende à sua necessidade?",
+          fontes_ids: ["fonte"],
+          sustentada: true,
+        }),
+      },
+      callId: null,
+    });
+});
+describe("processamento durável de insights", () => {
+  it("detecta, busca evidência e grava um cartão por duas chamadas canônicas", async () => {
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(2);
+    expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual([
+      "reunioes_detectar_oportunidade",
+      "reunioes_sugerir_resposta",
+    ]);
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
+    expect(insert).toBeTruthy();
+    expect(JSON.parse(insert?.[1][7]).sustentada).toBe(true);
+    expect(JSON.parse(insert?.[1][8])[0].nome).toBe("Política");
+  });
+  it("pausado cancela o trabalho antes de qualquer chamada cloud", async () => {
+    m.config.mockResolvedValue({ configuracao: CONFIGURACAO_INSIGHTS, revisao: 1 });
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).not.toHaveBeenCalled();
+    expect(m.embed).not.toHaveBeenCalled();
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("cancelado"))).toBe(true);
+  });
+  it("perder acesso durante a classificação impede busca e publicação", async () => {
+    const normal = m.one.getMockImplementation()!;
+    let conferencias = 0;
+    m.one.mockImplementation(async (sql: string) =>
+      sql.includes("as ok") ? { ok: ++conferencias === 1 } : normal(sql),
+    );
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.embed).not.toHaveBeenCalled();
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(false);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("cancelado"))).toBe(true);
+  });
+  it("uma fonte inventada não chega à tela", async () => {
+    m.llm
+      .mockReset()
+      .mockResolvedValueOnce({
+        result: { text: JSON.stringify({ oportunidades: [oportunidade] }) },
+      })
+      .mockResolvedValue({
+        result: {
+          text: JSON.stringify({
+            resposta: "Prazo inventado",
+            fundamento: "Fonte inventada",
+            proxima_pergunta: "",
+            fontes_ids: ["inventada"],
+            sustentada: true,
+          }),
+        },
+      });
+    await insightsReuniaoHandler.handle(evento);
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(false);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("falhou"))).toBe(true);
+  });
+  it("sem oportunidade não pesquisa nem gera resposta", async () => {
+    m.llm.mockReset().mockResolvedValue({ result: { text: '{"oportunidades":[]}' } });
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.base).not.toHaveBeenCalled();
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("ignorado"))).toBe(true);
+  });
+  it("não aceita uma citação que o lead não falou", async () => {
+    m.llm.mockReset().mockResolvedValue({
+      result: {
+        text: JSON.stringify({
+          oportunidades: [{ ...oportunidade, citacao: "Algo que nunca foi falado" }],
+        }),
+      },
+    });
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.base).not.toHaveBeenCalled();
+  });
+  it("feedback incorreto permite corrigir a mesma pergunta e leva a resposta rejeitada ao modelo", async () => {
+    m.query.mockImplementation(async (sql: string) =>
+      sql.includes("select i.pergunta")
+        ? [
+            {
+              pergunta: oportunidade.pergunta,
+              incorreta: true,
+              sugestao_anterior: "Prazo incorreto de dez dias",
+            },
+          ]
+        : sql.includes("select id from public.ai_knowledge_sources")
+          ? [{ id: "f" }]
+          : sql.includes("select texto from")
+            ? [{ texto: oportunidade.citacao }]
+            : sql.includes("insert into public.reunioes_insights(")
+              ? [{ id: "cartao" }]
+              : [],
+    );
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(2);
+    const entrada = JSON.parse(m.llm.mock.calls[1]![2].messages[0].content);
+    expect(entrada.feedback[0].sugestao_anterior).toBe("Prazo incorreto de dez dias");
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(true);
+  });
+});

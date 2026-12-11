@@ -86,3 +86,21 @@ O cron `/api/v1/cron/reunioes` usa o segredo existente do scheduler e aparece no
 Em desenvolvimento local, use a mesma rede do app e o overlay local existente, passando `.env.local` ao compose sem exibir seu conteúdo. O serviço tem teto de 384 MB e usa STT cloud, sem modelo local. Não faça build na máquina para operar: puxe a imagem publicada pelo CI.
 
 Uma instância atende uma reunião por vez. Sem instância disponível a solicitação falha após cerca de 30 segundos; o painel orienta a verificar o serviço e iniciar novamente. Não há fila duradoura de áudio: falas durante falhas não são recuperadas. Em credencial recusada, confira permissões, saldo e região no Deepgram. A transcrição pode errar e não deve ser tratada como registro literal garantido.
+
+## Preparar e usar insights
+
+Atualize aplicativo **e worker** para os artefatos do mesmo commit. O processamento usa o worker existente (`event_log`), sem serviço ou modelo local adicional. A atualização aplica o apêndice do baseline apenas onde reuniões já está instalado. As migrations privadas, incluindo insights, ficam em `supabase/legacy-fork/` para não disputar a sequência do projeto original.
+
+Mantenha `docker-compose.transcricao.yml` também na recriação do **worker**. Esse overlay limita seu recuo ocioso a cinco segundos; o compose padrão pode esperar trinta segundos, ultrapassando a janela das falas automáticas. O modo opcional faz consultas mais frequentes ao banco, sem acrescentar processos. Essa espera de fila não inclui o tempo da transcrição, da pesquisa e do modelo cloud.
+
+Na lista de reuniões, o organizador encontra **Preparar insights** antes da chamada. Ative o recurso, descreva o objetivo e escolha materiais do acervo. Em **Documentos desta reunião**, envie os anexos e espere o estado Disponível; falta de chave de conhecimento aparece como falha. Corrija em IA › Conhecimento e use Tentar preparar novamente, sem reenviar o arquivo. Sem conclusão em três minutos, essa mesma saída fica disponível. O arquivo original não é conservado; o texto preparado é o contexto privado.
+
+Em IA › Provedores, configure **Identificar perguntas na reunião** e **Sugerir resposta na reunião**, usando credenciais e modelos da empresa. Prefira testar acesso ao modelo escolhido: nomes aposentados não garantem acesso pelo provedor. Nenhum modelo é imposto pelo módulo.
+
+Durante a chamada, abra **Insights**. Para a primeira conferência, analise uma fala pelo seletor ou pelo botão na Transcrição. Confira a fonte citada. Ative o modo automático somente depois de escolher quem representa o lead e iniciar a transcrição. O convidado não recebe o painel. Compartilhar a tela inteira pode mostrar qualquer painel que esteja na tela do vendedor.
+
+Pesquisa web é opcional. A gestão conecta uma chave Tavily em Conectar pesquisa cloud; **Testar com uma busca cloud** usa a chave salva e gera uma consulta cobrada pelo provedor. O organizador libera apenas sites específicos ou, explicitamente, web aberta. Há teto de cinco buscas por reunião. Sem chave ou em erro do serviço, o painel mostra a falha; confira a conexão e analise novamente.
+
+Ao parar ou reconfigurar, trabalhos anteriores perdem autorização. A transcrição e a mídia não dependem do sucesso da IA. Sugestões já obtidas aparecem em **Histórico de insights**, enquanto a retenção permitir. O feedback Incorreto é usado nas próximas sugestões da mesma reunião, sem publicar aprendizado no acervo.
+
+Validação real exige chamada com STT cloud, modelo e embeddings conectados. Testes com resultados simulados validam comportamento e fronteiras, sem provar qualidade, latência ou cobrança de uma conta cloud real.

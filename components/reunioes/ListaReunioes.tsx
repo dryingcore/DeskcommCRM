@@ -1,4 +1,5 @@
 "use client";
+import { PrepararInsights } from "./Insights";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -385,6 +386,12 @@ export function ListaReunioes({
                           </Button>
                         )}
                       </>
+                    )}
+                    {podeCriar && (administra || r.criador_id === usuarioId) && (
+                      <PrepararInsights
+                        base={`/api/v1/reunioes/${r.id}`}
+                        historico={r.estado === "encerrada" || r.estado === "encerrando"}
+                      />
                     )}
                     <Button
                       variant="ghost"

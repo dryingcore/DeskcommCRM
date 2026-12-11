@@ -128,6 +128,15 @@ export async function extrairTextoDoArquivo(
 
   const buffer = Buffer.from(await blob.arrayBuffer());
 
+  return extrairTextoDoBuffer(buffer, extensao);
+}
+
+/** Mesma extração para anexos privados: o chamador decide onde persistir o texto. */
+export async function extrairTextoDoBuffer(
+  buffer: Buffer,
+  extensao: ExtensaoAceita,
+): Promise<{ texto: string; extensao: ExtensaoAceita }> {
+
   let texto: string;
   if (extensao === "pdf") {
     try {
