@@ -14,11 +14,14 @@ const anterior = readFileSync(
 );
 const id = (n: number) => `dcc96820-0000-4000-8000-${n.toString().padStart(12, "0")}`;
 const [a, b, ra, rb, pa, pb, sa, sb] = Array.from({ length: 8 }, (_, n) => id(n + 1));
+const ca = id(20),
+  cb = id(21);
 const fixtures = `
 select public.fn_reunioes_provisionar();
 insert into public.organizations(id,slug,legal_name,display_name) values('${a}','insights-a','A','A'),('${b}','insights-b','B','B');
 insert into public.reunioes_config(organization_id,habilitado) values('${a}',true),('${b}',true);
-insert into public.reunioes(id,organization_id,titulo,sala,estado) values('${ra}','${a}','A','insights-a','aberta'),('${rb}','${b}','B','insights-b','aberta');
+insert into public.contacts(id,organization_id,name) values('${ca}','${a}','Contato A'),('${cb}','${b}','Contato B');
+insert into public.reunioes(id,organization_id,titulo,sala,estado,contato_id) values('${ra}','${a}','A','insights-a','aberta','${ca}'),('${rb}','${b}','B','insights-b','aberta','${cb}');
 insert into public.reunioes_participantes(id,organization_id,reuniao_id,nome) values('${pa}','${a}','${ra}','Lead A'),('${pb}','${b}','${rb}','Lead B');
 insert into public.reunioes_transcricoes(id,organization_id,reuniao_id,provedor,modelo,idioma,regiao) values('${sa}','${a}','${ra}','deepgram','nova-3','pt-BR','global'),('${sb}','${b}','${rb}','deepgram','nova-3','pt-BR','global');
 insert into public.reunioes_insights_config(organization_id,reuniao_id,configuracao) values('${a}','${ra}','{"habilitado":true,"automatico":true,"participantes_ids":["${pa}"]}'),('${b}','${rb}','{}');
@@ -57,6 +60,21 @@ function negado(comando: string, code = "42501") {
 }
 const fala = `insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto) values('${a}','${ra}','${sa}','${pa}','${pa}',now(),now(),'Qual é o prazo de entrega?')`;
 describe("insights opcionais: banco, privacidade e atualização", () => {
+  it("anonimização apaga o contexto e os derivados de uma empresa sem tocar na outra", () => {
+    expect(
+      sql(`${fala};
+      insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes)
+        select organization_id,reuniao_id,id,'pergunta','Prazo?','Qual é o prazo?','{"resposta":"Privado"}','[]' from public.reunioes_insights_trabalhos where organization_id='${a}';
+      insert into public.reunioes_insights_trechos(organization_id,reuniao_id,documento_id,conteudo,embedding,modelo,posicao)
+        select '${a}','${ra}',id,'Trecho privado',array_fill(1::real,array[1536])::vector,'teste',0 from public.reunioes_insights_documentos where organization_id='${a}';
+      update public.contacts set is_anonymized=true where organization_id='${a}' and id='${ca}';
+      select (select bool_and(conteudo is null and nome is null) from public.reunioes_insights_documentos where organization_id='${a}')
+        and (select bool_and(pergunta is null and citacao is null and resposta is null and fontes is null) from public.reunioes_insights where organization_id='${a}')
+        and (select bool_and(configuracao is null) from public.reunioes_insights_config where organization_id='${a}')
+        and (select bool_and(conteudo is null and embedding is null) from public.reunioes_insights_trechos where organization_id='${a}')
+        and (select bool_and(conteudo='Conteúdo B') from public.reunioes_insights_documentos where organization_id='${b}');`),
+    ).toBe("t");
+  });
   it("baseline inclui a migration integral; provisionar novamente preserva os dados", () => {
     expect(readFileSync("supabase/baseline.sql", "utf8")).toContain(migration);
     expect(

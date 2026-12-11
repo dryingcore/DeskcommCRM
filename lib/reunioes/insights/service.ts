@@ -47,7 +47,7 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
         [a.orgId, a.reuniaoId],
       ),
       query<DocumentoInsights>(
-        "select id,nome,estado,erro from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and conteudo is not null order by criada_em desc limit 20",
+        "select id,nome,case when estado='aguardando' and atualizada_em<now()-interval '3 minutes' then 'falhou' else estado end as estado,erro from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and conteudo is not null order by criada_em desc limit 20",
         [a.orgId, a.reuniaoId],
       ),
       query<{ id: string; nome: string }>(
@@ -211,6 +211,35 @@ export async function removerDocumento(a: AcessoReuniao, id: string) {
     action: "reunioes.documento_removido",
     organizationId: a.orgId,
     actorUserId: a.usuarioId!,
+    resourceType: "reunioes",
+    resourceId: a.reuniaoId,
+    requestId: a.requestId,
+  });
+  return { ok: true };
+}
+
+export async function reprocessarDocumento(a: AcessoReuniao, id: string) {
+  await acessoInsights(a, true, true);
+  const rows = await query(
+    `with atual as (update public.reunioes_insights_documentos set estado='aguardando',erro=null,concessao=null,atualizada_em=now()
+    where organization_id=$1 and reuniao_id=$2 and id=$3 and conteudo is not null
+    and (estado='falhou' or (estado='aguardando' and atualizada_em<now()-interval '3 minutes')) returning id),
+    invalida as (update public.reunioes_insights_config set revisao=revisao+1 where organization_id=$1 and reuniao_id=$2 and exists(select 1 from atual)),
+    evento as (insert into public.event_log(organization_id,event_type,entity_kind,entity_id,payload)
+      select $1,'reunioes.documento_enviado','reunioes',$2,jsonb_build_object('documento_id',id) from atual)
+    select id from atual`,
+    [a.orgId, a.reuniaoId, id],
+  );
+  if (!rows.length)
+    throw new ErroReuniao(
+      "conflict",
+      "O documento já está sendo preparado ou não está disponível.",
+      409,
+    );
+  void audit({
+    action: "reunioes.documento_reprocessado",
+    organizationId: a.orgId,
+    actorUserId: a.usuarioId,
     resourceType: "reunioes",
     resourceId: a.reuniaoId,
     requestId: a.requestId,

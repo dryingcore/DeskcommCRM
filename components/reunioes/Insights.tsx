@@ -533,6 +533,18 @@ export function PainelInsights({
                         )}
                       </span>
                     </span>
+                    {d.estado === "falhou" && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={ocupado}
+                        onClick={() =>
+                          void estado.acao({ acao: "reprocessar_documento", documento_id: d.id })
+                        }
+                      >
+                        {t("Tentar preparar novamente")}
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"

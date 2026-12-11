@@ -161,10 +161,23 @@ async function processar(j: Trabalho): Promise<void> {
       await fim("ignorado");
       return;
     }
-    const anteriores = await query<{ pergunta: string; incorreta: boolean }>(
-      `select i.pergunta,exists(select 1 from public.reunioes_insights_feedback f where f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.valor='incorreto') as incorreta
+    const anteriores = await query<{
+      pergunta: string;
+      incorreta: boolean;
+      sugestao_anterior?: string;
+    }>(
+      `select i.pergunta,i.resposta->>'resposta' as sugestao_anterior,exists(select 1 from public.reunioes_insights_feedback f where f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.valor='incorreto') as incorreta
       from public.reunioes_insights i where i.organization_id=$1 and i.reuniao_id=$2 and i.pergunta is not null and i.criada_em>now()-interval '5 minutes' order by i.criada_em desc limit 12`,
       [j.organization_id, j.reuniao_id],
+    );
+    const contexto = await query<{ nome: string; texto: string }>(
+      `with ancora as (
+      select fim_em from public.reunioes_transcricao_trechos where organization_id=$1 and reuniao_id=$2 and id=$3::bigint limit 1)
+      select p.nome,t.texto from public.reunioes_transcricao_trechos t
+      join public.reunioes_participantes p on p.organization_id=t.organization_id and p.reuniao_id=t.reuniao_id and p.id=t.participante_id cross join ancora a
+      where t.organization_id=$1 and t.reuniao_id=$2 and t.texto is not null and t.fim_em>=a.fim_em-interval '45 seconds'
+      and t.fim_em<=case when $4='manual' then a.fim_em else now() end order by t.fim_em desc limit 16`,
+      [j.organization_id, j.reuniao_id, j.trecho_id, j.modo],
     );
     const llm = llmEdgeConfigFromEnv(env),
       pool = getRequestPool();
@@ -176,11 +189,19 @@ async function processar(j: Trabalho): Promise<void> {
       temperature: 0,
       system:
         PROMPT_SEGURANCA +
-        ' Identifique somente perguntas, objeções e dúvidas comerciais do lead. Não classifique cumprimentos, confirmações ou narração sem dúvida. Não repita perguntas anteriores. A citação deve ser um trecho literal da fala. Consulta web deve ser genérica, sem nomes de pessoas, empresas clientes, telefone, email ou detalhes confidenciais. Formato: {"oportunidades":[{"tipo":"pergunta|objecao|duvida","pergunta":"...","citacao":"...","pesquisar_web":false,"consulta_web":""}]}. Sem oportunidade: {"oportunidades":[]}. Até três oportunidades.',
+        ' Classifique somente a fala do lead. O contexto contém também falas da equipe e serve para entender referências e respostas, sem gerar oportunidades a partir da fala da equipe. Identifique somente perguntas, objeções e dúvidas comerciais do lead. Não classifique cumprimentos, confirmações ou narração sem dúvida. Não repita perguntas anteriores. A citação deve ser um trecho literal da fala. Consulta web deve ser genérica, sem nomes de pessoas, empresas clientes, telefone, email ou detalhes confidenciais. Formato: {"oportunidades":[{"tipo":"pergunta|objecao|duvida","pergunta":"...","citacao":"...","pesquisar_web":false,"consulta_web":""}]}. Sem oportunidade: {"oportunidades":[]}. Até três oportunidades.',
       messages: [
         {
           role: "user",
-          content: JSON.stringify({ objetivo: cfg.objetivo, fala: texto, anteriores }),
+          content: JSON.stringify({
+            objetivo: cfg.objetivo,
+            fala: texto,
+            contexto: contexto
+              .slice()
+              .reverse()
+              .map((c) => ({ nome: c.nome, texto: c.texto.slice(0, 1000) })),
+            anteriores: anteriores.filter((a) => !a.incorreta),
+          }),
         },
       ],
     });
@@ -196,7 +217,7 @@ async function processar(j: Trabalho): Promise<void> {
         !texto.replace(/\s+/g, " ").includes(o.citacao.replace(/\s+/g, " ")) ||
         perguntaRepetida(
           o.pergunta,
-          anteriores.map((a) => a.pergunta),
+          anteriores.filter((a) => !a.incorreta).map((a) => a.pergunta),
         )
       )
         continue;

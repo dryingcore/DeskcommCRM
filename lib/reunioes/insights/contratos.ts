@@ -30,6 +30,7 @@ export const configuracaoInsightsSchema = z
 export type ConfiguracaoInsights = z.infer<typeof configuracaoInsightsSchema>;
 export const CONFIGURACAO_INSIGHTS = configuracaoInsightsSchema.parse({});
 export const acaoInsightsSchema = z.discriminatedUnion("acao", [
+  z.object({ acao: z.literal("reprocessar_documento"), documento_id: z.uuid() }).strict(),
   z
     .object({
       acao: z.literal("configurar"),

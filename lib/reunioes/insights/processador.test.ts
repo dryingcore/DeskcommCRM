@@ -180,4 +180,30 @@ describe("processamento durável de insights", () => {
     expect(m.llm).toHaveBeenCalledTimes(1);
     expect(m.base).not.toHaveBeenCalled();
   });
+  it("feedback incorreto permite corrigir a mesma pergunta e leva a resposta rejeitada ao modelo", async () => {
+    m.query.mockImplementation(async (sql: string) =>
+      sql.includes("select i.pergunta")
+        ? [
+            {
+              pergunta: oportunidade.pergunta,
+              incorreta: true,
+              sugestao_anterior: "Prazo incorreto de dez dias",
+            },
+          ]
+        : sql.includes("select id from public.ai_knowledge_sources")
+          ? [{ id: "f" }]
+          : sql.includes("select texto from")
+            ? [{ texto: oportunidade.citacao }]
+            : sql.includes("insert into public.reunioes_insights(")
+              ? [{ id: "cartao" }]
+              : [],
+    );
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(2);
+    const entrada = JSON.parse(m.llm.mock.calls[1]![2].messages[0].content);
+    expect(entrada.feedback[0].sugestao_anterior).toBe("Prazo incorreto de dez dias");
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(true);
+  });
 });

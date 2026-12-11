@@ -1,4 +1,5 @@
 export const TEXTOS_REUNIOES = {
+  "Tentar preparar novamente": { es: "Intentar preparar de nuevo" },
   "Limite desta reunião atingido": { es: "Se alcanzó el límite de esta reunión" },
   "Limite de sugestões nesta reunião": { es: "Límite de sugerencias en esta reunión" },
   "Não foi possível copiar a resposta.": { es: "No se pudo copiar la respuesta." },

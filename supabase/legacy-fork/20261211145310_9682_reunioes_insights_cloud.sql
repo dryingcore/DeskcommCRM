@@ -23,7 +23,7 @@ begin
     reuniao_id uuid not null,
     nome text, conteudo text,
     estado text not null default 'aguardando' check(estado in ('aguardando','pronto','falhou')),
-    erro text, criada_em timestamptz not null default now(),
+    erro text, criada_em timestamptz not null default now(), atualizada_em timestamptz not null default now(), concessao uuid,
     unique(organization_id,reuniao_id,id),
     foreign key(organization_id,reuniao_id) references public.reunioes(organization_id,id) on delete cascade
   );
@@ -116,7 +116,8 @@ declare corpo text;
 begin
   select prosrc into corpo from pg_proc where oid='public.fn_reunioes_provisionar()'::regprocedure;
   if position('perform public.fn_reunioes_preparar_insights()' in corpo)=0 then
-    corpo:=regexp_replace(corpo,'end\s*$','perform public.fn_reunioes_preparar_insights(); end');
+    corpo:=regexp_replace(corpo,'[Ee][Nn][Dd][[:space:]]*;?[[:space:]]*$','perform public.fn_reunioes_preparar_insights(); end;');
+    if position('perform public.fn_reunioes_preparar_insights()' in corpo)=0 then raise exception 'A provisionadora de reuniões não pôde ser estendida'; end if;
     execute format('create or replace function public.%I() returns void language plpgsql security definer set search_path=public,pg_temp as %L','fn_reunioes_provisionar',corpo);
   end if;
   if exists(select 1 from public.modulos_instalados where modulo='reunioes') then perform public.fn_reunioes_provisionar(); end if;
