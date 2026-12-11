@@ -31,44 +31,44 @@ export async function acessoInsights(a: AcessoReuniao, configurar = false, escre
 }
 export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
   const r = await acessoInsights(a);
-  // O prazo é também uma saída visível para eventos que perderam o worker.
-  await query(
-    "update public.reunioes_insights_trabalhos set estado='falhou',erro='prazo_esgotado',concessao=null where organization_id=$1 and reuniao_id=$2 and estado in ('aguardando','processando') and prazo_em<now()",
-    [a.orgId, a.reuniaoId],
-  );
   const c = await lerConfiguracao(a.orgId, a.reuniaoId);
-  const [insights, trabalhos, documentos, participantes, fontes, pesquisa] = await Promise.all([
-    query<Insight>(
-      `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,p.nome as participante_nome,f.valor as feedback from public.reunioes_insights i
+  const [insights, trabalhos, documentos, participantes, fontes, pesquisa, limite] =
+    await Promise.all([
+      query<Insight>(
+        `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,p.nome as participante_nome,f.valor as feedback from public.reunioes_insights i
       join public.reunioes_insights_trabalhos j on j.organization_id=i.organization_id and j.reuniao_id=i.reuniao_id and j.id=i.trabalho_id
       join public.reunioes_participantes p on p.organization_id=j.organization_id and p.reuniao_id=j.reuniao_id and p.id=j.participante_id
       left join public.reunioes_insights_feedback f on f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.usuario_id=$3
       where i.organization_id=$1 and i.reuniao_id=$2 and i.pergunta is not null order by i.criada_em desc limit 50`,
-      [a.orgId, a.reuniaoId, a.usuarioId],
-    ),
-    query<{ id: string; estado: string; erro: string | null }>(
-      "select id,estado,erro from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 order by criada_em desc limit 10",
-      [a.orgId, a.reuniaoId],
-    ),
-    query<DocumentoInsights>(
-      "select id,nome,estado,erro from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and conteudo is not null order by criada_em desc limit 20",
-      [a.orgId, a.reuniaoId],
-    ),
-    query<{ id: string; nome: string }>(
-      "select id,nome from public.reunioes_participantes where organization_id=$1 and reuniao_id=$2 order by entrou_em limit 100",
-      [a.orgId, a.reuniaoId],
-    ),
-    podeEncerrar(r, a)
-      ? query<{ id: string; nome: string }>(
-          "select id,name as nome from public.ai_knowledge_sources where organization_id=$1 and is_active order by name limit 200",
-          [a.orgId],
-        )
-      : Promise.resolve([]),
-    queryOne(
-      "select organization_id from public.reunioes_insights_pesquisa where organization_id=$1 limit 1",
-      [a.orgId],
-    ),
-  ]);
+        [a.orgId, a.reuniaoId, a.usuarioId],
+      ),
+      query<{ id: string; estado: string; erro: string | null }>(
+        "select id,case when estado in ('aguardando','processando') and prazo_em<now() then 'falhou' else estado end as estado,case when estado in ('aguardando','processando') and prazo_em<now() then 'prazo_esgotado' else erro end as erro from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 order by criada_em desc limit 10",
+        [a.orgId, a.reuniaoId],
+      ),
+      query<DocumentoInsights>(
+        "select id,nome,estado,erro from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and conteudo is not null order by criada_em desc limit 20",
+        [a.orgId, a.reuniaoId],
+      ),
+      query<{ id: string; nome: string }>(
+        "select id,nome from public.reunioes_participantes where organization_id=$1 and reuniao_id=$2 order by entrou_em limit 100",
+        [a.orgId, a.reuniaoId],
+      ),
+      podeEncerrar(r, a)
+        ? query<{ id: string; nome: string }>(
+            "select id,name as nome from public.ai_knowledge_sources where organization_id=$1 and is_active order by name limit 200",
+            [a.orgId],
+          )
+        : Promise.resolve([]),
+      queryOne(
+        "select organization_id from public.reunioes_insights_pesquisa where organization_id=$1 limit 1",
+        [a.orgId],
+      ),
+      queryOne<{ atingido: boolean }>(
+        `select (select count(*) from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2)>=300 or (select count(*) from public.reunioes_insights where organization_id=$1 and reuniao_id=$2 and pergunta is not null)>=$3 as atingido`,
+        [a.orgId, a.reuniaoId, c.configuracao.limite_por_reuniao],
+      ),
+    ]);
   return {
     ...c,
     pode_configurar: podeEncerrar(r, a),
@@ -79,6 +79,7 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
     participantes,
     fontes,
     pesquisa_configurada: !!pesquisa,
+    limite_atingido: !!limite?.atingido,
   };
 }
 export async function configurarInsights(

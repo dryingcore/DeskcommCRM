@@ -125,7 +125,7 @@ describe("insights opcionais: banco, privacidade e atualização", () => {
   it("funções privilegiadas não podem ser chamadas por usuário autenticado", () =>
     expect(
       sql(
-        `set local role authenticated;${negado("perform public.fn_reunioes_insights_provisionar()")}`,
+        `set local role authenticated;${negado("perform public.fn_reunioes_preparar_insights()")}`,
       ),
     ).toBe("ok"));
   it("todas as seções com conteúdo derivado participam da cascata LGPD", () =>

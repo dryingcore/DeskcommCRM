@@ -1,5 +1,5 @@
 -- manifest: 9682 - Insights opcionais de reunião, contexto privado, fila durável e fontes verificáveis; só provisiona nas instalações do módulo.
-create or replace function public.fn_reunioes_insights_provisionar()
+create or replace function public.fn_reunioes_preparar_insights()
 returns void language plpgsql security definer set search_path=public,pg_temp as $body$
 declare t text;
 begin
@@ -74,15 +74,15 @@ begin
   foreach t in array array['reunioes_insights_config','reunioes_insights_pesquisa','reunioes_insights_documentos','reunioes_insights_trechos','reunioes_insights_trabalhos','reunioes_insights','reunioes_insights_feedback'] loop
     execute format('alter table public.%I enable row level security',t);
     -- As APIs conferem participação e papel atuais; nenhuma leitura direta chega ao convidado.
-    execute format('revoke all on public.%I from public,anon,authenticated',t);
+    execute format('revoke all on public.%I from public, anon, authenticated',t);
     execute format('grant all on public.%I to service_role',t);
   end loop;
   drop trigger if exists reunioes_insights_fala on public.reunioes_transcricao_trechos;
   create trigger reunioes_insights_fala after insert on public.reunioes_transcricao_trechos
     for each row execute function public.fn_reunioes_insights_fala();
 end $body$;
-revoke execute on function public.fn_reunioes_insights_provisionar() from public,anon,authenticated;
-grant execute on function public.fn_reunioes_insights_provisionar() to service_role;
+revoke execute on function public.fn_reunioes_preparar_insights() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_preparar_insights() to service_role;
 
 create or replace function public.fn_reunioes_insights_fala()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $body$
@@ -94,6 +94,7 @@ begin
     or not coalesce(c.configuracao->'participantes_ids' ? new.participante_id::text,false)
     or new.texto is null or length(new.texto)<4 then return new; end if;
   if (select count(*) from public.reunioes_insights_trabalhos where organization_id=new.organization_id and reuniao_id=new.reuniao_id)>=300 then return new; end if;
+  if (select count(*) from public.reunioes_insights where organization_id=new.organization_id and reuniao_id=new.reuniao_id and pergunta is not null)>=coalesce((c.configuracao->>'limite_por_reuniao')::integer,30) then return new; end if;
   -- Uma oportunidade por participante e janela de oito segundos. O consumidor reúne as falas finais.
   insert into public.reunioes_insights_trabalhos(organization_id,reuniao_id,usuario_id,participante_id,trecho_id,revisao,chave,modo)
     values(new.organization_id,new.reuniao_id,c.usuario_id,new.participante_id,new.id,c.revisao,
@@ -105,7 +106,7 @@ begin
   end if;
   return new;
 end $body$;
-revoke execute on function public.fn_reunioes_insights_fala() from public,anon,authenticated;
+revoke execute on function public.fn_reunioes_insights_fala() from public, anon, authenticated;
 grant execute on function public.fn_reunioes_insights_fala() to service_role;
 
 -- Estende a provisionadora existente sem congelar uma cópia do seu corpo.
@@ -114,13 +115,13 @@ do $patch$
 declare corpo text;
 begin
   select prosrc into corpo from pg_proc where oid='public.fn_reunioes_provisionar()'::regprocedure;
-  if position('perform public.fn_reunioes_insights_provisionar()' in corpo)=0 then
-    corpo:=regexp_replace(corpo,'end\s*$','perform public.fn_reunioes_insights_provisionar(); end');
-    execute format('create or replace function public.fn_reunioes_provisionar() returns void language plpgsql security definer set search_path=public,pg_temp as %L',corpo);
+  if position('perform public.fn_reunioes_preparar_insights()' in corpo)=0 then
+    corpo:=regexp_replace(corpo,'end\s*$','perform public.fn_reunioes_preparar_insights(); end');
+    execute format('create or replace function public.%I() returns void language plpgsql security definer set search_path=public,pg_temp as %L','fn_reunioes_provisionar',corpo);
   end if;
   if exists(select 1 from public.modulos_instalados where modulo='reunioes') then perform public.fn_reunioes_provisionar(); end if;
 end $patch$;
-revoke execute on function public.fn_reunioes_provisionar() from public,anon,authenticated;
+revoke execute on function public.fn_reunioes_provisionar() from public, anon, authenticated;
 grant execute on function public.fn_reunioes_provisionar() to service_role;
 
 insert into public.modulo_secoes_lgpd(modulo,tabela,ligacao,colunas,colunas_rotulo) values

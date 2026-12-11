@@ -54,6 +54,7 @@ const oportunidade = {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  m.llm.mockReset();
   m.config.mockResolvedValue({
     configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"] },
     revisao: 1,
@@ -168,15 +169,13 @@ describe("processamento durável de insights", () => {
     expect(m.query.mock.calls.some((c) => c[1]?.includes("ignorado"))).toBe(true);
   });
   it("não aceita uma citação que o lead não falou", async () => {
-    m.llm
-      .mockReset()
-      .mockResolvedValue({
-        result: {
-          text: JSON.stringify({
-            oportunidades: [{ ...oportunidade, citacao: "Algo que nunca foi falado" }],
-          }),
-        },
-      });
+    m.llm.mockReset().mockResolvedValue({
+      result: {
+        text: JSON.stringify({
+          oportunidades: [{ ...oportunidade, citacao: "Algo que nunca foi falado" }],
+        }),
+      },
+    });
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).toHaveBeenCalledTimes(1);
     expect(m.base).not.toHaveBeenCalled();

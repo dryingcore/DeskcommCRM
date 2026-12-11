@@ -62,6 +62,7 @@ async function fontesDaPergunta(
   j: Trabalho,
   cfg: ConfiguracaoInsights,
   pergunta: string,
+  signal: AbortSignal,
 ): Promise<FonteInsight[]> {
   const docs = await queryOne<{ existe: boolean }>(
     "select exists(select 1 from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and estado='pronto' and conteudo is not null) as existe",
@@ -71,6 +72,7 @@ async function fontesDaPergunta(
   const embedding = await embedText(pergunta, {
     organizationId: j.organization_id,
     ponto: "embedding_consultar",
+    abortSignal: signal,
   });
   const fontesAtivas = cfg.fontes_ids.length
     ? await query<{ id: string }>(
@@ -141,10 +143,10 @@ async function processar(j: Trabalho): Promise<void> {
       return;
     }
     const n = await queryOne<{ total: string }>(
-      "select count(*)::text as total from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 and estado in ('processando','concluido','ignorado','falhou')",
+      "select count(*)::text as total from public.reunioes_insights where organization_id=$1 and reuniao_id=$2 and pergunta is not null",
       [j.organization_id, j.reuniao_id],
     );
-    if (Number(n?.total) > cfg.limite_por_reuniao) {
+    if (Number(n?.total) >= cfg.limite_por_reuniao) {
       await fim("falhou", "limite_reuniao");
       return;
     }
@@ -185,6 +187,7 @@ async function processar(j: Trabalho): Promise<void> {
     const oportunidades = lerJson(deteccao.result.text, deteccaoSchema).oportunidades;
     let gerados = 0;
     for (const o of oportunidades) {
+      if (Number(n?.total) + gerados >= cfg.limite_por_reuniao) break;
       if (abort.signal.aborted || !(await vigente(j, cfg))) {
         await fim("cancelado");
         return;
@@ -197,7 +200,7 @@ async function processar(j: Trabalho): Promise<void> {
         )
       )
         continue;
-      let fontes = await fontesDaPergunta(j, cfg, o.pergunta);
+      let fontes = await fontesDaPergunta(j, cfg, o.pergunta, abort.signal);
       if (o.pesquisar_web && cfg.web !== "desligada") {
         const reserva = await queryOne(
           `with trava as (select reuniao_id from public.reunioes_insights_config where organization_id=$1 and reuniao_id=$2 for update)

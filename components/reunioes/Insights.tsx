@@ -196,7 +196,7 @@ function Cartao({
           {t("Fundamento e fontes")}
         </summary>
         <p className="mt-2 [overflow-wrap:anywhere]">
-          {r?.fundamento ? t(r.fundamento) : t("Nenhuma fonte disponível.")}
+          {r?.fundamento ? r.fundamento : t("Nenhuma fonte disponível.")}
         </p>
         <ul className="mt-2 space-y-2">
           {insight.fontes?.map((f) => (
@@ -243,9 +243,9 @@ function Cartao({
         )}
         {(
           [
-            ["util", "Foi útil"],
-            ["incorreto", "Incorreto"],
-            ["descartado", "Descartar"],
+            ["util", t("Foi útil")],
+            ["incorreto", t("Incorreto")],
+            ["descartado", t("Descartar")],
           ] as const
         ).map(([valor, rotulo]) => (
           <Button
@@ -256,7 +256,7 @@ function Cartao({
             aria-pressed={insight.feedback === valor}
             onClick={() => void estado.acao({ acao: "feedback", insight_id: insight.id, valor })}
           >
-            {t(rotulo)}
+            {rotulo}
           </Button>
         ))}
       </div>
@@ -320,13 +320,15 @@ export function PainelInsights({
         {!historico && (
           <p role="status">
             {t(
-              emAndamento
-                ? "Analisando a conversa…"
-                : dados?.configuracao.automatico && dados.configuracao.habilitado
-                  ? "Acompanhando os participantes selecionados"
-                  : dados?.configuracao.habilitado
-                    ? "Análise manual disponível"
-                    : "Insights pausados",
+              dados?.limite_atingido
+                ? "Limite desta reunião atingido"
+                : emAndamento
+                  ? "Analisando a conversa…"
+                  : dados?.configuracao.automatico && dados.configuracao.habilitado
+                    ? "Acompanhando os participantes selecionados"
+                    : dados?.configuracao.habilitado
+                      ? "Análise manual disponível"
+                      : "Insights pausados",
             )}
           </p>
         )}
@@ -342,7 +344,7 @@ export function PainelInsights({
       >
         {erro && (
           <div role="alert" className="space-y-2 text-sm text-error">
-            <p>{t(erro)}</p>
+            <p>{erro}</p>
             <Button
               size="sm"
               variant="secondary"
@@ -450,7 +452,7 @@ export function PainelInsights({
                 </div>
               )}
               <div>
-                <Label htmlFor="insights-limite">{t("Limite de análises nesta reunião")}</Label>
+                <Label htmlFor="insights-limite">{t("Limite de sugestões nesta reunião")}</Label>
                 <Input
                   id="insights-limite"
                   type="number"

@@ -35,6 +35,7 @@ const dados: RetratoInsights = {
   participantes: [{ id: "p", nome: "Lead" }],
   fontes: [{ id: "f", nome: "Plano comercial" }],
   pesquisa_configurada: false,
+  limite_atingido: false,
 };
 function estado(d: RetratoInsights = dados): EstadoInsights {
   return {
@@ -66,7 +67,7 @@ describe("painel de insights no padrão da reunião", () => {
   it("envia o feedback sem enviar uma mensagem para o lead", async () => {
     const e = estado();
     render(<PainelInsights estado={e} base="/api/v1/reunioes/r" />);
-    fireEvent.click(screen.getByRole("button", { name: "Incorreto", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Incorreto" }));
     await waitFor(() =>
       expect(e.acao).toHaveBeenCalledWith({
         acao: "feedback",

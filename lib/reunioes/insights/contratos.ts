@@ -115,4 +115,5 @@ export interface RetratoInsights {
   participantes: Array<{ id: string; nome: string }>;
   fontes: Array<{ id: string; nome: string }>;
   pesquisa_configurada: boolean;
+  limite_atingido: boolean;
 }

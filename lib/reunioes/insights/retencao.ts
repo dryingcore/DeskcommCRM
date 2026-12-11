@@ -7,6 +7,9 @@ export async function manterInsights(requestId: string) {
     "select to_regclass('public.reunioes_insights') is not null as existe",
   );
   if (!existe?.existe) return;
+  await query(
+    "update public.reunioes_insights_trabalhos set estado='falhou',erro='prazo_esgotado',concessao=null where id in (select id from public.reunioes_insights_trabalhos where estado in ('aguardando','processando') and prazo_em<now() order by prazo_em limit 1000)",
+  );
   for (const tabela of [
     "reunioes_insights_documentos",
     "reunioes_insights_trabalhos",

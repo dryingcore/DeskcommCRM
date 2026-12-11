@@ -29,9 +29,14 @@ import {
 import { gatewayHeaders, type ModelId } from "@/lib/ai/gateway";
 import { logger } from "@/lib/logger";
 // O par (provedor, modelo): a mesma régua dos demais caminhos (issue #2377).
-import { ParProvedorModeloInvalidoError, validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
+import {
+  ParProvedorModeloInvalidoError,
+  validarParProvedorModelo,
+} from "@/lib/ai/par-provedor-modelo";
 
 export interface EmbedOptions {
+  /** Cancelamento da operação que pediu a consulta ou indexação. */
+  abortSignal?: AbortSignal;
   organizationId: string;
   /**
    * Qual ponto de IA está chamando. Muda apenas de QUAL binding a chave sai —
@@ -77,8 +82,7 @@ export class SemChaveDeEmbeddingError extends Error {
  * que `embedText` e `embedTexts` não possam divergir numa régua.
  */
 async function prepararEmbedding(opts: EmbedOptions) {
-  const chave =
-    opts.chave ?? (await resolverChaveDeEmbedding(opts.organizationId, opts.ponto));
+  const chave = opts.chave ?? (await resolverChaveDeEmbedding(opts.organizationId, opts.ponto));
   if (!chave) {
     throw new SemChaveDeEmbeddingError(opts.organizationId);
   }
@@ -101,7 +105,12 @@ async function prepararEmbedding(opts: EmbedOptions) {
       origem_da_configuracao: opts.chave ? "chave_resolvida_antes" : "chave_da_organizacao",
       motivo: parDeEmbedding.motivo,
     });
-    throw new ParProvedorModeloInvalidoError(chave.provedor, modelId, parDeEmbedding.motivo, opts.ponto);
+    throw new ParProvedorModeloInvalidoError(
+      chave.provedor,
+      modelId,
+      parDeEmbedding.motivo,
+      opts.ponto,
+    );
   }
 
   // COM gateway: a string `openai/text-embedding-3-small` é roteada por ele, que
@@ -120,11 +129,11 @@ async function prepararEmbedding(opts: EmbedOptions) {
           modelId.replace(/^google\//, ""),
         )
       : createOpenAI({
-        apiKey: chave.apiKey ?? "",
-        ...(chave.baseUrl ? { baseURL: chave.baseUrl } : {}),
-      }).textEmbeddingModel(
-        chave.provedor === "openrouter" ? modelId : modelId.replace(/^openai\//, ""),
-      );
+          apiKey: chave.apiKey ?? "",
+          ...(chave.baseUrl ? { baseURL: chave.baseUrl } : {}),
+        }).textEmbeddingModel(
+          chave.provedor === "openrouter" ? modelId : modelId.replace(/^openai\//, ""),
+        );
 
   const headers = chave.viaGateway
     ? gatewayHeaders({ organizationId: opts.organizationId })
@@ -169,15 +178,13 @@ function tokensDoUso(usage: unknown): number {
   return u?.tokens ?? u?.promptTokens ?? 0;
 }
 
-export async function embedText(
-  content: string,
-  opts: EmbedOptions,
-): Promise<EmbedResult> {
+export async function embedText(content: string, opts: EmbedOptions): Promise<EmbedResult> {
   const { modelId, resolvido, headers, extrasDoProvedor } = await prepararEmbedding(opts);
 
   const result = await embed({
     model: resolvido,
     value: content,
+    ...(opts.abortSignal ? { abortSignal: opts.abortSignal } : {}),
     headers,
     ...extrasDoProvedor,
   });
@@ -200,10 +207,7 @@ export async function embedText(
  * partes, então quem chama manda o lote inteiro e não precisa saber do limite
  * de cada API.
  */
-export async function embedTexts(
-  contents: string[],
-  opts: EmbedOptions,
-): Promise<EmbedManyResult> {
+export async function embedTexts(contents: string[], opts: EmbedOptions): Promise<EmbedManyResult> {
   // A lista vazia sai sem chamar o provedor, mas DEPOIS de preparar: num
   // arquivo cujo contrato é recusar em vez de seguir no escuro, o atalho não
   // pode ser a única porta que passa sem conferir chave e par provedor×modelo.
@@ -216,6 +220,7 @@ export async function embedTexts(
   const result = await embedMany({
     model: resolvido,
     values: contents,
+    ...(opts.abortSignal ? { abortSignal: opts.abortSignal } : {}),
     headers,
     ...extrasDoProvedor,
   });
