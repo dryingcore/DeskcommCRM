@@ -205,7 +205,7 @@ function Cartao({
         </p>
         <ul className="mt-2 space-y-2">
           {insight.fontes?.map((f) => (
-            <li key={f.id} className="rounded border p-2">
+            <li key={f.id} className="rounded-md border p-2">
               {f.url ? (
                 <a
                   href={f.url}
@@ -525,10 +525,10 @@ export function PainelInsights({
                 {dados.documentos.map((d) => (
                   <li
                     key={d.id}
-                    className="flex items-center justify-between gap-2 rounded border p-2"
+                    className="flex items-center justify-between gap-2 rounded-md border p-2"
                   >
                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                      {d.nome}
+                      <span className="block">{d.nome}</span>
                       <span className="block text-xs text-muted-foreground">
                         {t(
                           d.estado === "pronto"
@@ -674,7 +674,7 @@ export function PainelInsights({
           </div>
         )}
         {falha?.erro && (
-          <p role="status" className="rounded border p-3 text-sm text-muted-foreground">
+          <p role="status" className="rounded-md border p-3 text-sm text-muted-foreground">
             {t(ERROS[falha.erro] ?? "A análise não foi concluída. Tente outro trecho.")}
           </p>
         )}

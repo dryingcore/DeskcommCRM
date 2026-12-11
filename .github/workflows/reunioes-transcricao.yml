@@ -88,6 +88,7 @@ jobs:
       - name: Provar inicialização e encerramento do serviço STT
         if: matrix.imagem == 'deskcommcrm-transcricao'
         env:
+          LOCAL_ENV_FILE: /dev/null
           TRANSCRICAO_IMAGE: ghcr.io/dryingcore/deskcommcrm-transcricao:${{ github.sha }}
         run: |
           set -euo pipefail
@@ -95,7 +96,7 @@ jobs:
           # Exercita o Compose entregue ao operador, inclusive mounts e limites.
           printf 'services:\n  transcricao:\n    network_mode: none\n' > /tmp/stt-smoke.yml
           docker compose -p stt-smoke --env-file /dev/null \
-            -f docker-compose.transcricao.yml -f /tmp/stt-smoke.yml --profile transcricao \
+            -f docker-compose.local.yml -f docker-compose.transcricao.yml -f /tmp/stt-smoke.yml --profile transcricao \
             run -d --no-deps --name stt-smoke \
             -e REUNIOES_TRANSCRICAO_ENABLED=false transcricao
           pronto=0

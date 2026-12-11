@@ -90984,8 +90984,15 @@ begin
     execute format('alter table public.%I enable row level security',t);
     -- As APIs conferem participação e papel atuais; nenhuma leitura direta chega ao convidado.
     execute format('revoke all on public.%I from public, anon, authenticated',t);
-    execute format('grant all on public.%I to service_role',t);
   end loop;
+  -- Grants explícitos: não dependem dos privilégios padrão da Data API.
+  grant all on public.reunioes_insights_config to service_role;
+  grant all on public.reunioes_insights_pesquisa to service_role;
+  grant all on public.reunioes_insights_documentos to service_role;
+  grant all on public.reunioes_insights_trechos to service_role;
+  grant all on public.reunioes_insights_trabalhos to service_role;
+  grant all on public.reunioes_insights to service_role;
+  grant all on public.reunioes_insights_feedback to service_role;
   drop trigger if exists reunioes_insights_fala on public.reunioes_transcricao_trechos;
   create trigger reunioes_insights_fala after insert on public.reunioes_transcricao_trechos
     for each row execute function public.fn_reunioes_insights_fala();

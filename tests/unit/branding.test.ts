@@ -856,6 +856,11 @@ type CategoriaDeHost =
 type EntradaDeHost = { categoria: CategoriaDeHost; motivo: string };
 
 const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
+  "api.tavily.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "API fixa do primeiro adapter de pesquisa dos insights de reuniões. Só recebe consultas com autorização explícita do organizador e chave da empresa; fixar o host impede enviar a credencial para um endpoint arbitrário.",
+  },
   // ── amostra de FORMATO: chega à tela como prévia, não é destino de chamada ──
   "loja.exemplo": {
     categoria: "AMOSTRA",

@@ -64,11 +64,16 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       )
       .toBe(true);
     await dialog.getByText("Documentos desta reunião", { exact: true }).click();
+    const envio = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith(`${endpoint}/documentos`),
+    );
     await dialog.getByLabel("Adicionar PDF, TXT, Markdown ou CSV").setInputFiles({
       name: "Plano reservado.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("O plano inclui suporte durante o horário comercial."),
     });
+    const respostaEnvio = await envio;
+    expect(respostaEnvio.status(), await respostaEnvio.text()).toBe(200);
     await expect(dialog.getByText("Plano reservado.txt", { exact: true })).toBeVisible();
     const fonte = await db
       .from("ai_knowledge_sources")

@@ -1,4 +1,18 @@
 export const TEXTOS_REUNIOES = {
+  "Identificar perguntas na reunião": { es: "Identificar preguntas en la reunión" },
+  "Reconhece perguntas, dúvidas e objeções nas falas selecionadas da reunião.": {
+    es: "Reconoce preguntas, dudas y objeciones en las intervenciones seleccionadas de la reunión.",
+  },
+  "O painel de insights mostra a análise interrompida e permite analisar outro trecho.": {
+    es: "El panel de insights muestra el análisis interrumpido y permite analizar otro fragmento.",
+  },
+  "Sugerir resposta na reunião": { es: "Sugerir respuesta en la reunión" },
+  "Prepara uma sugestão privada para a equipe, fundamentada nos materiais autorizados.": {
+    es: "Prepara una sugerencia privada para el equipo basada en los materiales autorizados.",
+  },
+  "O painel informa a falha; a reunião continua normalmente.": {
+    es: "El panel informa del fallo; la reunión continúa normalmente.",
+  },
   "Busca de teste concluída com a chave salva.": {
     es: "Búsqueda de prueba completada con la clave guardada.",
   },
