@@ -1,5 +1,23 @@
 # Operar reuniões integradas
 
+## Versão do fork e atualização
+
+A branch `main` acompanha o código original. A distribuição com reuniões e transcrição é
+`custom`; os PRs de desenvolvimento são integrados nela. Para conferir o atraso real, atualize
+as referências com `git fetch origin` e `git fetch upstream` e execute
+`git rev-list --left-right --count origin/custom...upstream/main`: o segundo número deve ser zero
+após uma sincronização. Os commits a mais são as alterações do fork.
+
+Atualizações entram por merge em uma branch `sync/reunioes-upstream-*`, com PR para `custom`.
+O CI valida o módulo, isolamento, atualização com dados e imagens. A instância deve receber a
+imagem publicada pelo commit aprovado e o baseline correspondente, pelo procedimento de
+atualização da instalação, com backup prévio. Sincronizar Git não atualiza uma instância que já
+está rodando. Preserve os arquivos locais de configuração e os overrides de rede e proxy.
+
+As migrations privadas já aplicadas ficam intactas em `supabase/legacy-fork/`, fora da numeração
+do original. Suas definições permanecem integralmente no baseline. Não execute esses arquivos
+históricos manualmente numa instalação: os testes os usam para provar compatibilidade.
+
 ## Habilitar
 
 1. Administração → Módulos: instalar **Reuniões**. As tabelas nascem nessa operação; remover o módulo é lógico e preserva o histórico.
