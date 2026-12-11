@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+const manutencao = vi.hoisted(() => ({ query: vi.fn(), one: vi.fn() }));
+vi.mock("@/lib/db", () => ({ query: manutencao.query, queryOne: manutencao.one }));
+vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
+import { manterInsights } from "@/lib/reunioes/insights/retencao";
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("Rode pnpm test:db");
 const migration = readFileSync(
@@ -60,6 +64,28 @@ function negado(comando: string, code = "42501") {
 }
 const fala = `insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto) values('${a}','${ra}','${sa}','${pa}','${pa}',now(),now(),'Qual é o prazo de entrega?')`;
 describe("insights opcionais: banco, privacidade e atualização", () => {
+  it("a limpeza alcança a próxima página mesmo quando as primeiras 20 reuniões já estão vazias", async () => {
+    manutencao.one.mockResolvedValue({ existe: true });
+    manutencao.query.mockResolvedValue([]);
+    await manterInsights("retencao-teste");
+    const limpeza = manutencao.query.mock.calls.find(([comando]) =>
+      comando.includes("delete from public.reunioes_insights_documentos"),
+    )?.[0];
+    expect(limpeza).toBeTruthy();
+    // Executa a consulta REAL do serviço; não mantém uma segunda cópia dela.
+    expect(
+      sql(`
+      create temporary table antigas(id uuid, ordem integer);
+      insert into antigas select gen_random_uuid(),g from generate_series(1,21) g;
+      insert into public.reunioes(id,organization_id,titulo,sala,estado,encerrada_em)
+        select id,'${a}','Antiga',id::text,'encerrada',now()-interval '100 days'+ordem*interval '1 second' from antigas;
+      insert into public.reunioes_insights_documentos(organization_id,reuniao_id,nome,conteudo)
+        select '${a}',id,'Página seguinte','Conteúdo vencido' from antigas where ordem=21;
+      ${limpeza};
+      select count(*) from public.reunioes_insights_documentos where organization_id='${a}' and nome='Página seguinte';
+    `),
+    ).toBe("0");
+  });
   it.each(["tela", "pedido"])(
     "anonimização por %s apaga os derivados de A sem tocar em B",
     (caminho) => {
