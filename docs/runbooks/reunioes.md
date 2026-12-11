@@ -91,6 +91,8 @@ Uma instância atende uma reunião por vez. Sem instância disponível a solicit
 
 Atualize aplicativo **e worker** para os artefatos do mesmo commit. O processamento usa o worker existente (`event_log`), sem serviço ou modelo local adicional. A atualização aplica o apêndice do baseline apenas onde reuniões já está instalado. As migrations privadas, incluindo insights, ficam em `supabase/legacy-fork/` para não disputar a sequência do projeto original.
 
+Mantenha `docker-compose.transcricao.yml` também na recriação do **worker**. Esse overlay limita seu recuo ocioso a cinco segundos; o compose padrão pode esperar trinta segundos, ultrapassando a janela das falas automáticas. O modo opcional faz consultas mais frequentes ao banco, sem acrescentar processos. Essa espera de fila não inclui o tempo da transcrição, da pesquisa e do modelo cloud.
+
 Na lista de reuniões, o organizador encontra **Preparar insights** antes da chamada. Ative o recurso, descreva o objetivo e escolha materiais do acervo. Em **Documentos desta reunião**, envie os anexos e espere o estado Disponível; falta de chave de conhecimento aparece como falha. Corrija em IA › Conhecimento e use Tentar preparar novamente, sem reenviar o arquivo. Sem conclusão em três minutos, essa mesma saída fica disponível. O arquivo original não é conservado; o texto preparado é o contexto privado.
 
 Em IA › Provedores, configure **Identificar perguntas na reunião** e **Sugerir resposta na reunião**, usando credenciais e modelos da empresa. Prefira testar acesso ao modelo escolhido: nomes aposentados não garantem acesso pelo provedor. Nenhum modelo é imposto pelo módulo.

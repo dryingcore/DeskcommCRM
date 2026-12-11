@@ -138,6 +138,20 @@ describe("processamento durável de insights", () => {
     expect(m.embed).not.toHaveBeenCalled();
     expect(m.query.mock.calls.some((c) => c[1]?.includes("cancelado"))).toBe(true);
   });
+  it("perder acesso durante a classificação impede busca e publicação", async () => {
+    const normal = m.one.getMockImplementation()!;
+    let conferencias = 0;
+    m.one.mockImplementation(async (sql: string) =>
+      sql.includes("as ok") ? { ok: ++conferencias === 1 } : normal(sql),
+    );
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.embed).not.toHaveBeenCalled();
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(false);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("cancelado"))).toBe(true);
+  });
   it("uma fonte inventada não chega à tela", async () => {
     m.llm
       .mockReset()

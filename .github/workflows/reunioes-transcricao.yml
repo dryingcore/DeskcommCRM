@@ -41,7 +41,9 @@ jobs:
       # A suíte completa do kit permanece nas partes 9/10 do ci.yml.
       # Aqui validamos o overlay novo e a imagem publicada, sem repetir toda a suíte.
       - name: Modelo Compose da transcrição
-        run: docker compose --env-file /dev/null -f docker-compose.transcricao.yml config --quiet
+        env:
+          LOCAL_ENV_FILE: /dev/null
+        run: docker compose --env-file /dev/null -f docker-compose.local.yml -f docker-compose.transcricao.yml config --quiet
   imagens:
     if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar
