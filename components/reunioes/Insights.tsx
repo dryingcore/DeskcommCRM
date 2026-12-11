@@ -26,15 +26,20 @@ import type { TrechoTranscricao } from "@/lib/reunioes/transcricao/contratos";
 
 export function useInsights(base: string, aberto: boolean) {
   const t = useT();
-  const [dados, setDados] = useState<RetratoInsights | null>(null),
+  const [retrato, setRetrato] = useState<{ base: string; dados: RetratoInsights } | null>(null),
     [erro, setErro] = useState<string | null>(null),
     [ocupado, setOcupado] = useState(false);
+  const dados = retrato?.base === base ? retrato.dados : null;
+  const leituraAtual = useRef(0);
   const escrevendo = useRef(false);
   const ler = useCallback(
     async (signal?: AbortSignal) => {
+      const ordem = ++leituraAtual.current;
       const d = await chamar<RetratoInsights>(base, "/insights", undefined, signal);
-      setDados(d);
-      setErro(null);
+      if (ordem === leituraAtual.current) {
+        setRetrato({ base, dados: d });
+        setErro(null);
+      }
     },
     [base],
   );
@@ -87,7 +92,7 @@ export function useInsights(base: string, aberto: boolean) {
     executar,
     acao,
     analisar: (id: string) => acao({ acao: "analisar", trecho_id: id, chave: randomId() }),
-    recarregar: () => executar(() => ler()),
+    recarregar: () => executar(async () => {}),
   };
 }
 export type EstadoInsights = ReturnType<typeof useInsights>;

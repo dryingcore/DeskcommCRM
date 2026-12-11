@@ -60,21 +60,31 @@ function negado(comando: string, code = "42501") {
 }
 const fala = `insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto) values('${a}','${ra}','${sa}','${pa}','${pa}',now(),now(),'Qual é o prazo de entrega?')`;
 describe("insights opcionais: banco, privacidade e atualização", () => {
-  it("anonimização apaga o contexto e os derivados de uma empresa sem tocar na outra", () => {
-    expect(
-      sql(`${fala};
+  it.each(["tela", "pedido"])(
+    "anonimização por %s apaga os derivados de A sem tocar em B",
+    (caminho) => {
+      const anonimizar =
+        caminho === "pedido"
+          ? `select public.fn_lgpd_cascade_redact_contact('${a}', '${ca}', null);`
+          : `update public.contacts set name=null, display_name='Contato Anonimizado', email=null,
+          phone_number=null, cpf_encrypted=null, cpf_hash=null, birthdate=null,
+          is_anonymized=true, anonymized_at=now(), updated_at=now()
+          where organization_id='${a}' and id='${ca}';`;
+      expect(
+        sql(`${fala};
       insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes)
         select organization_id,reuniao_id,id,'pergunta','Prazo?','Qual é o prazo?','{"resposta":"Privado"}','[]' from public.reunioes_insights_trabalhos where organization_id='${a}';
       insert into public.reunioes_insights_trechos(organization_id,reuniao_id,documento_id,conteudo,embedding,modelo,posicao)
         select '${a}','${ra}',id,'Trecho privado',array_fill(1::real,array[1536])::vector,'teste',0 from public.reunioes_insights_documentos where organization_id='${a}';
-      update public.contacts set is_anonymized=true where organization_id='${a}' and id='${ca}';
+      ${anonimizar}
       select (select bool_and(conteudo is null and nome is null) from public.reunioes_insights_documentos where organization_id='${a}')
         and (select bool_and(pergunta is null and citacao is null and resposta is null and fontes is null) from public.reunioes_insights where organization_id='${a}')
         and (select bool_and(configuracao is null) from public.reunioes_insights_config where organization_id='${a}')
         and (select bool_and(conteudo is null and embedding is null) from public.reunioes_insights_trechos where organization_id='${a}')
         and (select bool_and(conteudo='Conteúdo B') from public.reunioes_insights_documentos where organization_id='${b}');`),
-    ).toBe("t");
-  });
+      ).toBe("t");
+    },
+  );
   it("baseline inclui a migration integral; provisionar novamente preserva os dados", () => {
     expect(readFileSync("supabase/baseline.sql", "utf8")).toContain(migration);
     expect(

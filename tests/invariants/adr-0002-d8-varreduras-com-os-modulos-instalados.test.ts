@@ -154,6 +154,41 @@ beforeAll(() => {
  * arquivo tem de EXISTIR: exceção que aponta para teste que sumiu não prova nada.
  */
 const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao: string }> = {
+  reunioes_insights: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao:
+      "Duas empresas semeadas; anon e authenticated não leem nem escrevem; FKs recusam contexto cruzado.",
+  },
+  reunioes_insights_config: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao:
+      "Duas empresas semeadas; anon e authenticated não leem nem escrevem; FKs recusam contexto cruzado.",
+  },
+  reunioes_insights_pesquisa: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao:
+      "Duas empresas semeadas; anon e authenticated não leem nem escrevem; FKs recusam contexto cruzado.",
+  },
+  reunioes_insights_documentos: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao:
+      "Duas empresas semeadas; anon e authenticated não leem nem escrevem; FKs recusam contexto cruzado.",
+  },
+  reunioes_insights_trechos: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao:
+      "Duas empresas semeadas; anon e authenticated não leem nem escrevem; FKs recusam contexto cruzado.",
+  },
+  reunioes_insights_trabalhos: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao:
+      "Duas empresas semeadas; anon e authenticated não leem nem escrevem; FKs recusam contexto cruzado.",
+  },
+  reunioes_insights_feedback: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao:
+      "Duas empresas semeadas; anon e authenticated não leem nem escrevem; FKs recusam contexto cruzado.",
+  },
   reunioes_stt_credenciais: {
     arquivo: "tests/invariants/reunioes-transcricao.test.ts",
     razao: "Dados de duas empresas semeados; sessões não leem nem escrevem; isolamento por FK no servidor.",

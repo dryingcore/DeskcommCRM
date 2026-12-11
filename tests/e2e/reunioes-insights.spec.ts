@@ -151,6 +151,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(caixa!.width).toBeLessThanOrEqual(390);
     await expect(cartao.getByRole("button", { name: "Foi útil", exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("insights-celular.png") });
+    // dispensa-da-espera: contexto sem página, usado somente para recusar acesso pela API.
     const externo = await browser.newContext();
     try {
       const r = await externo.request.get(new URL(endpoint, page.url()).toString());
