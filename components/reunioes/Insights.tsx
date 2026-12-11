@@ -285,6 +285,7 @@ export function PainelInsights({
   const [fixado, setFixado] = useState<string | null>(null),
     [trecho, setTrecho] = useState("");
   const [chave, setChave] = useState("");
+  const [pesquisaTestada, setPesquisaTestada] = useState(false);
   const cfg = edicao?.cfg ?? dados?.configuracao;
   const mudar = (patch: Partial<ConfiguracaoInsights>) => {
     if (dados && cfg)
@@ -588,7 +589,10 @@ export function PainelInsights({
                 type="password"
                 autoComplete="new-password"
                 value={chave}
-                onChange={(e) => setChave(e.target.value)}
+                onChange={(e) => {
+                  setChave(e.target.value);
+                  setPesquisaTestada(false);
+                }}
               />
               <Button
                 size="sm"
@@ -597,7 +601,10 @@ export function PainelInsights({
                   void estado
                     .executar(() => chamar(base, "/insights/pesquisa", { acao: "salvar", chave }))
                     .then((ok) => {
-                      if (ok) setChave("");
+                      if (ok) {
+                        setChave("");
+                        setPesquisaTestada(false);
+                      }
                     })
                 }
               >
@@ -609,11 +616,12 @@ export function PainelInsights({
                     size="sm"
                     variant="secondary"
                     disabled={ocupado}
-                    onClick={() =>
-                      void estado.executar(() =>
-                        chamar(base, "/insights/pesquisa", { acao: "testar" }),
-                      )
-                    }
+                    onClick={() => {
+                      setPesquisaTestada(false);
+                      void estado
+                        .executar(() => chamar(base, "/insights/pesquisa", { acao: "testar" }))
+                        .then((ok) => setPesquisaTestada(ok === true));
+                    }}
                   >
                     {t("Testar com uma busca cloud")}
                   </Button>
@@ -621,15 +629,19 @@ export function PainelInsights({
                     size="sm"
                     variant="ghost"
                     disabled={ocupado}
-                    onClick={() =>
+                    onClick={() => {
+                      setPesquisaTestada(false);
                       void estado.executar(() =>
                         chamar(base, "/insights/pesquisa", { acao: "remover" }),
-                      )
-                    }
+                      );
+                    }}
                   >
                     {t("Desconectar")}
                   </Button>
                 </>
+              )}
+              {pesquisaTestada && dados.pesquisa_configurada && (
+                <p role="status">{t("Busca de teste concluída com a chave salva.")}</p>
               )}
               <p className="text-xs text-muted-foreground">
                 {t("A gestão conecta a pesquisa; o organizador escolhe as fontes permitidas.")}

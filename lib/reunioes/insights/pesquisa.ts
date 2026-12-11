@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { allowlistedFetch, buildAllowlist } from "@/lib/agent-engine/edge/egress";
 import { consultaSemDadosPessoais, sitePermitido, urlPublica } from "./regras";
 import type { ConfiguracaoInsights, FonteInsight } from "./contratos";
+import { ErroReuniao } from "../acesso-modulo";
 
 // Primeiro adapter cloud. O contrato de resultado independe do LLM que escreve.
 const ENDPOINT_PESQUISA = "https://api.tavily.com/search";
@@ -115,12 +116,21 @@ export async function testarPesquisa(org: string) {
     "select ciphertext,iv,tag from public.reunioes_insights_pesquisa where organization_id=$1 limit 1",
     [org],
   );
-  if (!linha) throw new Error("pesquisa_sem_credencial");
-  await pesquisarComChave(
-    decryptKey(linha),
-    "documentação comercial",
-    { web: "aberta", sites: [] },
-    AbortSignal.timeout(10000),
-  );
+  if (!linha)
+    throw new ErroReuniao("validation_error", "Salve uma chave de pesquisa antes de testar.", 422);
+  try {
+    await pesquisarComChave(
+      decryptKey(linha),
+      "documentação comercial",
+      { web: "aberta", sites: [] },
+      AbortSignal.timeout(10000),
+    );
+  } catch {
+    throw new ErroReuniao(
+      "validation_error",
+      "Não foi possível testar a pesquisa. Confira a chave, o saldo e a disponibilidade do provedor.",
+      422,
+    );
+  }
   return { ok: true };
 }

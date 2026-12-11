@@ -1,4 +1,7 @@
 export const TEXTOS_REUNIOES = {
+  "Busca de teste concluída com a chave salva.": {
+    es: "Búsqueda de prueba completada con la clave guardada.",
+  },
   "Tentar preparar novamente": { es: "Intentar preparar de nuevo" },
   "Limite desta reunião atingido": { es: "Se alcanzó el límite de esta reunión" },
   "Limite de sugestões nesta reunião": { es: "Límite de sugerencias en esta reunión" },
