@@ -34,6 +34,21 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
   const instalar = page.getByTestId("instalar-reunioes");
   if (await instalar.isVisible()) await instalar.click();
   await expect(modulo.getByText(/instalado/i)).toBeVisible({ timeout: 30000 });
+  // A instalação cria as tabelas numa transação. O PostgREST recarrega seu
+  // catálogo de modo assíncrono; a fixture usa a Data API para semear dados.
+  await expect
+    .poll(
+      async () => {
+        const { error } = await db
+          .from("reunioes_insights")
+          .select("id")
+          .eq("organization_id", seed.org_id)
+          .limit(1);
+        return error?.code ?? null;
+      },
+      { timeout: 15000 },
+    )
+    .toBeNull();
   const cfg = await db
     .from("reunioes_config")
     .upsert({ organization_id: seed.org_id, habilitado: true });
@@ -67,7 +82,9 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     const envio = page.waitForResponse(
       (r) => r.request().method() === "POST" && r.url().endsWith(`${endpoint}/documentos`),
     );
-    await dialog.getByLabel("Adicionar PDF, TXT, Markdown ou CSV").setInputFiles({
+    const adicionar = dialog.getByLabel("Adicionar PDF, TXT, Markdown ou CSV");
+    await expect(adicionar).toBeEnabled();
+    await adicionar.setInputFiles({
       name: "Plano reservado.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("O plano inclui suporte durante o horário comercial."),
