@@ -30,6 +30,8 @@ import {
   MagnifyingGlass,
   Plus,
   VideoCamera,
+  Users,
+  ShieldCheck,
 } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
@@ -451,8 +453,11 @@ export function ListaReunioes({
         </Button>
       )}
       <Dialog open={criando} onOpenChange={setCriando}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader className="border-b pb-5">
+            <div className="mb-2 flex size-11 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <VideoCamera size={24} weight="duotone" aria-hidden />
+            </div>
             <DialogTitle>{t("Nova reunião")}</DialogTitle>
             <DialogDescription>
               {t("A equipe poderá entrar pelo CRM. Gere um convite para receber pessoas de fora.")}
@@ -463,7 +468,7 @@ export function ListaReunioes({
               e.preventDefault();
               void criar();
             }}
-            className="space-y-4"
+            className="space-y-5"
           >
             <div className="space-y-2">
               <Label htmlFor="titulo-reuniao">{t("Assunto da reunião")}</Label>
@@ -472,6 +477,7 @@ export function ListaReunioes({
                 autoFocus
                 required
                 maxLength={160}
+                placeholder={t("Ex.: Apresentação da proposta")}
                 value={titulo}
                 onChange={(e) => {
                   setTitulo(e.target.value);
@@ -480,23 +486,61 @@ export function ListaReunioes({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="data-reuniao">{t("Data e hora (opcional)")}</Label>
+              <Label htmlFor="data-reuniao" className="flex items-center gap-2">
+                <CalendarBlank size={16} aria-hidden />
+                {t("Data e hora (opcional)")}
+              </Label>
               <Input
                 type="datetime-local"
                 id="data-reuniao"
                 value={data}
+                aria-describedby="data-reuniao-ajuda"
                 onChange={(e) => {
                   setData(e.target.value);
                   chave.current = randomId();
                 }}
               />
+              <p id="data-reuniao-ajuda" className="text-xs leading-relaxed text-muted-foreground">
+                {t("Deixe em branco para começar quando quiser.")}
+              </p>
+            </div>
+            <div className="space-y-3 rounded-lg border bg-surface-elevated p-4">
+              <div className="flex items-start gap-2.5">
+                <Users
+                  size={18}
+                  weight="duotone"
+                  className="mt-0.5 shrink-0 text-accent"
+                  aria-hidden
+                />
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">{t("Equipe e convidados")}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t(
+                      "Depois de criar, compartilhe um convite com quem vai participar de fora do CRM.",
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 border-t pt-3">
+                <ShieldCheck
+                  size={18}
+                  weight="duotone"
+                  className="mt-0.5 shrink-0 text-accent"
+                  aria-hidden
+                />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t(
+                    "Quando configurados, transcrição e insights iniciam com a entrada do organizador. Você pode ajustar ou pausar durante a reunião.",
+                  )}
+                </p>
+              </div>
             </div>
             {erro && (
               <p role="alert" className="text-sm text-error">
                 {erro}
               </p>
             )}
-            <DialogFooter>
+            <DialogFooter className="border-t pt-4">
               <Button type="button" variant="ghost" onClick={() => setCriando(false)}>
                 {t("Cancelar")}
               </Button>

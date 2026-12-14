@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Waveform, Pause, Play, Brain, Info } from "@/lib/ui/icons";
 import {
   Dialog,
   DialogContent,
@@ -159,12 +162,33 @@ export function PainelTranscricao({
   const sessao = dados?.sessoes[0],
     ativa = sessao && ["aguardando", "ativa", "parando"].includes(sessao.estado);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-2 border-b p-3 text-sm">
-        <p className="text-xs text-muted-foreground">
-          {t("A transcrição pode conter erros. Confira informações importantes com quem falou.")}
-        </p>
-        {!historico && <SinalTranscricao estado={estado} />}
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+      <div className="shrink-0 space-y-3 border-b p-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-2 font-semibold">
+            <Waveform size={18} weight="duotone" className="text-accent" aria-hidden />
+            {t(historico ? "Registro da conversa" : "Acompanhe a conversa")}
+          </span>
+          {sessao && (
+            <Badge
+              variant={
+                sessao.estado === "ativa"
+                  ? "success"
+                  : sessao.estado === "falhou"
+                    ? "error"
+                    : "neutral"
+              }
+            >
+              {t(ESTADOS[sessao.estado])}
+            </Badge>
+          )}
+        </div>
+        {!historico && !sessao && <SinalTranscricao estado={estado} />}
+        {!historico && sessao?.estado === "ativa" && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t("Seu microfone é enviado ao provedor cloud e o texto fica no histórico.")}
+          </p>
+        )}
         {sessao?.erro_codigo && (
           <p role="alert" className="text-error">
             {t(
@@ -178,16 +202,20 @@ export function PainelTranscricao({
           (ativa ? (
             <Button
               variant="secondary"
+              size="sm"
               disabled={ocupado || sessao.estado === "parando"}
               onClick={() => void estado.controlar("pausar")}
             >
+              <Pause aria-hidden />
               {t("Pausar transcrição")}
             </Button>
           ) : (
             <Button
+              size="sm"
               disabled={ocupado || !dados.habilitada || !dados.configurado}
               onClick={() => setConfirmar(true)}
             >
+              <Play aria-hidden />
               {t("Iniciar transcrição")}
             </Button>
           ))}
@@ -207,51 +235,96 @@ export function PainelTranscricao({
           </div>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={t("Texto da transcrição")}>
-        {dados?.tem_anteriores && (
-          <Button variant="ghost" disabled={ocupado} onClick={() => void estado.anteriores()}>
-            {t("Carregar falas anteriores")}
-          </Button>
-        )}
-        {!dados && !erro && <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>}
-        {dados?.trechos.length === 0 && (
-          <p className="py-4 text-sm text-muted-foreground">
-            {t("As falas aparecerão aqui quando a transcrição estiver ativa.")}
-          </p>
-        )}
-        <ol className="space-y-3">
-          {dados?.trechos.map((f) => (
-            <li key={f.id} className="rounded-lg bg-surface-elevated p-3 text-sm">
-              <div className="mb-1 flex justify-between gap-2 text-xs text-muted-foreground">
-                <span className="font-semibold">{f.nome}</span>
-                <time dateTime={f.inicio_em}>
-                  {new Date(f.inicio_em).toLocaleTimeString(undefined, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                  })}
-                </time>
+      <ScrollArea
+        className="min-h-0 flex-1 bg-surface-elevated/40"
+        aria-label={t("Texto da transcrição")}
+      >
+        <div className="space-y-4 p-4">
+          {dados?.tem_anteriores && (
+            <Button variant="ghost" disabled={ocupado} onClick={() => void estado.anteriores()}>
+              {t("Carregar falas anteriores")}
+            </Button>
+          )}
+          {!dados && !erro && <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>}
+          {dados?.trechos.length === 0 && (
+            <div className="space-y-3 rounded-xl border border-dashed bg-surface px-5 py-8 text-center">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+                <Waveform size={24} weight="duotone" aria-hidden />
               </div>
-              <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
-                {f.texto ?? t("Texto removido")}
+              <h3 className="text-sm font-semibold">
+                {t(historico ? "Nenhuma fala registrada" : "Cada fala, no seu lugar")}
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t("As falas aparecerão aqui quando a transcrição estiver ativa.")}
               </p>
-              {onAnalisar && f.texto && (
-                <Button size="sm" variant="ghost" onClick={() => onAnalisar(f.id)}>
-                  {t("Analisar nos insights")}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ol>
-        <div aria-live="off" className="mt-3 space-y-2 text-sm text-muted-foreground italic">
-          {dados?.parciais.map((f) => (
-            <p key={f.participante_id} className="[overflow-wrap:anywhere]">
-              <span className="font-semibold">{f.nome}: </span>
-              {f.texto}…
-            </p>
-          ))}
+            </div>
+          )}
+          <ol className="space-y-4">
+            {dados?.trechos.map((f) => (
+              <li key={f.id} className="flex min-w-0 gap-2.5 text-sm">
+                <span
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-foreground"
+                  aria-hidden
+                >
+                  {f.nome
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((parte) => parte[0])
+                    .join("")
+                    .toLocaleUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1 space-y-2 rounded-lg border bg-surface p-3">
+                  <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs">
+                    <span className="font-semibold [overflow-wrap:anywhere]">{f.nome}</span>
+                    <time className="text-muted-foreground tabular-nums" dateTime={f.inicio_em}>
+                      {new Date(f.inicio_em).toLocaleTimeString(undefined, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                      })}
+                    </time>
+                  </div>
+                  <p className="leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
+                    {f.texto ?? t("Texto removido")}
+                  </p>
+                  {onAnalisar && f.texto && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2 text-xs text-muted-foreground"
+                      onClick={() => onAnalisar(f.id)}
+                    >
+                      <Brain size={14} aria-hidden />
+                      {t("Analisar nos insights")}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div aria-live="off" className="space-y-2 text-sm text-muted-foreground">
+            {dados?.parciais.map((f) => (
+              <div
+                key={f.participante_id}
+                className="space-y-2 rounded-lg border border-dashed bg-surface p-3"
+              >
+                <p className="flex items-center gap-2 text-xs font-medium [overflow-wrap:anywhere]">
+                  <Waveform size={14} className="shrink-0 text-accent" aria-hidden />
+                  {f.nome}
+                </p>
+                <p className="text-sm leading-relaxed [overflow-wrap:anywhere] italic">
+                  {f.texto}…
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      </ScrollArea>
+      <p className="flex shrink-0 items-start gap-2 border-t px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+        <Info size={15} className="mt-0.5 shrink-0" aria-hidden />
+        {t("A transcrição pode conter erros. Confira informações importantes com quem falou.")}
+      </p>
       <Dialog open={confirmar} onOpenChange={setConfirmar}>
         <DialogContent>
           <DialogHeader>

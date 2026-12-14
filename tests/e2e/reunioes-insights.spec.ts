@@ -98,7 +98,34 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
   });
   expect(criada.error).toBeNull();
   try {
+    await page.goto("/app/reunioes");
+    await page.getByRole("button", { name: "Nova reunião", exact: true }).click();
+    const criacao = page.getByRole("dialog");
+    await expect(
+      criacao.getByRole("button", { name: "Criar reunião", exact: true }),
+    ).toBeDisabled();
+    await criacao.getByLabel("Assunto da reunião").fill("Apresentação da proposta");
+    await expect(criacao.getByRole("button", { name: "Criar reunião", exact: true })).toBeEnabled();
+    await expect(criacao.getByText("Equipe e convidados", { exact: true })).toBeVisible();
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-criacao.png"),
+    });
+    await criacao.getByRole("button", { name: "Cancelar", exact: true }).click();
     await page.goto(`/app/reunioes/${reuniao}`);
+    await expect(
+      page.getByRole("heading", { name: "Conversa comercial de teste", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Câmera desligada", exact: true }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect(
+      page.getByRole("button", { name: "Microfone desligado", exact: true }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-pre-entrada.png"),
+    });
     await page.getByRole("button", { name: "Preparar insights", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(
@@ -255,7 +282,63 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     const caixa = await dialog.boundingBox();
     expect(caixa!.width).toBeLessThanOrEqual(390);
     await expect(cartao.getByRole("button", { name: "Foi útil", exact: true })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("insights-celular.png") });
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("insights-celular.png"),
+    });
+    await expect(
+      dialog.getByRole("button", { name: "Configurar insights", exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Configurar insights", exact: true }).click();
+    await expect(dialog.getByLabel("Objetivo e orientações comerciais")).toBeVisible();
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-configuracao-celular.png"),
+    });
+    await page.keyboard.press("Escape");
+    // Texto sintético no banco real: prova da leitura, sem iniciar captura ou STT cloud.
+    const sessao = randomUUID();
+    const transcricao = await db.from("reunioes_transcricoes").insert({
+      id: sessao,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      solicitante_id: seed.users.dono!.id,
+      provedor: "deepgram",
+      modelo: "nova-3",
+      idioma: "pt-BR",
+      regiao: "global",
+      estado: "concluida",
+    });
+    expect(transcricao.error).toBeNull();
+    const instante = new Date().toISOString();
+    const fala = await db.from("reunioes_transcricao_trechos").insert({
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      sessao_id: sessao,
+      participante_id: participante,
+      fluxo_id: randomUUID(),
+      inicio_em: instante,
+      fim_em: instante,
+      texto: "O suporte também está incluído na proposta?",
+    });
+    expect(fala.error).toBeNull();
+    await page.goto("/app/reunioes");
+    const encontro = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: "Conversa comercial de teste", exact: true }),
+    });
+    await encontro.getByRole("button", { name: "Histórico", exact: true }).click();
+    const historico = page.getByRole("dialog");
+    await expect(
+      historico.getByText("O suporte também está incluído na proposta?", { exact: true }),
+    ).toBeVisible();
+    await expect(historico.getByText("Registro da conversa", { exact: true })).toBeVisible();
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-transcricao-celular.png"),
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
     // dispensa-da-espera: contexto sem página, usado somente para recusar acesso pela API.
     const externo = await browser.newContext();
     try {

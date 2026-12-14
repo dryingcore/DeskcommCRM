@@ -2853,7 +2853,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: reunioes-insights-tela
-          path: test-results/**/insights-celular.png
+          path: |
+            test-results/**/insights-celular.png
+            test-results/**/reunioes-*.png
           if-no-files-found: ignore
           retention-days: 7
 

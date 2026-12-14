@@ -3,7 +3,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sparkles, Pause, Play, LoaderCircle, Settings2, ArrowLeft } from "lucide-react";
+import {
+  Brain,
+  Pause,
+  Play,
+  CircleNotch,
+  Gear,
+  ArrowLeft,
+  ShieldCheck,
+  PushPin,
+  Copy,
+  ChatCircle,
+  FileText,
+} from "@/lib/ui/icons";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -213,53 +226,70 @@ function Cartao({
   const r = insight.resposta;
   return (
     <article
-      className="space-y-3 rounded-lg border bg-surface-elevated p-4"
+      className="min-w-0 space-y-4 rounded-xl border bg-surface p-4 shadow-sm"
       aria-label={`${t("Insight")}: ${insight.pergunta}`}
     >
       <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          {t(
-            insight.tipo === "objecao"
-              ? "Objeção"
-              : insight.tipo === "duvida"
-                ? "Dúvida"
-                : "Pergunta",
-          )}{" "}
-          · {insight.participante_nome}
-          <br />
-          <time dateTime={insight.criada_em}>
-            {new Date(insight.criada_em).toLocaleTimeString(undefined, {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </time>
-        </span>
-        <Button size="sm" variant="ghost" aria-pressed={fixado} onClick={onFixar}>
+        <div className="min-w-0 space-y-2">
+          <Badge variant={insight.tipo === "objecao" ? "warning" : "info"}>
+            {t(
+              insight.tipo === "objecao"
+                ? "Objeção"
+                : insight.tipo === "duvida"
+                  ? "Dúvida"
+                  : "Pergunta",
+            )}
+          </Badge>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="[overflow-wrap:anywhere]">{insight.participante_nome}</span>
+            <time className="tabular-nums" dateTime={insight.criada_em}>
+              {new Date(insight.criada_em).toLocaleTimeString(undefined, {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </time>
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="shrink-0"
+          aria-pressed={fixado}
+          onClick={onFixar}
+        >
+          <PushPin weight={fixado ? "fill" : "regular"} aria-hidden />
           {t(fixado ? "Desafixar" : "Fixar")}
         </Button>
       </div>
       <h3 className="font-semibold [overflow-wrap:anywhere]">{insight.pergunta}</h3>
-      <blockquote className="border-l-2 border-accent pl-3 text-sm [overflow-wrap:anywhere] text-muted-foreground">
+      <blockquote className="border-l-2 border-border pl-3 text-sm leading-relaxed [overflow-wrap:anywhere] text-muted-foreground">
         {insight.citacao}
       </blockquote>
       {r?.sustentada ? (
-        <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-accent">{t("Resposta sugerida")}</h4>
-          <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">{r.resposta}</p>
+        <div className="space-y-2 rounded-lg border-l-2 border-accent bg-accent-soft p-3">
+          <h4 className="flex items-center gap-2 text-xs font-semibold text-accent">
+            <ChatCircle size={16} weight="duotone" aria-hidden />
+            {t("Resposta sugerida")}
+          </h4>
+          <p className="text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
+            {r.resposta}
+          </p>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="rounded-lg bg-surface-elevated p-3 text-sm leading-relaxed text-muted-foreground">
           {t("Sem fundamento suficiente. Confirme com o lead antes de responder.")}
         </p>
       )}
       {r?.proxima_pergunta && (
-        <div>
-          <h4 className="text-xs font-semibold">{t("Pergunta para avançar")}</h4>
-          <p className="text-sm [overflow-wrap:anywhere]">{r.proxima_pergunta}</p>
+        <div className="space-y-1.5">
+          <h4 className="text-xs font-semibold text-muted-foreground">
+            {t("Pergunta para avançar")}
+          </h4>
+          <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">{r.proxima_pergunta}</p>
         </div>
       )}
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">
+        <summary className="cursor-pointer rounded-sm py-1 text-xs font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-accent">
           {t("Fundamento e fontes")}
         </summary>
         <p className="mt-2 [overflow-wrap:anywhere]">
@@ -305,6 +335,7 @@ function Cartao({
               })
             }
           >
+            <Copy size={16} aria-hidden />
             {t(copiado ? "Copiado" : "Copiar resposta")}
           </Button>
         )}
@@ -454,30 +485,41 @@ export function PainelInsights({
     </fieldset>
   );
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-2 border-b p-3 text-xs text-muted-foreground">
-        <p>{t("Privado da equipe. Revise as sugestões antes de usá-las.")}</p>
-        {!historico && (dados?.pode_configurar || dados?.pode_conectar_pesquisa) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="w-full justify-start"
-            onClick={() => setAba(aba === "preparar" ? "acompanhar" : "preparar")}
-          >
-            {aba === "preparar" ? (
-              <ArrowLeft className="mr-2 size-4" aria-hidden />
-            ) : (
-              <Settings2 className="mr-2 size-4" aria-hidden />
-            )}
-            {t(aba === "preparar" ? "Voltar aos insights" : "Configurar insights")}
-          </Button>
-        )}
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+      <div className="shrink-0 space-y-3 border-b p-4 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            <Brain size={18} weight="duotone" className="text-accent" aria-hidden />
+            {t(aba === "preparar" ? "Preparar acompanhamento" : "Apoio à conversa")}
+          </span>
+          {!historico && (dados?.pode_configurar || dados?.pode_conectar_pesquisa) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="shrink-0 gap-1.5 px-2 text-xs"
+              onClick={() => setAba(aba === "preparar" ? "acompanhar" : "preparar")}
+            >
+              {aba === "preparar" ? (
+                <ArrowLeft className="mr-2 size-4" aria-hidden />
+              ) : (
+                <Gear className="size-4" aria-hidden />
+              )}
+              {t(aba === "preparar" ? "Voltar aos insights" : "Configurar insights")}
+            </Button>
+          )}
+        </div>
         {!historico && (
-          <p role="status" className="flex items-center gap-2">
+          <p
+            role="status"
+            className="flex items-center gap-2 rounded-md bg-surface-elevated px-3 py-2 leading-relaxed"
+          >
             {emAndamento ? (
-              <LoaderCircle className="size-3 animate-spin" aria-hidden />
+              <CircleNotch className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="size-3" aria-hidden />
+              <span
+                className={`size-1.5 shrink-0 rounded-full ${acompanhando ? "bg-accent" : "bg-muted-foreground"}`}
+                aria-hidden
+              />
             )}
             {t(
               dados?.limite_atingido
@@ -510,9 +552,13 @@ export function PainelInsights({
             )}
           </p>
         )}
+        <p className="flex items-start gap-1.5 leading-relaxed">
+          <ShieldCheck size={14} className="mt-0.5 shrink-0" aria-hidden />
+          {t("Privado da equipe. Revise as sugestões antes de usá-las.")}
+        </p>
       </div>
       <div
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-surface-elevated/40 p-4"
         aria-label={t("Insights da reunião")}
         onScroll={(e) => {
           const lendo = e.currentTarget.scrollTop > 100;
@@ -537,10 +583,13 @@ export function PainelInsights({
         {!historico &&
           aba === "preparar" &&
           (dados?.pode_configurar || dados?.pode_conectar_pesquisa) && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {dados?.pode_conectar_pesquisa && (
-                <div className="rounded-md border bg-surface-elevated p-3 text-sm">
-                  <h3 className="font-medium">{t("IA da reunião")}</h3>
+                <div className="rounded-lg border bg-surface p-4 text-sm">
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <Brain size={18} weight="duotone" className="text-accent" aria-hidden />
+                    {t("IA da reunião")}
+                  </h3>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {t("Conecte sua chave uma vez e escolha os modelos usados nas sugestões.")}
                   </p>
@@ -565,9 +614,9 @@ export function PainelInsights({
                 </div>
               )}
               {dados?.pode_configurar && cfg && !historico && (
-                <section className="rounded-lg border p-3 text-sm">
-                  <h3 className="font-medium">{t("Configurar insights")}</h3>
-                  <div className="mt-3 space-y-4">
+                <section className="rounded-lg border bg-surface p-4 text-sm">
+                  <h3 className="font-semibold">{t("Configurar insights")}</h3>
+                  <div className="mt-4 space-y-5">
                     <p className="text-xs text-muted-foreground">
                       {t(
                         "Escolha o lead e os materiais. Inicie o acompanhamento para receber sugestões durante a conversa.",
@@ -703,8 +752,15 @@ export function PainelInsights({
                         </div>
                       </details>
                     )}
-                    <fieldset className="max-h-40 space-y-2 overflow-y-auto">
+                    <fieldset className="max-h-40 space-y-2 overflow-y-auto border-t pt-4">
                       <legend className="mb-2 font-medium">{t("Materiais da empresa")}</legend>
+                      {!dados.fontes.length && (
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {t(
+                            "Nenhum material da empresa disponível. Adicione documentos exclusivos abaixo.",
+                          )}
+                        </p>
+                      )}
                       {dados.fontes.map((f) => (
                         <label key={f.id} className="flex items-center gap-2">
                           <input
@@ -786,8 +842,11 @@ export function PainelInsights({
                 </section>
               )}
               {dados?.pode_configurar && !historico && (
-                <section className="rounded-lg border p-3 text-sm">
-                  <h3 className="font-medium">{t("Documentos desta reunião")}</h3>
+                <section className="rounded-lg border bg-surface p-4 text-sm">
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <FileText size={18} weight="duotone" className="text-accent" aria-hidden />
+                    {t("Documentos desta reunião")}
+                  </h3>
                   <div className="mt-3 space-y-3">
                     <p className="text-xs text-muted-foreground">
                       {t(
@@ -858,7 +917,7 @@ export function PainelInsights({
                 </section>
               )}
               {dados?.pode_conectar_pesquisa && !historico && (
-                <details className="rounded-lg border p-3 text-sm">
+                <details className="rounded-lg border bg-surface p-4 text-sm">
                   <summary className="cursor-pointer font-medium">
                     {t("Conectar pesquisa cloud")}
                   </summary>
@@ -984,11 +1043,23 @@ export function PainelInsights({
               </p>
             )}
             {dados && !cards.length && (
-              <p className="py-4 text-sm text-muted-foreground">
-                {t(
-                  "Perguntas e objeções relevantes aparecerão aqui, em cartões com as fontes consultadas.",
-                )}
-              </p>
+              <div className="space-y-3 rounded-xl border border-dashed bg-surface px-5 py-8 text-center">
+                <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+                  <Brain size={24} weight="duotone" aria-hidden />
+                </div>
+                <h3 className="text-sm font-semibold">
+                  {t(
+                    historico
+                      ? "Nenhum insight neste encontro"
+                      : "Espaço para a próxima boa resposta",
+                  )}
+                </h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t(
+                    "Perguntas e objeções relevantes aparecerão aqui, em cartões com as fontes consultadas.",
+                  )}
+                </p>
+              </div>
             )}
             {novos.length > 0 && (
               <Button

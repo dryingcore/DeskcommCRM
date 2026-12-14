@@ -152,7 +152,7 @@
       "col": 7,
       "type": "frontend",
       "label": "Painel Insights",
-      "sublabel": "resposta, fontes, próximo passo e feedback privados"
+      "sublabel": "resposta em destaque; fontes, próximo passo e feedback privados; ajustes separados"
     },
     {
       "id": "insights-privacidade",
