@@ -1,4 +1,60 @@
 export const TEXTOS_REUNIOES = {
+  "Peça à gestão para conectar a IA da reunião.": {
+    es: "Pide a la administración que conecte la IA de la reunión.",
+  },
+  "Nenhuma chave selecionada": { es: "Ninguna clave seleccionada" },
+  "Ver todas as tarefas de IA": { es: "Ver todas las tareas de IA" },
+  "Escolha a IA para reconhecer perguntas e preparar sugestões. As outras tarefas do CRM mantêm sua configuração.":
+    {
+      es: "Elige la IA para reconocer preguntas y preparar sugerencias. Las otras tareas del CRM mantienen su configuración.",
+    },
+  "Analisar uma fala anterior": { es: "Analizar una intervención anterior" },
+  "Aguardando uma fala concluída na transcrição.": {
+    es: "Esperando una intervención terminada en la transcripción.",
+  },
+  "Analisar última fala do lead": { es: "Analizar la última intervención del prospecto" },
+  "Abrir transcrição": { es: "Abrir transcripción" },
+  "Ative a transcrição para acompanhar as próximas falas do lead.": {
+    es: "Activa la transcripción para seguir las próximas intervenciones del prospecto.",
+  },
+  "Peça ao organizador para preparar e ativar os insights.": {
+    es: "Pide al organizador que prepare y active los insights.",
+  },
+  "Usar análise manual": { es: "Usar análisis manual" },
+  "Ajustar contexto e materiais": { es: "Ajustar contexto y materiales" },
+  "Iniciar acompanhamento": { es: "Iniciar seguimiento" },
+  "Pausar insights": { es: "Pausar insights" },
+  "A IA identifica perguntas e objeções e sugere como responder. Você decide o que dizer.": {
+    es: "La IA identifica preguntas y objeciones y sugiere cómo responder. Tú decides qué decir.",
+  },
+  "Receba ajuda para a próxima resposta": { es: "Recibe ayuda para la próxima respuesta" },
+  "Seu apoio durante a conversa": { es: "Tu apoyo durante la conversación" },
+  "Há alterações para salvar.": { es: "Hay cambios por guardar." },
+  "Pesquisa web e limites": { es: "Búsqueda web y límites" },
+  "Prepare o contexto aqui. Inicie ou pause o acompanhamento na aba Acompanhar.": {
+    es: "Prepara el contexto aquí. Inicia o pausa el seguimiento en la pestaña Seguir.",
+  },
+  "Cadastrar chave de IA": { es: "Registrar clave de IA" },
+  "Configurar IA da reunião": { es: "Configurar IA de la reunión" },
+  "Conecte sua chave uma vez e escolha os modelos usados nas sugestões.": {
+    es: "Conecta tu clave una vez y elige los modelos usados en las sugerencias.",
+  },
+  "IA da reunião": { es: "IA de la reunión" },
+  "Aguardando a transcrição": { es: "Esperando la transcripción" },
+  Preparar: { es: "Preparar" },
+  Acompanhar: { es: "Seguir" },
+  "Os participantes aparecem aqui quando entram na reunião.": {
+    es: "Los participantes aparecen aquí al entrar en la reunión.",
+  },
+  "O provedor escolhido não está disponível. Revise a IA da reunião.": {
+    es: "El proveedor elegido no está disponible. Revisa la IA de la reunión.",
+  },
+  "O modelo escolhido não está habilitado. Revise a IA da reunião.": {
+    es: "El modelo elegido no está habilitado. Revisa la IA de la reunión.",
+  },
+  "Conecte uma chave de IA para as tarefas da reunião e tente novamente.": {
+    es: "Conecta una clave de IA para las tareas de la reunión e inténtalo de nuevo.",
+  },
   "Identificar perguntas na reunião": { es: "Identificar preguntas en la reunión" },
   "Reconhece perguntas, dúvidas e objeções nas falas selecionadas da reunião.": {
     es: "Reconoce preguntas, dudas y objeciones en las intervenciones seleccionadas de la reunión.",

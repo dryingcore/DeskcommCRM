@@ -120,11 +120,13 @@ interface Dados {
   podeEditar: boolean;
 }
 
-export function PainelDeProvedores() {
+export function PainelDeProvedores({ focoReunioes = false }: { focoReunioes?: boolean }) {
   const t = useT();
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [avancado, setAvancado] = useState<Record<string, boolean>>({});
+  const [avancado, setAvancado] = useState<Record<string, boolean>>(
+    focoReunioes ? { entender: true, atender: true } : {},
+  );
   const jev = useDadosDoJev();
 
   const carregar = useCallback(async () => {
@@ -171,6 +173,7 @@ export function PainelDeProvedores() {
     if (!dados) return [];
     const grupos = new Map<string, Ponto[]>();
     for (const p of dados.pontos) {
+      if (focoReunioes && !p.id.startsWith("reunioes_")) continue;
       grupos.set(p.papel, [...(grupos.get(p.papel) ?? []), p]);
     }
     return [...grupos.entries()].map(([papel, pontos]) => ({
@@ -178,7 +181,7 @@ export function PainelDeProvedores() {
       info: dados.papeis[papel] ?? { rotulo: papel, explicacao: "" },
       pontos,
     }));
-  }, [dados]);
+  }, [dados, focoReunioes]);
 
   if (erro) {
     return (
@@ -203,20 +206,38 @@ export function PainelDeProvedores() {
   return (
     <div className="mx-auto w-full max-w-5xl p-6" data-testid="painel-de-provedores">
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Provedores de IA")}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          {t("Seu sistema usa inteligência artificial em")} {dados.pontos.length}{" "}
-          {t("lugares diferentes. Aqui você vê qual está atendendo cada um — e troca, se quiser.")}
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t(focoReunioes ? "IA da reunião" : "Provedores de IA")}
+        </h1>
+        {focoReunioes ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(
+              "Escolha a IA para reconhecer perguntas e preparar sugestões. As outras tarefas do CRM mantêm sua configuração.",
+            )}{" "}
+            <Link href="/app/ai/providers" className="text-accent underline">
+              {t("Ver todas as tarefas de IA")}
+            </Link>
+          </p>
+        ) : (
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            {t("Seu sistema usa inteligência artificial em")} {dados.pontos.length}{" "}
+            {t(
+              "lugares diferentes. Aqui você vê qual está atendendo cada um — e troca, se quiser.",
+            )}
+          </p>
+        )}
       </header>
 
       {semChave && (
         <Card className="mb-6 border-amber-500/40 bg-amber-500/5 p-4" data-testid="aviso-sem-chave">
           <p className="text-sm">
-            {t("Você ainda não cadastrou a chave da sua IA principal, a que conversa com os clientes.")}{" "}
+            {t(
+              "Você ainda não cadastrou a chave da sua IA principal, a que conversa com os clientes.",
+            )}{" "}
             {/* Só é verdade quando a instalação tem chave; sem ela, a frase
                 contradizia o cartão do Jev logo abaixo. */}
-            {dados.instalacaoTemChave && t("Enquanto isso, o atendimento usa a chave que veio na instalação.")}{" "}
+            {dados.instalacaoTemChave &&
+              t("Enquanto isso, o atendimento usa a chave que veio na instalação.")}{" "}
             <Link className="underline underline-offset-4" href="/app/ai/credentials">
               {t("Cadastrar uma chave")}
             </Link>
@@ -224,10 +245,13 @@ export function PainelDeProvedores() {
         </Card>
       )}
 
-      <CartaoDoPadrao dados={dados} aoSalvar={carregar} />
-      <CartaoDeVoz podeEditar={dados.podeEditar} />
-
-      <CartaoDoJev dados={jev.dados} erro={jev.erro} recarregar={jev.recarregar} />
+      {!focoReunioes && (
+        <>
+          <CartaoDoPadrao dados={dados} aoSalvar={carregar} />
+          <CartaoDeVoz podeEditar={dados.podeEditar} />
+          <CartaoDoJev dados={jev.dados} erro={jev.erro} recarregar={jev.recarregar} />
+        </>
+      )}
 
       <div className="space-y-8">
         {porPapel.map(({ papel, info, pontos }) => (
@@ -239,19 +263,21 @@ export function PainelDeProvedores() {
 
             <ResumoDoGrupo pontos={pontos} />
 
-            <div className="mt-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                data-testid={`avancado-${papel}`}
-                onClick={() => setAvancado((a) => ({ ...a, [papel]: !a[papel] }))}
-              >
-                {avancado[papel] ? t("Ocultar") : t("Configuração avançada")} ({pontos.length}{" "}
-                {pontos.length === 1 ? t("ponto") : t("pontos")})
-              </Button>
-            </div>
+            {!focoReunioes && (
+              <div className="mt-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  data-testid={`avancado-${papel}`}
+                  onClick={() => setAvancado((a) => ({ ...a, [papel]: !a[papel] }))}
+                >
+                  {avancado[papel] ? t("Ocultar") : t("Configuração avançada")} ({pontos.length}{" "}
+                  {pontos.length === 1 ? t("ponto") : t("pontos")})
+                </Button>
+              </div>
+            )}
 
-            {avancado[papel] && (
+            {(focoReunioes || avancado[papel]) && (
               <div className="mt-3 space-y-3">
                 {pontos.map((ponto) => (
                   <CartaoDoPonto
@@ -268,7 +294,7 @@ export function PainelDeProvedores() {
         ))}
       </div>
 
-      <CartaoDeMapas />
+      {!focoReunioes && <CartaoDeMapas />}
     </div>
   );
 }
@@ -720,7 +746,10 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
                 }}
                 disabled={!podeEditar}
               >
-                <SelectTrigger data-testid="voz-escolher-da-lista" aria-label={t("Escolher da lista")}>
+                <SelectTrigger
+                  data-testid="voz-escolher-da-lista"
+                  aria-label={t("Escolher da lista")}
+                >
                   <SelectValue placeholder={t("escolha da lista")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -752,7 +781,11 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
               )}
             </p>
             {erroDeFormato !== null && (
-              <p className="text-xs text-destructive" role="alert" data-testid="voz-erro-de-formato">
+              <p
+                className="text-xs text-destructive"
+                role="alert"
+                data-testid="voz-erro-de-formato"
+              >
                 {erroDeFormato}
               </p>
             )}
@@ -808,7 +841,10 @@ function ResumoDoGrupo({ pontos }: { pontos: Ponto[] }) {
         ))}
       </div>
       {comAviso > 0 && (
-        <p className="mt-2 text-sm text-amber-600 dark:text-amber-500" data-testid="grupo-com-aviso">
+        <p
+          className="mt-2 text-sm text-amber-600 dark:text-amber-500"
+          data-testid="grupo-com-aviso"
+        >
           {comAviso === 1
             ? t("1 ponto deste grupo precisa da sua atenção.")
             : `${comAviso} ${t("pontos deste grupo precisam da sua atenção.")}`}
@@ -902,8 +938,12 @@ function CartaoDoPonto({
       else {
         // No ponto com menu, quem escolheu "Automático" lê "Automático", e não o
         // par técnico por trás da opção (openai/whisper-1 mesmo sem chave OpenAI).
-        const escolhida = opcoesFixas?.find((o) => o.provider === provider && o.modelId === modelId);
-        toast.success(`"${t(ponto.rotulo)}" ${t("agora usa")} ${escolhida ? t(escolhida.rotulo) : modelId}`);
+        const escolhida = opcoesFixas?.find(
+          (o) => o.provider === provider && o.modelId === modelId,
+        );
+        toast.success(
+          `"${t(ponto.rotulo)}" ${t("agora usa")} ${escolhida ? t(escolhida.rotulo) : modelId}`,
+        );
       }
       await aoSalvar();
     } finally {
@@ -956,7 +996,7 @@ function CartaoDoPonto({
           )}
         </div>
         <div className="text-left text-xs text-muted-foreground md:col-start-2 md:row-start-1 md:text-right">
-          <div className="break-words font-mono">{ponto.efetivo.modelId ?? "—"}</div>
+          <div className="font-mono break-words">{ponto.efetivo.modelId ?? "—"}</div>
           <div data-testid={`origem-${ponto.id}`}>{t(ponto.efetivo.porQue)}</div>
         </div>
       </div>
@@ -1001,7 +1041,8 @@ function CartaoDoPonto({
           // não virar resposta do provedor novo.
           enderecoProprio={
             aceitaEndpointProprio
-              ? baseUrl.trim() || (provider === ponto.efetivo.provider ? ponto.efetivo.baseUrl : null)
+              ? baseUrl.trim() ||
+                (provider === ponto.efetivo.provider ? ponto.efetivo.baseUrl : null)
               : null
           }
           className="mt-2"
@@ -1026,7 +1067,10 @@ function CartaoDoPonto({
               </SelectTrigger>
               <SelectContent>
                 {opcoesFixas.map((o) => (
-                  <SelectItem key={`${o.provider}|${o.modelId}`} value={`${o.provider}|${o.modelId}`}>
+                  <SelectItem
+                    key={`${o.provider}|${o.modelId}`}
+                    value={`${o.provider}|${o.modelId}`}
+                  >
                     {o.rotulo}
                   </SelectItem>
                 ))}
@@ -1035,10 +1079,20 @@ function CartaoDoPonto({
           </div>
 
           <div>
-            <Label className="text-xs">{t("Chave")}</Label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <Label className="text-xs">{t("Chave")}</Label>
+              <Link
+                href="/app/ai/credentials"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-accent underline"
+              >
+                {t("Cadastrar chave de IA")}
+              </Link>
+            </div>
             <Select value={credentialId} onValueChange={setCredentialId}>
               <SelectTrigger data-testid={`chave-${ponto.id}`}>
-                <SelectValue placeholder={t("da instalação")} />
+                <SelectValue placeholder={t("Nenhuma chave selecionada")} />
               </SelectTrigger>
               <SelectContent>
                 {credsDoProvider.map((c) => (
@@ -1140,10 +1194,20 @@ function CartaoDoPonto({
           </div>
 
           <div>
-            <Label className="text-xs">{t("Chave")}</Label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <Label className="text-xs">{t("Chave")}</Label>
+              <Link
+                href="/app/ai/credentials"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-accent underline"
+              >
+                {t("Cadastrar chave de IA")}
+              </Link>
+            </div>
             <Select value={credentialId} onValueChange={setCredentialId}>
               <SelectTrigger data-testid={`chave-${ponto.id}`}>
-                <SelectValue placeholder={t("da instalação")} />
+                <SelectValue placeholder={t("Nenhuma chave selecionada")} />
               </SelectTrigger>
               <SelectContent>
                 {credsDoProvider.map((c) => (

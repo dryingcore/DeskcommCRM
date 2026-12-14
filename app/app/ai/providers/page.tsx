@@ -20,11 +20,16 @@ export const dynamic = "force-dynamic";
  * e duas leituras diferentes da mesma configuração é como se cria a tela que
  * mente.
  */
-export default async function ProvedoresPage() {
+export default async function ProvedoresPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reunioes?: string }>;
+}) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   if (ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) redirect("/403");
 
-  return <PainelDeProvedores />;
+  const filtros = await searchParams;
+  return <PainelDeProvedores focoReunioes={filtros.reunioes === "1"} />;
 }

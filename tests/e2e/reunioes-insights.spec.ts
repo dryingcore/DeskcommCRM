@@ -65,19 +65,26 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     await page.goto(`/app/reunioes/${reuniao}`);
     await page.getByRole("button", { name: "Preparar insights", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByText("Configurar insights", { exact: true }).click();
-    await dialog
-      .getByRole("checkbox", { name: "Ativar insights nesta reunião", exact: true })
-      .check();
+    await expect(dialog.getByRole("tab", { name: "Preparar", exact: true })).toHaveAttribute(
+      "data-state",
+      "active",
+    );
+    const ia = page.waitForEvent("popup");
+    await dialog.getByRole("link", { name: "Configurar IA da reunião", exact: true }).click();
+    const painelIa = await ia;
+    await expect(painelIa.getByTestId("ponto-reunioes_detectar_oportunidade")).toBeVisible();
+    await expect(painelIa.getByTestId("ponto-reunioes_sugerir_resposta")).toBeVisible();
+    await expect(painelIa.getByTestId("ponto-sentiment_classify")).toHaveCount(0);
+    await painelIa.close();
     await dialog
       .getByLabel("Objetivo e orientações comerciais")
       .fill("Entender a objeção de preço e explicar o suporte incluído.");
     await dialog.getByRole("button", { name: "Salvar configuração", exact: true }).click();
     await expect
       .poll(
-        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.habilitado,
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.objetivo,
       )
-      .toBe(true);
+      .toBe("Entender a objeção de preço e explicar o suporte incluído.");
     await dialog.getByText("Documentos desta reunião", { exact: true }).click();
     const envio = page.waitForResponse(
       (r) => r.request().method() === "POST" && r.url().endsWith(`${endpoint}/documentos`),
@@ -106,6 +113,18 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       nome: "Lead de teste",
     });
     expect(p.error).toBeNull();
+    await dialog.getByRole("tab", { name: "Acompanhar", exact: true }).click();
+    await dialog.getByRole("checkbox", { name: "Lead de teste", exact: true }).check();
+    await dialog.getByRole("button", { name: "Iniciar acompanhamento", exact: true }).click();
+    await expect
+      .poll(
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.automatico,
+      )
+      .toBe(true);
+    await expect(
+      dialog.getByRole("button", { name: "Pausar insights", exact: true }),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Objetivo e orientações comerciais")).toHaveCount(0);
     const j = await db.from("reunioes_insights_trabalhos").insert({
       id: trabalho,
       organization_id: seed.org_id,

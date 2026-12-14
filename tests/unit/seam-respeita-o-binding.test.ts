@@ -14,7 +14,13 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
+import type { LlmEdgeConfig } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
+
+vi.mock("@/lib/crypto/aes_gcm", () => ({
+  byteaToBuffer: () => Buffer.from("envelope-sintetico"),
+  decryptKey: () => "chave-google-de-teste",
+}));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -36,6 +42,7 @@ function poolFalso(opts: {
   binding?: LinhaBinding | null;
   llmSettings?: Record<string, unknown>;
   erroNoBinding?: boolean;
+  comGoogle?: boolean;
 }) {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -59,7 +66,9 @@ function poolFalso(opts: {
       return { rows: opts.binding ? [opts.binding] : [] };
     }
     if (sql.includes("from ai_provider_credentials")) {
-      return { rows: [] }; // sem BYOK → cai na chave de plataforma
+      return { rows: opts.comGoogle && (params[1] === "google" || params[1] === "cred-google")
+        ? [{ id: "cred-google", api_key_encrypted: "x", api_key_iv: "x", api_key_tag: "x" }]
+        : [] };
     }
     if (sql.includes("insert into llm_calls")) {
       inserts.push({ sql, params });
@@ -96,18 +105,19 @@ function registrySpiao() {
       anthropic: fabrica("anthropic"),
       openai: fabrica("openai"),
       openrouter: fabrica("openrouter"),
+      google: fabrica("google"),
     },
   };
 }
 
 const cfg = { anthropicApiKey: "chave-anthropic", openaiApiKey: "chave-openai", cacheTtl: "1h" as const };
 
-async function rodar(opts: Parameters<typeof poolFalso>[0] & { purpose: string; model?: string }) {
+async function rodar(opts: Parameters<typeof poolFalso>[0] & { purpose: string; model?: string; llmConfig?: LlmEdgeConfig }) {
   const { pool, inserts } = poolFalso(opts);
   const { registry, chamadas } = registrySpiao();
   const r = await runModelCall(
     pool,
-    cfg,
+    opts.llmConfig ?? cfg,
     {
       tenantId: ORG,
       purpose: opts.purpose,
@@ -120,6 +130,25 @@ async function rodar(opts: Parameters<typeof poolFalso>[0] & { purpose: string; 
 }
 
 describe("o seam usa o modelo que o painel escolheu", () => {
+  it("usa a chave Google do ponto mesmo com padrão Anthropic sem chave", async () => {
+    const { chamadas, resultado } = await rodar({
+      purpose: "reunioes_detectar_oportunidade",
+      llmConfig: {},
+      comGoogle: true,
+      binding: { provider: "google", credential_id: "cred-google", model_id: "gemini-3.5-flash-lite", base_url: null, is_enabled: true },
+    });
+    expect(chamadas).toEqual([{ provider: "google", apiKey: "chave-google-de-teste", modelId: "gemini-3.5-flash-lite" }]);
+    expect(resultado.origem).toBe("binding");
+  });
+
+  it("continua recusando a ausência de chave quando não há binding independente", async () => {
+    await expect(rodar({ purpose: "reunioes_detectar_oportunidade", llmConfig: {} })).rejects.toMatchObject({ name: "llm_not_configured" });
+  });
+
+  it("não empresta a chave Google ao padrão Anthropic de outro ponto", async () => {
+    await expect(rodar({ purpose: "compaction", llmConfig: {}, comGoogle: true })).rejects.toMatchObject({ name: "llm_not_configured" });
+  });
+
   it("sem binding, nada muda — segue o padrão da organização", () => {
     // A recíproca de tudo abaixo. Sem ela, um seam que ignorasse o painel por
     // completo passaria neste arquivo inteiro se os outros testes fossem

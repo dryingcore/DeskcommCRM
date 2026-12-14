@@ -8,6 +8,7 @@ import { buscarConhecimento } from "@/lib/ai/knowledge/busca";
 import { embedText } from "@/lib/ai/embed";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 import { exigirAtivo } from "../acesso-modulo";
 import { lerConfiguracao } from "./configuracao";
 import {
@@ -325,14 +326,24 @@ async function processar(j: Trabalho): Promise<void> {
         metadata: { total: gerados, trabalho_id: j.id },
       });
   } catch (e) {
-    await fim(
-      abort.signal.aborted ? "cancelado" : "falhou",
-      abort.signal.aborted
-        ? "analise_interrompida"
-        : e instanceof Error && e.name === "llm_budget_exceeded"
-          ? "orcamento_atingido"
-          : "analise_indisponivel",
-    );
+    const causas: Record<string, string> = {
+      llm_budget_exceeded: "orcamento_atingido",
+      llm_not_configured: "ia_sem_credencial",
+      llm_model_not_enabled: "modelo_nao_habilitado",
+      llm_provider_unknown: "provedor_desconhecido",
+    };
+    const codigo = abort.signal.aborted
+      ? "analise_interrompida"
+      : e instanceof Error
+        ? (causas[e.name] ?? "analise_indisponivel")
+        : "analise_indisponivel";
+    logger.warn("reunioes.insights_analise_falhou", {
+      organization_id: j.organization_id,
+      reuniao_id: j.reuniao_id,
+      trabalho_id: j.id,
+      codigo,
+    });
+    await fim(abort.signal.aborted ? "cancelado" : "falhou", codigo);
   } finally {
     clearTimeout(prazo);
     clearInterval(vigilancia);

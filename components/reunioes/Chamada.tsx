@@ -626,7 +626,14 @@ export function Chamada({
               </Button>
             </div>
             {painel === "insights" && permitirInsights && !convidado ? (
-              <PainelInsights estado={insights} base={base} falas={transcricao.dados?.trechos} />
+              <PainelInsights
+                key={base}
+                estado={insights}
+                base={base}
+                falas={transcricao.dados?.trechos}
+                transcricaoAtiva={transcricao.dados?.sessoes[0]?.estado === "ativa"}
+                onAbrirTranscricao={() => setPainel("transcricao")}
+              />
             ) : painel === "transcricao" ? (
               <PainelTranscricao
                 estado={transcricao}

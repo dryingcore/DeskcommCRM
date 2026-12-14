@@ -52,9 +52,21 @@ function jev(ligado: boolean) {
       ondePegarAChave: "https://console.typesafe.ai/keys",
       prefixoDaChave: "apikey_…",
     },
-    chave: { existe: true, validada: true, credencial_id: "c1", rotulo: "Jev", erro_de_validacao: null },
-    config: { ligado, modo: "observacao", aceite: ligado ? { em: "2026-09-20T00:00:00Z", por: "u1" } : null },
-    tarefas: [{ id: "sentiment_classify", rotulo: "Medir o clima da conversa", oQueOJevFaz: "Percebe." }],
+    chave: {
+      existe: true,
+      validada: true,
+      credencial_id: "c1",
+      rotulo: "Jev",
+      erro_de_validacao: null,
+    },
+    config: {
+      ligado,
+      modo: "observacao",
+      aceite: ligado ? { em: "2026-09-20T00:00:00Z", por: "u1" } : null,
+    },
+    tarefas: [
+      { id: "sentiment_classify", rotulo: "Medir o clima da conversa", oQueOJevFaz: "Percebe." },
+    ],
     tem_ia_de_sempre: true,
     numeros: {
       dias: 7,
@@ -98,11 +110,49 @@ function montar() {
 }
 
 describe("PainelDeProvedores — o Jev no painel", () => {
+  it("o atalho da reunião abre somente as duas tarefas, sem exigir configuração avançada", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (url: string) =>
+          new Response(
+            JSON.stringify({
+              data:
+                url === "/api/v1/ai/jev"
+                  ? jev(false)
+                  : {
+                      ...PROVEDORES,
+                      pontos: [
+                        PROVEDORES.pontos[0],
+                        ...["reunioes_detectar_oportunidade", "reunioes_sugerir_resposta"].map(
+                          (id) => ({ ...PROVEDORES.pontos[0], id, rotulo: id }),
+                        ),
+                      ],
+                    },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PainelDeProvedores focoReunioes />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByTestId("ponto-reunioes_detectar_oportunidade")).toBeVisible();
+    expect(screen.getByTestId("ponto-reunioes_sugerir_resposta")).toBeVisible();
+    expect(screen.queryByTestId("ponto-sentiment_classify")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("cartao-do-padrao")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Configuração avançada/)).not.toBeInTheDocument();
+  });
+
   it("o cartão do Jev vem logo abaixo do Modelo padrão", async () => {
     montar();
     const jevCartao = await screen.findByTestId("cartao-do-jev");
     const padrao = screen.getByTestId("cartao-do-padrao");
-    expect(padrao.compareDocumentPosition(jevCartao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      padrao.compareDocumentPosition(jevCartao) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("com o Jev ligado, o cartão do ponto diz quem decide", async () => {
@@ -116,7 +166,12 @@ describe("PainelDeProvedores — o Jev no painel", () => {
 
   it("a manipulação decidindo: o cartão do ponto diz que o Jev SOMA, e não que o modelo virou reserva", async () => {
     const ponto = PROVEDORES.pontos[0]!;
-    const jailbreak = { ...ponto, id: "jailbreak_detect", rotulo: "Barrar tentativa de manipulação", papel: "proteger" };
+    const jailbreak = {
+      ...ponto,
+      id: "jailbreak_detect",
+      rotulo: "Barrar tentativa de manipulação",
+      papel: "proteger",
+    };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -125,7 +180,14 @@ describe("PainelDeProvedores — o Jev no painel", () => {
             ? {
                 ...jev(true),
                 por_tarefa: [
-                  { id: "manipulacao", ponto: "jailbreak_detect", rotulo: "x", oQueFaz: "x", estado: "decidindo", novo: false },
+                  {
+                    id: "manipulacao",
+                    ponto: "jailbreak_detect",
+                    rotulo: "x",
+                    oQueFaz: "x",
+                    estado: "decidindo",
+                    novo: false,
+                  },
                 ],
               }
             : { ...PROVEDORES, pontos: [jailbreak] };
@@ -142,7 +204,12 @@ describe("PainelDeProvedores — o Jev no painel", () => {
 
   it("o roteador decidindo: o modelo do ponto segue chamado a cada mensagem, e não 'o Jev mede primeiro'", async () => {
     const ponto = PROVEDORES.pontos[0]!;
-    const roteador = { ...ponto, id: "intent_router", rotulo: "Escolher qual agente atende", papel: "entender" };
+    const roteador = {
+      ...ponto,
+      id: "intent_router",
+      rotulo: "Escolher qual agente atende",
+      papel: "entender",
+    };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -151,7 +218,14 @@ describe("PainelDeProvedores — o Jev no painel", () => {
             ? {
                 ...jev(true),
                 por_tarefa: [
-                  { id: "roteador", ponto: "intent_router", rotulo: "x", oQueFaz: "x", estado: "decidindo", novo: false },
+                  {
+                    id: "roteador",
+                    ponto: "intent_router",
+                    rotulo: "x",
+                    oQueFaz: "x",
+                    estado: "decidindo",
+                    novo: false,
+                  },
                 ],
               }
             : { ...PROVEDORES, pontos: [roteador] };
@@ -427,7 +501,8 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
 
   function patchDaVoz(fetchMock: ReturnType<typeof vi.fn>) {
     const chamada = fetchMock.mock.calls.find(
-      ([url, init]) => url === "/api/v1/ai/voz" && (init as RequestInit | undefined)?.method === "PATCH",
+      ([url, init]) =>
+        url === "/api/v1/ai/voz" && (init as RequestInit | undefined)?.method === "PATCH",
     );
     if (!chamada) return null;
     return JSON.parse(String((chamada[1] as RequestInit).body)) as { voice_id?: string };
@@ -452,7 +527,9 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     expect(screen.getByTestId("voz-voice-id")).toHaveValue("21m00Tcm4TlvDq8ikWAM");
 
     fireEvent.click(screen.getByTestId("voz-salvar"));
-    await waitFor(() => expect(patchDaVoz(fetchMock)).toEqual({ voice_id: "21m00Tcm4TlvDq8ikWAM" }));
+    await waitFor(() =>
+      expect(patchDaVoz(fetchMock)).toEqual({ voice_id: "21m00Tcm4TlvDq8ikWAM" }),
+    );
   });
 
   it("(b) id escrito à mão é aceito e salvo mesmo fora da lista", async () => {
@@ -472,7 +549,9 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     fireEvent.change(campo, { target: { value: "vozPropriaDoCliente123" } });
     fireEvent.click(screen.getByTestId("voz-salvar"));
 
-    await waitFor(() => expect(patchDaVoz(fetchMock)).toEqual({ voice_id: "vozPropriaDoCliente123" }));
+    await waitFor(() =>
+      expect(patchDaVoz(fetchMock)).toEqual({ voice_id: "vozPropriaDoCliente123" }),
+    );
     expect(screen.queryByTestId("voz-erro-de-formato")).toBeNull();
   });
 
@@ -508,7 +587,9 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     montar();
 
     expect(await screen.findByTestId("cartao-de-voz")).toBeInTheDocument();
-    expect(screen.getByTestId("voz-catalogo-antigo")).toHaveTextContent(/lista abaixo é a da última validação/);
+    expect(screen.getByTestId("voz-catalogo-antigo")).toHaveTextContent(
+      /lista abaixo é a da última validação/,
+    );
     // A lista de antes continua escolhível...
     const user = userEvent.setup();
     await user.click(screen.getByTestId("voz-escolher-da-lista"));
@@ -554,9 +635,12 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
           {
             error: {
               code: "synthesis_failed",
-              message: "O provedor recusou esta voz: A voice with voice_id vozPropriaDoCliente123 was not found.",
+              message:
+                "O provedor recusou esta voz: A voice with voice_id vozPropriaDoCliente123 was not found.",
               request_id: "req-1",
-              details: { erroDoProvedor: "A voice with voice_id vozPropriaDoCliente123 was not found." },
+              details: {
+                erroDoProvedor: "A voice with voice_id vozPropriaDoCliente123 was not found.",
+              },
             },
           },
           502,
@@ -643,7 +727,9 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
     expect(linha).toHaveAttribute("data-situacao", "declarado");
     expect(linha).toHaveTextContent("China");
     expect(linha).toHaveTextContent("consultada em 12/11/2026");
-    expect(within(padrao).getByRole("link", { name: "fonte: política do provedor" })).toHaveAttribute(
+    expect(
+      within(padrao).getByRole("link", { name: "fonte: política do provedor" }),
+    ).toHaveAttribute(
       "href",
       "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
     );
@@ -657,7 +743,12 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
       pontos: [
         {
           ...PROVEDORES.pontos[0]!,
-          efetivo: { ...PROVEDORES.pontos[0]!.efetivo, provider: "requesty", modelId: "auto", origem: "escolha" },
+          efetivo: {
+            ...PROVEDORES.pontos[0]!.efetivo,
+            provider: "requesty",
+            modelId: "auto",
+            origem: "escolha",
+          },
         },
       ],
     });
@@ -861,7 +952,9 @@ describe("PainelDeProvedores — o provedor salvo nunca fica em branco (#5910)",
     // O modelo salvo continua visível, e o aviso do catálogo não é escondido
     // pelo conserto — a caixa nova convive com ele.
     expect(within(padrao).getByTestId("padrao-modelo")).toHaveValue("gpt-5.6-sol");
-    expect(within(padrao).getByText(/O catálogo deste provedor ainda não foi baixado/)).toBeTruthy();
+    expect(
+      within(padrao).getByText(/O catálogo deste provedor ainda não foi baixado/),
+    ).toBeTruthy();
   });
 
   it("provedor que o vocabulário não conhece aparece pelo id cru, não em branco", async () => {
@@ -924,6 +1017,9 @@ describe("PainelDeProvedores — o provedor salvo nunca fica em branco (#5910)",
     await user.click(within(padrao).getByTestId("salvar-padrao"));
 
     await waitFor(() => expect(patchDoPadrao).toHaveLength(1));
-    expect(patchDoPadrao[0]).toMatchObject({ provider: "deepseek", default_model: "deepseek-chat" });
+    expect(patchDoPadrao[0]).toMatchObject({
+      provider: "deepseek",
+      default_model: "deepseek-chat",
+    });
   });
 });

@@ -271,6 +271,20 @@ const SQL_CONFIG_COM_ORCAMENTO = `
 /** A query de antes da 0159 — a rede quando o schema do clone está atrasado. */
 const SQL_CONFIG_LEGADO = `select settings->'llm' as llm from organizations where id = $1`;
 
+/** Metadados para decidir o ponto quando o padrão ainda não tem uma chave.
+ * Não decifra segredos e mantém o parser único do resolvedor.
+ */
+export async function lerPadraoLlmSemChave(db: pg.Pool, organizationId: string) {
+  const { rows } = await db.query<{ llm: unknown }>(SQL_CONFIG_LEGADO, [organizationId]);
+  if (!rows[0]) throw new Error('organização inexistente ao resolver config LLM');
+  const settings = llmSettingsSchema.parse(rows[0].llm ?? {});
+  return {
+    provider: settings.provider,
+    defaultModel: settings.default_model,
+    enabledModels: settings.enabled_models,
+  };
+}
+
 interface LinhaDeConfig {
   llm: unknown;
   teto?: number | string | null;

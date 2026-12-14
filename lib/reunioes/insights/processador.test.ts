@@ -9,8 +9,10 @@ const m = vi.hoisted(() => ({
   base: vi.fn(),
   embed: vi.fn(),
   audit: vi.fn(),
+  log: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ query: m.query, queryOne: m.one }));
+vi.mock("@/lib/logger", () => ({ logger: { warn: m.log } }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
@@ -126,6 +128,19 @@ beforeEach(() => {
     });
 });
 describe("processamento durável de insights", () => {
+  it("mostra a falta de credencial sem registrar a mensagem crua do erro", async () => {
+    const erro = new Error("segredo-sintetico-que-nao-pode-ir-ao-log");
+    erro.name = "llm_not_configured";
+    m.llm.mockReset().mockRejectedValue(erro);
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("ia_sem_credencial"))).toBe(true);
+    expect(m.log).toHaveBeenCalledWith(
+      "reunioes.insights_analise_falhou",
+      expect.objectContaining({ codigo: "ia_sem_credencial", trabalho_id: ids.trabalho }),
+    );
+    expect(JSON.stringify(m.log.mock.calls)).not.toContain(erro.message);
+  });
+
   it("detecta, busca evidência e grava um cartão por duas chamadas canônicas", async () => {
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).toHaveBeenCalledTimes(2);

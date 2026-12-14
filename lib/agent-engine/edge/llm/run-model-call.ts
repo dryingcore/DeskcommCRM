@@ -45,6 +45,8 @@ import { decidirParaOSeam, marcarEconomicoQueFalhou } from './binding-do-ponto';
 import type { DecisaoDeBinding } from '@/lib/ai/pontos/resolver';
 import {
   resolveOrgLlmConfig,
+  lerPadraoLlmSemChave,
+  LlmNotConfiguredError,
   temChaveDeReserva,
   type LlmEdgeConfig,
   type OrcamentoDaOrg,
@@ -981,13 +983,24 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
 
   // A config da org é lida ANTES da decisão porque o resolvedor precisa dela
   // como último degrau da precedência (o padrão, quando ninguém mais opinou).
-  const padrao = await resolveOrgLlmConfig(db, cfg, input.tenantId, input.llmOverride);
+  let padrao: OrgLlmConfig | null = null;
+  let referencia: Pick<OrgLlmConfig, 'provider' | 'defaultModel' | 'enabledModels'>;
+  try {
+    padrao = await resolveOrgLlmConfig(db, cfg, input.tenantId, input.llmOverride);
+    referencia = padrao;
+  } catch (err) {
+    // Um ponto com chave própria funciona mesmo sem chave para a IA padrão.
+    // Overrides explícitos e reservas continuam recusando a chave ausente.
+    if (!(err instanceof LlmNotConfiguredError) || input.llmOverride || input.reservaDeFormato)
+      throw err;
+    referencia = await lerPadraoLlmSemChave(db, input.tenantId);
+  }
 
   // O painel de provedores entra AQUI, e é o que faz `purpose` deixar de ser
   // só um rótulo de custo e virar decisão. Sem binding configurado, `decisao`
   // reproduz exatamente o comportamento anterior — a origem volta como
   // 'variavel_de_ambiente' ou 'padrao_da_organizacao'.
-  const decisao = input.reservaDeFormato ? decisaoDaReservaDeFormato(input, purpose, padrao) : await decidirParaOSeam(db, {
+  const decisao = input.reservaDeFormato ? decisaoDaReservaDeFormato(input, purpose, referencia) : await decidirParaOSeam(db, {
     organizationId: input.tenantId,
     purpose,
     modeloDoCallSite: input.model,
@@ -995,12 +1008,12 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       input.llmOverride === undefined
         ? null
         : {
-            provider: input.llmOverride.provider ?? padrao.provider,
+            provider: input.llmOverride.provider ?? referencia.provider,
             credentialId: input.llmOverride.credentialId ?? null,
             model: input.model,
           },
-    padraoDaOrganizacao: { provider: padrao.provider, defaultModel: padrao.defaultModel },
-    modelosHabilitados: padrao.enabledModels,
+    padraoDaOrganizacao: { provider: referencia.provider, defaultModel: referencia.defaultModel },
+    modelosHabilitados: referencia.enabledModels,
   }, deps.log ? { log: deps.log } : {});
 
   // Só re-resolve a credencial quando a decisão aponta para OUTRA que não a já
@@ -1016,10 +1029,10 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   // comparar contra ele é comparar contra o que de fato está carregado.
   const credencialJaCarregada = input.llmOverride?.credentialId ?? null;
   const precisaOutraCredencial =
-    decisao.provider !== padrao.provider ||
+    padrao === null || decisao.provider !== padrao.provider ||
     (decisao.credentialId !== null && decisao.credentialId !== credencialJaCarregada);
 
-  let config = precisaOutraCredencial
+  let config = precisaOutraCredencial || padrao === null
     ? await resolveOrgLlmConfig(db, cfg, input.tenantId, {
         provider: decisao.provider,
         credentialId: decisao.credentialId,

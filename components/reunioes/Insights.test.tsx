@@ -114,7 +114,7 @@ describe("painel de insights no padrão da reunião", () => {
     });
     render(<PainelInsights estado={e} base="/api/v1/reunioes/r" />);
     expect(screen.getByText(/O orçamento de IA foi atingido/)).toBeVisible();
-    fireEvent.click(screen.getByText("Configurar insights"));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Preparar", exact: true }), { button: 0 });
     fireEvent.change(screen.getByLabelText("Objetivo e orientações comerciais"), {
       target: { value: "Vender o plano" },
     });
@@ -128,5 +128,109 @@ describe("painel de insights no padrão da reunião", () => {
         }),
       ),
     );
+  });
+  it("abre o acompanhamento sem misturar formulários de configuração", () => {
+    render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" />);
+    expect(screen.getByRole("article")).toBeVisible();
+    expect(screen.queryByLabelText("Objetivo e orientações comerciais")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Chave da pesquisa da empresa")).not.toBeInTheDocument();
+  });
+  it("exige escolher o lead e inicia o acompanhamento com uma ação", async () => {
+    const e = estado({ ...dados, configuracao: { ...CONFIGURACAO_INSIGHTS }, insights: [] });
+    render(<PainelInsights estado={e} base="/api/v1/reunioes/r" />);
+    const iniciar = screen.getByRole("button", { name: "Iniciar acompanhamento", exact: true });
+    expect(iniciar).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lead", exact: true }));
+    fireEvent.click(iniciar);
+    await waitFor(() =>
+      expect(e.acao).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: "configurar",
+          revisao: 1,
+          configuracao: expect.objectContaining({
+            habilitado: true,
+            automatico: true,
+            participantes_ids: ["p"],
+          }),
+        }),
+      ),
+    );
+  });
+  it("pausa explicitamente e mostra o próximo passo quando falta transcrição", async () => {
+    const e = estado({
+      ...dados,
+      configuracao: { ...dados.configuracao, automatico: true, participantes_ids: ["p"] },
+    });
+    const abrir = vi.fn();
+    render(
+      <PainelInsights
+        estado={e}
+        base="/api/v1/reunioes/r"
+        transcricaoAtiva={false}
+        onAbrirTranscricao={abrir}
+      />,
+    );
+    expect(screen.getByText("Aguardando a transcrição")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir transcrição", exact: true }));
+    expect(abrir).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Pausar insights", exact: true }));
+    await waitFor(() =>
+      expect(e.acao).toHaveBeenCalledWith(
+        expect.objectContaining({ configuracao: expect.objectContaining({ habilitado: false }) }),
+      ),
+    );
+  });
+  it("analisa a última fala do lead com um clique, ignorando a fala mais recente da equipe", async () => {
+    const e = estado({
+      ...dados,
+      configuracao: { ...dados.configuracao, participantes_ids: ["p"] },
+    });
+    const fala = {
+      sessao_id: "s",
+      nome: "Lead",
+      texto: "Qual o prazo?",
+      inicio_em: "2026-12-14T12:00:00Z",
+      fim_em: "2026-12-14T12:00:02Z",
+    };
+    render(
+      <PainelInsights
+        estado={e}
+        base="/api/v1/reunioes/r"
+        falas={[
+          { ...fala, id: "10", participante_id: "p" },
+          { ...fala, id: "11", participante_id: "vendedor", nome: "Equipe" },
+        ]}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Analisar última fala do lead", exact: true }),
+    );
+    await waitFor(() => expect(e.analisar).toHaveBeenCalledWith("10"));
+  });
+  it("um erro antigo não continua visível depois de uma análise concluída", () => {
+    render(
+      <PainelInsights
+        estado={estado({
+          ...dados,
+          trabalhos: [
+            { id: "novo", estado: "concluido", erro: null },
+            { id: "velho", estado: "falhou", erro: "ia_sem_credencial" },
+          ],
+        })}
+        base="/api/v1/reunioes/r"
+      />,
+    );
+    expect(
+      screen.queryByText("Conecte uma chave de IA para as tarefas da reunião e tente novamente."),
+    ).not.toBeInTheDocument();
+  });
+  it("abre a preparação diretamente antes de entrar na chamada", () => {
+    render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" iniciarNaPreparacao />);
+    expect(screen.getByLabelText("Objetivo e orientações comerciais")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Configurar IA da reunião" })).toHaveAttribute(
+      "href",
+      "/app/ai/providers?reunioes=1",
+    );
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 });
