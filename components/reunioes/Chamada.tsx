@@ -65,6 +65,7 @@ import {
 } from "@/lib/reunioes/contratos";
 import { chamar } from "./api";
 import { useTranscricao, PainelTranscricao, SinalTranscricao } from "./Transcricao";
+import { useApoioAutomatico } from "./ApoioAutomatico";
 import { PainelInsights, useInsights } from "./Insights";
 import { EmojiReuniao } from "./EmojiReuniao";
 import { indisponibilidadeDaTela, mensagemDeErroDaTela } from "@/lib/reunioes/midia-browser";
@@ -434,6 +435,10 @@ export function Chamada({
     });
   };
   const conectar = conexao === ConnectionState.Connected;
+  const apoio = useApoioAutomatico(
+    base,
+    conectar && !convidado && permitirInsights && !!retrato?.pode_encerrar,
+  );
   useEffect(() => {
     if (erroInicial) queueMicrotask(() => setErro(erroInicial));
   }, [erroInicial]);
@@ -444,6 +449,17 @@ export function Chamada({
       className="relative flex h-[calc(100dvh-9rem)] min-h-80 flex-col overflow-hidden rounded-lg border bg-background text-foreground [&:fullscreen]:h-dvh [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
     >
       <RoomAudioRenderer />
+      {apoio.erro && (
+        <div
+          role="status"
+          className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3 text-sm"
+        >
+          <p className="min-w-0 flex-1">{apoio.erro}</p>
+          <Button size="sm" variant="secondary" onClick={apoio.repetir}>
+            {t("Tentar novamente")}
+          </Button>
+        </div>
+      )}
       {conectar && !canPlayAudio && (
         <div
           role="status"

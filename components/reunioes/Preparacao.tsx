@@ -138,7 +138,7 @@ export function Preparacao({
       <div className="space-y-4">
         <p className="rounded-lg border bg-surface-elevated p-3 text-sm text-muted-foreground">
           {t(
-            "O organizador pode ativar transcrição por um provedor cloud. Você verá um aviso na reunião. O texto fica no histórico; o áudio não é guardado pelo CRM.",
+            "A transcrição e o apoio de IA iniciam automaticamente quando configurados. O áudio dos microfones é enviado ao provedor cloud e o texto fica no histórico; o CRM não guarda o áudio. Você verá o estado na reunião.",
           )}
         </p>
         <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border bg-surface-elevated">

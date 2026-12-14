@@ -29,7 +29,13 @@
       "label": "externo"
     }
   ],
-  "mainPath": ["crm", "auth", "service", "db", "history"],
+  "mainPath": [
+    "crm",
+    "auth",
+    "service",
+    "db",
+    "history"
+  ],
   "nodes": [
     {
       "id": "crm",
@@ -114,7 +120,7 @@
       "col": 3,
       "type": "backend",
       "label": "Insights privados",
-      "sublabel": "configuração, anexos, análise e feedback por reunião"
+      "sublabel": "início automático, configuração, anexos e feedback por reunião"
     },
     {
       "id": "insights-fila",
@@ -270,7 +276,7 @@
       "id": "e18",
       "from": "crm",
       "to": "insights-api",
-      "label": "equipe prepara contexto"
+      "label": "organizador entra e prepara contexto"
     },
     {
       "id": "e19",
@@ -282,7 +288,7 @@
       "id": "e20",
       "from": "insights-api",
       "to": "insights-fila",
-      "label": "análise manual idempotente"
+      "label": "padrão de convidados e análise manual idempotente"
     },
     {
       "id": "e21",

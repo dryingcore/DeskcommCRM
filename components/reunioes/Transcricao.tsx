@@ -121,7 +121,20 @@ export function SinalTranscricao({ estado }: { estado: Estado }) {
         {t("Estado da transcrição indisponível. Abra o painel para tentar novamente.")}
       </p>
     );
-  if (!sessao) return null;
+  if (!sessao)
+    return (
+      <p role="status" className="text-xs text-muted-foreground">
+        {t(
+          !estado.dados
+            ? "Preparando transcrição…"
+            : !estado.dados.habilitada
+              ? "Transcrição desativada pela empresa"
+              : !estado.dados.configurado
+                ? "Transcrição aguarda configuração do provedor"
+                : "Transcrição pronta para iniciar",
+        )}
+      </p>
+    );
   return (
     <p role="status" className="text-xs text-muted-foreground">
       {t(ESTADOS[sessao.estado])}

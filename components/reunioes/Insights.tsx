@@ -23,6 +23,7 @@ import type {
   RetratoInsights,
   Insight,
 } from "@/lib/reunioes/insights/contratos";
+import { participanteAcompanhado } from "@/lib/reunioes/insights/contratos";
 import type { TrechoTranscricao } from "@/lib/reunioes/transcricao/contratos";
 
 export function useInsights(base: string, aberto: boolean) {
@@ -347,7 +348,14 @@ export function PainelInsights({
   const recente = dados?.trabalhos[0];
   const falha = recente?.estado === "falhou" || recente?.estado === "cancelado" ? recente : null;
   const ultimaFala = falas
-    .filter((f) => f.texto && cfg?.participantes_ids.includes(f.participante_id))
+    .filter(
+      (f) =>
+        f.texto &&
+        cfg &&
+        dados?.participantes.some(
+          (p) => p.id === f.participante_id && participanteAcompanhado(cfg, p),
+        ),
+    )
     .at(-1);
   const acompanhando = !!dados?.configuracao.habilitado && !!dados.configuracao.automatico;
   const salvar = async (patch: Partial<ConfiguracaoInsights> = {}) => {
@@ -388,6 +396,7 @@ export function PainelInsights({
               }
               onChange={(e) =>
                 mudar({
+                  acompanhamento: "selecionados",
                   participantes_ids: e.target.checked
                     ? [...cfg.participantes_ids, p.id]
                     : cfg.participantes_ids.filter((id) => id !== p.id),
@@ -431,13 +440,17 @@ export function PainelInsights({
                 ? "Limite desta reunião atingido"
                 : emAndamento
                   ? "Analisando a conversa…"
-                  : dados?.configuracao.automatico && dados.configuracao.habilitado
-                    ? transcricaoAtiva === false
-                      ? "Aguardando a transcrição"
-                      : "Acompanhando os participantes selecionados"
-                    : dados?.configuracao.habilitado
-                      ? "Análise manual disponível"
-                      : "Insights pausados",
+                  : dados?.revisao === 0 && dados.configuracao.automatico
+                    ? "Ativação automática ao entrar"
+                    : dados?.configuracao.automatico && dados.configuracao.habilitado
+                      ? transcricaoAtiva === false
+                        ? "Aguardando a transcrição"
+                        : dados.configuracao.acompanhamento === "convidados"
+                          ? "Acompanhando convidados externos"
+                          : "Acompanhando os participantes selecionados"
+                      : dados?.configuracao.habilitado
+                        ? "Análise manual disponível"
+                        : "Insights pausados",
             )}
           </p>
         )}
@@ -515,7 +528,29 @@ export function PainelInsights({
                         onChange={(e) => mudar({ objetivo: e.target.value })}
                       />
                     </div>
-                    {participantes}
+                    <div className="space-y-2">
+                      <Label htmlFor="insights-acompanhamento">{t("Acompanhar por padrão")}</Label>
+                      <select
+                        id="insights-acompanhamento"
+                        className="h-9 w-full rounded-md border bg-background px-2"
+                        value={cfg.acompanhamento}
+                        onChange={(e) =>
+                          mudar({
+                            acompanhamento: e.target
+                              .value as ConfiguracaoInsights["acompanhamento"],
+                          })
+                        }
+                      >
+                        <option value="convidados">{t("Convidados externos")}</option>
+                        <option value="selecionados">{t("Pessoas selecionadas")}</option>
+                      </select>
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          "Convidados que entrarem depois também serão acompanhados. Pausar mantém os insights desligados até você retomar.",
+                        )}
+                      </p>
+                    </div>
+                    {cfg.acompanhamento === "selecionados" && participantes}
                     {dados.pode_configurar ? (
                       <div className="flex flex-wrap gap-2">
                         <Button
@@ -524,7 +559,9 @@ export function PainelInsights({
                           disabled={
                             ocupado ||
                             (!acompanhando &&
-                              (dados.limite_atingido || !cfg.participantes_ids.length))
+                              (dados.limite_atingido ||
+                                (cfg.acompanhamento === "selecionados" &&
+                                  !cfg.participantes_ids.length)))
                           }
                           onClick={() =>
                             void salvar(

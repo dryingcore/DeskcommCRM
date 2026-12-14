@@ -51,7 +51,7 @@ export async function configuracao(orgId: string): Promise<Configuracao> {
     habilitado: cfg?.habilitado ?? false,
     retencao_dias: cfg?.retencao_dias ?? 90,
     servidor_pronto: await servidorPronto(),
-    transcricao_habilitada: cfg?.transcricao_habilitada ?? false,
+    transcricao_habilitada: cfg?.transcricao_habilitada ?? true,
   };
 }
 export async function configurar(
@@ -60,7 +60,7 @@ export async function configurar(
 ) {
   await exigirModulo(ator.orgId);
   await query(
-    "insert into public.reunioes_config(organization_id,habilitado,retencao_dias,transcricao_habilitada) values($1,$2,$3,coalesce($4,false)) on conflict(organization_id) do update set habilitado=excluded.habilitado,retencao_dias=excluded.retencao_dias,transcricao_habilitada=coalesce($4,reunioes_config.transcricao_habilitada)",
+    "insert into public.reunioes_config(organization_id,habilitado,retencao_dias,transcricao_habilitada) values($1,$2,$3,coalesce($4,true)) on conflict(organization_id) do update set habilitado=excluded.habilitado,retencao_dias=excluded.retencao_dias,transcricao_habilitada=coalesce($4,reunioes_config.transcricao_habilitada)",
     [ator.orgId, cfg.habilitado, cfg.retencao_dias, cfg.transcricao_habilitada ?? null],
   );
   await registrar(ator.orgId, ator.usuarioId, null, "reunioes.configuradas", ator.requestId);

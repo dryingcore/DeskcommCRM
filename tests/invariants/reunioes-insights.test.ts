@@ -24,6 +24,10 @@ const migration = readFileSync(
   "supabase/legacy-fork/20261211145310_9682_reunioes_insights_cloud.sql",
   "utf8",
 );
+const apoio = readFileSync(
+  "supabase/legacy-fork/20261214154000_9683_reunioes_apoio_automatico.sql",
+  "utf8",
+);
 const anterior = readFileSync(
   "supabase/legacy-fork/20261206234535_9668_reunioes_transcricao_cloud.sql",
   "utf8",
@@ -63,7 +67,7 @@ function sql(body: string, seed = true) {
     ],
     {
       encoding: "utf8",
-      input: `begin;\n${anterior}\n${migration}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
+      input: `begin;\n${anterior}\n${migration}\n${apoio}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
       stdio: ["pipe", "pipe", "pipe"],
     },
   )
@@ -76,6 +80,46 @@ function negado(comando: string, code = "42501") {
 }
 const fala = `insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto) values('${a}','${ra}','${sa}','${pa}','${pa}',now(),now(),'Qual é o prazo de entrega?')`;
 describe("insights opcionais: banco, privacidade e atualização", () => {
+  it("novas empresas permitem transcrição por padrão", () => {
+    expect(
+      sql(
+        `select transcricao_habilitada::text from public.reunioes_config where organization_id='${a}';`,
+      ),
+    ).toBe("true");
+  });
+  it("novas empresas permitem transcrição sem reativar uma escolha anterior", () => {
+    expect(
+      sql(`update public.reunioes_config set transcricao_habilitada=false where organization_id='${a}';
+      ${apoio}
+      select (not transcricao_habilitada)::text from public.reunioes_config where organization_id='${a}';`),
+    ).toBe("true");
+  });
+  it("convidados presentes e futuros entram no alvo sem incluir a equipe ou outro tenant", () => {
+    expect(
+      sql(`update public.reunioes_insights_config set configuracao='{"habilitado":true,"automatico":true,"acompanhamento":"convidados"}',usuario_id=null where organization_id='${a}' and reuniao_id='${ra}';
+      select public.fn_reunioes_participante_alvo('${a}','${ra}','${pa}','{"acompanhamento":"convidados"}')
+      and not public.fn_reunioes_participante_alvo('${a}','${ra}','${pb}','{"acompanhamento":"convidados"}');`),
+    ).toBe("t");
+  });
+  it("agenda falas de convidados tardios e exclui falas da equipe", () => {
+    expect(
+      sql(`insert into auth.users(id) values('${id(65)}');
+      insert into public.reunioes_participantes(id,organization_id,reuniao_id,nome,usuario_id) values
+        ('${id(66)}','${a}','${ra}','Equipe','${id(65)}'),('${id(67)}','${a}','${ra}','Novo convidado',null);
+      update public.reunioes_insights_config set configuracao='{"habilitado":true,"automatico":true,"acompanhamento":"convidados"}' where organization_id='${a}';
+      ${fala};
+      insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto)
+        select '${a}','${ra}','${sa}',p.id,p.id,now(),now(),'O suporte está incluído?' from public.reunioes_participantes p where p.id in ('${id(66)}','${id(67)}');
+      select count(*) from public.reunioes_insights_trabalhos where organization_id='${a}';`),
+    ).toBe("2");
+  });
+  it.each(["anon", "authenticated"])("%s não pode executar o seletor privado", (role) => {
+    expect(
+      sql(
+        `set local role ${role};${negado(`perform public.fn_reunioes_participante_alvo('${a}','${ra}','${pa}','{}')`)}`,
+      ),
+    ).toBe("ok");
+  });
   it("indexa um anexo em lote com o SQL real e embeddings sintéticos", async () => {
     const org = randomUUID(),
       sala = randomUUID(),

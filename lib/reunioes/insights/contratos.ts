@@ -4,6 +4,7 @@ export const configuracaoInsightsSchema = z
   .object({
     habilitado: z.boolean().default(false),
     automatico: z.boolean().default(false),
+    acompanhamento: z.enum(["convidados", "selecionados"]).default("selecionados"),
     objetivo: z.string().trim().max(2000).default(""),
     participantes_ids: z.array(z.uuid()).max(16).default([]),
     fontes_ids: z.array(z.uuid()).max(20).default([]),
@@ -13,7 +14,7 @@ export const configuracaoInsightsSchema = z
   })
   .strict()
   .superRefine((d, ctx) => {
-    if (d.automatico && !d.participantes_ids.length)
+    if (d.automatico && d.acompanhamento === "selecionados" && !d.participantes_ids.length)
       ctx.addIssue({
         code: "custom",
         message: "Escolha quem deve ser acompanhado.",
@@ -29,7 +30,13 @@ export const configuracaoInsightsSchema = z
   });
 export type ConfiguracaoInsights = z.infer<typeof configuracaoInsightsSchema>;
 export const CONFIGURACAO_INSIGHTS = configuracaoInsightsSchema.parse({});
+export const CONFIGURACAO_INSIGHTS_NOVA = configuracaoInsightsSchema.parse({
+  habilitado: true,
+  automatico: true,
+  acompanhamento: "convidados",
+});
 export const acaoInsightsSchema = z.discriminatedUnion("acao", [
+  z.object({ acao: z.literal("iniciar_apoio") }).strict(),
   z.object({ acao: z.literal("reprocessar_documento"), documento_id: z.uuid() }).strict(),
   z
     .object({
@@ -113,8 +120,16 @@ export interface RetratoInsights {
   insights: Insight[];
   trabalhos: Array<{ id: string; estado: string; erro: string | null }>;
   documentos: DocumentoInsights[];
-  participantes: Array<{ id: string; nome: string }>;
+  participantes: Array<{ id: string; nome: string; convidado?: boolean }>;
   fontes: Array<{ id: string; nome: string }>;
   pesquisa_configurada: boolean;
   limite_atingido: boolean;
+}
+
+/** Projeção de tela; a autorização de processamento usa fn_reunioes_participante_alvo no banco. */
+export function participanteAcompanhado(
+  cfg: ConfiguracaoInsights,
+  p: { id: string; convidado?: boolean },
+) {
+  return cfg.acompanhamento === "convidados" ? !!p.convidado : cfg.participantes_ids.includes(p.id);
 }

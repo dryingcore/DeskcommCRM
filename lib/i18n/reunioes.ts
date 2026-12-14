@@ -1,4 +1,30 @@
 export const TEXTOS_REUNIOES = {
+  "Convidados externos": { es: "Invitados externos" },
+  "A transcrição e o apoio de IA iniciam automaticamente quando configurados. O áudio dos microfones é enviado ao provedor cloud e o texto fica no histórico; o CRM não guarda o áudio. Você verá o estado na reunião.":
+    {
+      es: "La transcripción y la asistencia de IA se inician automáticamente cuando están configuradas. El audio de los micrófonos se envía al proveedor cloud y el texto queda en el historial; el CRM no guarda el audio. Verás el estado en la reunión.",
+    },
+  "Conecte um provedor em Configurar reuniões para iniciar a transcrição automática.": {
+    es: "Conecta un proveedor en Configurar reuniones para iniciar la transcripción automática.",
+  },
+  "Não foi possível preparar o apoio automático. Tente novamente ou abra as configurações.": {
+    es: "No se pudo preparar la asistencia automática. Inténtalo de nuevo o abre la configuración.",
+  },
+  "Preparando transcrição…": { es: "Preparando transcripción…" },
+  "Transcrição desativada pela empresa": { es: "Transcripción desactivada por la empresa" },
+  "Transcrição aguarda configuração do provedor": {
+    es: "La transcripción espera la configuración del proveedor",
+  },
+  "Transcrição pronta para iniciar": { es: "Transcripción lista para iniciar" },
+  "Acompanhar por padrão": { es: "Seguir por defecto" },
+  "Pessoas selecionadas": { es: "Personas seleccionadas" },
+  "Convidados que entrarem depois também serão acompanhados. Pausar mantém os insights desligados até você retomar.":
+    {
+      es: "También se seguirá a los invitados que entren después. La pausa mantiene los insights desactivados hasta que los reanudes.",
+    },
+  "Acompanhando convidados externos": { es: "Siguiendo a los invitados externos" },
+  "Ativação automática ao entrar": { es: "Activación automática al entrar" },
+
   "Peça à gestão para conectar a IA da reunião.": {
     es: "Pide a la administración que conecte la IA de la reunión.",
   },

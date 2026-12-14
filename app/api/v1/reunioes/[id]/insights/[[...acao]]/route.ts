@@ -18,6 +18,7 @@ import {
   reprocessarDocumento,
 } from "@/lib/reunioes/insights/service";
 import { adicionarDocumento } from "@/lib/reunioes/insights/upload";
+import { iniciarApoio } from "@/lib/reunioes/apoio";
 import { configurarPesquisa, testarPesquisa } from "@/lib/reunioes/insights/pesquisa";
 
 export const dynamic = "force-dynamic";
@@ -86,7 +87,8 @@ async function atender(req: Request, ctx: Contexto, escrita: boolean) {
             );
     } else {
       const dados = acaoInsightsSchema.parse(await corpo.corpo.json());
-      if (dados.acao === "configurar")
+      if (dados.acao === "iniciar_apoio") resultado = await iniciarApoio(a);
+      else if (dados.acao === "configurar")
         resultado = await configurarInsights(a, dados.revisao, dados.configuracao);
       else if (dados.acao === "analisar")
         resultado = await solicitarInsight(a, dados.trecho_id, dados.chave);

@@ -52,19 +52,16 @@ async function vigente(j: Trabalho, cfg: ConfiguracaoInsights) {
   await exigirAtivo(j.organization_id);
   const c = await lerConfiguracao(j.organization_id, j.reuniao_id);
   if (!c.configuracao.habilitado || c.revisao !== j.revisao) return false;
-  if (
-    j.modo === "automatico" &&
-    (!c.configuracao.automatico || !cfg.participantes_ids.includes(j.participante_id))
-  )
-    return false;
+  if (j.modo === "automatico" && !c.configuracao.automatico) return false;
   const ok = await queryOne<{ ok: boolean }>(
     `select exists(select 1 from public.reunioes_insights_trabalhos j
     join public.reunioes r on r.organization_id=j.organization_id and r.id=j.reuniao_id
     where j.organization_id=$1 and j.reuniao_id=$2 and j.id=$3 and j.concessao=$4 and j.estado='processando' and j.prazo_em>now()
     and r.estado='aberta' and not exists(select 1 from public.contacts ct where ct.organization_id=r.organization_id and ct.id=r.contato_id and ct.is_anonymized)
     and ${ACESSO_ATUAL}
+    and (j.modo='manual' or public.fn_reunioes_participante_alvo(j.organization_id,j.reuniao_id,j.participante_id,$5::jsonb))
     and (j.modo='manual' or exists(select 1 from public.reunioes_transcricoes s where s.organization_id=j.organization_id and s.reuniao_id=j.reuniao_id and s.estado='ativa' and s.concessao_ate>now()))) as ok`,
-    [j.organization_id, j.reuniao_id, j.id, j.concessao],
+    [j.organization_id, j.reuniao_id, j.id, j.concessao, JSON.stringify(cfg)],
   );
   return !!ok?.ok;
 }

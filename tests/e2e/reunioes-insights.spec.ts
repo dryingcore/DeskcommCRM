@@ -68,6 +68,14 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     await expect(
       dialog.getByRole("button", { name: "Voltar aos insights", exact: true }),
     ).toBeVisible();
+    await expect(dialog.getByLabel("Acompanhar por padrão")).toHaveValue("convidados");
+    const padrao = (await (await page.request.get(endpoint)).json()).data.configuracao;
+    expect(padrao).toMatchObject({
+      habilitado: true,
+      automatico: true,
+      acompanhamento: "convidados",
+      participantes_ids: [],
+    });
     const ia = page.waitForEvent("popup");
     await dialog.getByRole("link", { name: "Configurar IA da reunião", exact: true }).click();
     const painelIa = await ia;
@@ -112,6 +120,13 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       nome: "Lead de teste",
     });
     expect(p.error).toBeNull();
+    await dialog.getByRole("button", { name: "Pausar insights", exact: true }).click();
+    await expect
+      .poll(
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.habilitado,
+      )
+      .toBe(false);
+    await dialog.getByLabel("Acompanhar por padrão").selectOption("selecionados");
     await dialog.getByRole("checkbox", { name: "Lead de teste", exact: true }).check();
     await dialog.getByRole("button", { name: "Iniciar acompanhamento", exact: true }).click();
     await expect

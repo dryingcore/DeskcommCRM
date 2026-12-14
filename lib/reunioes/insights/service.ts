@@ -52,7 +52,7 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
         [a.orgId, a.reuniaoId],
       ),
       query<{ id: string; nome: string }>(
-        "select id,nome from public.reunioes_participantes where organization_id=$1 and reuniao_id=$2 order by entrou_em limit 100",
+        "select id,nome,usuario_id is null as convidado from public.reunioes_participantes where organization_id=$1 and reuniao_id=$2 order by entrou_em limit 100",
         [a.orgId, a.reuniaoId],
       ),
       podeEncerrar(r, a)

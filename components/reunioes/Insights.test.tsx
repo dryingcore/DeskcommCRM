@@ -255,6 +255,26 @@ describe("painel de insights no padrão da reunião", () => {
     ).toBeVisible();
     expect(screen.queryByText(/A análise falhou/)).not.toBeInTheDocument();
   });
+  it("o padrão acompanha convidados presentes e futuros sem exigir seleção manual", () => {
+    const e = estado({
+      ...dados,
+      revisao: 0,
+      configuracao: {
+        ...dados.configuracao,
+        habilitado: true,
+        automatico: true,
+        acompanhamento: "convidados",
+      },
+    });
+    render(<PainelInsights estado={e} base="/r" iniciarNaPreparacao />);
+    expect(screen.getByLabelText("Acompanhar por padrão")).toHaveValue("convidados");
+    expect(screen.queryByRole("checkbox", { name: "Lead" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pausar insights" })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("Acompanhar por padrão"), {
+      target: { value: "selecionados" },
+    });
+    expect(screen.getByRole("checkbox", { name: "Lead" })).toBeVisible();
+  });
   it("abre a preparação diretamente antes de entrar na chamada", () => {
     render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" iniciarNaPreparacao />);
     expect(screen.getByLabelText("Objetivo e orientações comerciais")).toBeVisible();
