@@ -114,7 +114,7 @@ describe("painel de insights no padrão da reunião", () => {
     });
     render(<PainelInsights estado={e} base="/api/v1/reunioes/r" />);
     expect(screen.getByText(/O orçamento de IA foi atingido/)).toBeVisible();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Preparar", exact: true }), { button: 0 });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Preparar" }), { button: 0 });
     fireEvent.change(screen.getByLabelText("Objetivo e orientações comerciais"), {
       target: { value: "Vender o plano" },
     });
@@ -138,9 +138,9 @@ describe("painel de insights no padrão da reunião", () => {
   it("exige escolher o lead e inicia o acompanhamento com uma ação", async () => {
     const e = estado({ ...dados, configuracao: { ...CONFIGURACAO_INSIGHTS }, insights: [] });
     render(<PainelInsights estado={e} base="/api/v1/reunioes/r" />);
-    const iniciar = screen.getByRole("button", { name: "Iniciar acompanhamento", exact: true });
+    const iniciar = screen.getByRole("button", { name: "Iniciar acompanhamento" });
     expect(iniciar).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Lead", exact: true }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lead" }));
     fireEvent.click(iniciar);
     await waitFor(() =>
       expect(e.acao).toHaveBeenCalledWith(
@@ -171,9 +171,9 @@ describe("painel de insights no padrão da reunião", () => {
       />,
     );
     expect(screen.getByText("Aguardando a transcrição")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Abrir transcrição", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Abrir transcrição" }));
     expect(abrir).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Pausar insights", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Pausar insights" }));
     await waitFor(() =>
       expect(e.acao).toHaveBeenCalledWith(
         expect.objectContaining({ configuracao: expect.objectContaining({ habilitado: false }) }),
@@ -202,9 +202,7 @@ describe("painel de insights no padrão da reunião", () => {
         ]}
       />,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Analisar última fala do lead", exact: true }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Analisar última fala do lead" }));
     await waitFor(() => expect(e.analisar).toHaveBeenCalledWith("10"));
   });
   it("um erro antigo não continua visível depois de uma análise concluída", () => {
