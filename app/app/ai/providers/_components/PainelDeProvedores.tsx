@@ -169,6 +169,14 @@ export function PainelDeProvedores({ focoReunioes = false }: { focoReunioes?: bo
     void carregar();
   }, [carregar]);
 
+  useEffect(() => {
+    // Cadastrar a chave abre outra aba para preservar a reunião. Ao voltar,
+    // a credencial nova precisa aparecer sem exigir atualizar a página.
+    const aoVoltar = () => void carregar();
+    window.addEventListener("focus", aoVoltar);
+    return () => window.removeEventListener("focus", aoVoltar);
+  }, [carregar]);
+
   const porPapel = useMemo(() => {
     if (!dados) return [];
     const grupos = new Map<string, Ponto[]>();

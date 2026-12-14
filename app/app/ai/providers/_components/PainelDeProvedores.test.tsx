@@ -110,6 +110,44 @@ function montar() {
 }
 
 describe("PainelDeProvedores — o Jev no painel", () => {
+  it("reconhece a chave cadastrada em outra aba quando a pessoa volta", async () => {
+    let cadastrada = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (url: string) =>
+          new Response(
+            JSON.stringify({
+              data:
+                url === "/api/v1/ai/jev"
+                  ? jev(false)
+                  : url === "/api/v1/ai/voz"
+                    ? { voiceId: null, vozesDisponiveis: [], temCredencial: false }
+                    : {
+                        ...PROVEDORES,
+                        credenciais: cadastrada
+                          ? [
+                              {
+                                id: "nova",
+                                provider: "google",
+                                label: "Gemini da empresa",
+                                api_key_last4: "1234",
+                              },
+                            ]
+                          : [],
+                      },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+    montar();
+    expect(await screen.findByTestId("aviso-sem-chave")).toBeVisible();
+    cadastrada = true;
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.queryByTestId("aviso-sem-chave")).not.toBeInTheDocument());
+  });
+
   it("o atalho da reunião abre somente as duas tarefas, sem exigir configuração avançada", async () => {
     vi.stubGlobal(
       "fetch",
