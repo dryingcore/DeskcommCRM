@@ -126,6 +126,9 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
         async () => (await (await page.request.get(endpoint)).json()).data.configuracao.habilitado,
       )
       .toBe(false);
+    await expect(
+      dialog.getByRole("button", { name: "Iniciar acompanhamento", exact: true }),
+    ).toBeVisible();
     await dialog.getByLabel("Acompanhar por padrão").selectOption("selecionados");
     await dialog.getByRole("checkbox", { name: "Lead de teste", exact: true }).check();
     await dialog.getByRole("button", { name: "Iniciar acompanhamento", exact: true }).click();

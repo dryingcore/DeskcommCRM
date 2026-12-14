@@ -440,7 +440,9 @@ export function PainelInsights({
                 ? "Limite desta reunião atingido"
                 : emAndamento
                   ? "Analisando a conversa…"
-                  : dados?.revisao === 0 && dados.configuracao.automatico
+                  : dados?.configuracao.habilitado &&
+                      dados.configuracao.automatico &&
+                      (dados.revisao === 0 || iniciarNaPreparacao)
                     ? "Ativação automática ao entrar"
                     : dados?.configuracao.automatico && dados.configuracao.habilitado
                       ? transcricaoAtiva === false

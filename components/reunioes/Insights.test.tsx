@@ -255,6 +255,25 @@ describe("painel de insights no padrão da reunião", () => {
     ).toBeVisible();
     expect(screen.queryByText(/A análise falhou/)).not.toBeInTheDocument();
   });
+  it("a preparação não anuncia início automático depois de uma pausa", () => {
+    render(
+      <PainelInsights
+        estado={estado({
+          ...dados,
+          configuracao: {
+            ...dados.configuracao,
+            habilitado: false,
+            automatico: true,
+            acompanhamento: "convidados",
+          },
+        })}
+        base="/r"
+        iniciarNaPreparacao
+      />,
+    );
+    expect(screen.getByText("Insights pausados")).toBeVisible();
+    expect(screen.queryByText("Ativação automática ao entrar")).not.toBeInTheDocument();
+  });
   it("o padrão acompanha convidados presentes e futuros sem exigir seleção manual", () => {
     const e = estado({
       ...dados,
