@@ -1,4 +1,48 @@
 export const TEXTOS_REUNIOES = {
+  "Prévia dos dispositivos": { es: "Vista previa de los dispositivos", en: "Device preview" },
+  "Sua prévia": { es: "Tu vista previa", en: "Your preview" },
+  "Somente você pode ver": { es: "Solo tú puedes verla", en: "Only you can see this" },
+  "Áudio e vídeo": { es: "Audio y vídeo", en: "Audio and video" },
+  "Transcrição e insights": { es: "Transcripción e insights", en: "Transcription and insights" },
+  "Ex.: Apresentação da proposta": {
+    es: "Ej.: Presentación de la propuesta",
+    en: "E.g. Proposal presentation",
+  },
+  "Deixe em branco para começar quando quiser.": {
+    es: "Déjalo en blanco para empezar cuando quieras.",
+    en: "Leave blank to start whenever you are ready.",
+  },
+  "Equipe e convidados": { es: "Equipo e invitados", en: "Team and guests" },
+  "Depois de criar, compartilhe um convite com quem vai participar de fora do CRM.": {
+    es: "Después de crear la reunión, comparte una invitación con quienes participen desde fuera del CRM.",
+    en: "After creating the meeting, share an invitation with anyone joining from outside the CRM.",
+  },
+  "Quando configurados, transcrição e insights iniciam com a entrada do organizador. Você pode ajustar ou pausar durante a reunião.":
+    {
+      es: "Cuando están configurados, la transcripción y los insights se inician al entrar el organizador. Puedes ajustarlos o pausarlos durante la reunión.",
+      en: "When configured, transcription and insights start when the organizer joins. You can adjust or pause them during the meeting.",
+    },
+  "Nenhum material da empresa disponível. Adicione documentos exclusivos abaixo.": {
+    es: "No hay materiales de la empresa disponibles. Añade documentos exclusivos a continuación.",
+    en: "No company materials available. Add meeting documents below.",
+  },
+  "Preparar acompanhamento": { es: "Preparar seguimiento", en: "Prepare assistance" },
+  "Apoio à conversa": { es: "Asistencia para la conversación", en: "Conversation assistance" },
+  "Nenhum insight neste encontro": {
+    es: "No hay insights en esta reunión",
+    en: "No insights in this meeting",
+  },
+  "Espaço para a próxima boa resposta": {
+    es: "Espacio para la próxima buena respuesta",
+    en: "Room for your next helpful response",
+  },
+  "Registro da conversa": { es: "Registro de la conversación", en: "Conversation record" },
+  "Acompanhe a conversa": { es: "Sigue la conversación", en: "Follow the conversation" },
+  "Nenhuma fala registrada": { es: "No hay intervenciones registradas", en: "No speech recorded" },
+  "Cada fala, no seu lugar": {
+    es: "Cada intervención, en su lugar",
+    en: "Every contribution, in its place",
+  },
   "Aguarde o organizador preparar os insights desta reunião.": {
     es: "Espera a que el organizador prepare los insights de esta reunión.",
   },
