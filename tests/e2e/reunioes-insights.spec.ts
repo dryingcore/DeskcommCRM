@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { expect, test } from "./helpers/test";
 import { lerCreds, loginComoDono } from "./helpers/login-admin";
 import { afirmarDonoDoServidor } from "./utils/precondicao";
@@ -28,30 +29,32 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     insight = randomUUID();
   const endpoint = `/api/v1/reunioes/${reuniao}/insights`;
   let sinais = 0;
+  const sinalSchema = z.object({
+    event: z.literal("broadcast"),
+    topic: z.literal(`realtime:reunioes-insights:${reuniao}`),
+    payload: z.object({
+      event: z.literal("atualizado"),
+      payload: z.record(z.string(), z.unknown()),
+    }),
+  });
   page.on("websocket", (socket) =>
     socket.on("framereceived", ({ payload }) => {
       // O SDK instalado usa protocolo 2, inclusive broadcasts binários.
       // O próprio decoder evita uma cópia incompleta do protocolo no teste.
-      const frames: Array<{
-        event?: string;
-        topic?: string;
-        payload?: { event?: string; payload?: Record<string, unknown> };
-      }> = [];
+      const frames: unknown[] = [];
       try {
         db.realtime.decode(
           typeof payload === "string" ? payload : Uint8Array.from(payload).buffer,
-          (frame: (typeof frames)[number]) => frames.push(frame),
+          (frame) => {
+            frames.push(frame);
+          },
         );
       } catch {
         return;
       }
-      const frame = frames[0];
-      if (
-        frame?.event === "broadcast" &&
-        frame.topic === `realtime:reunioes-insights:${reuniao}` &&
-        frame.payload?.event === "atualizado"
-      ) {
-        expect(Object.keys(frame.payload.payload ?? {})).toEqual(["reuniao_id"]);
+      const frame = sinalSchema.safeParse(frames[0]);
+      if (frame.success) {
+        expect(Object.keys(frame.data.payload.payload)).toEqual(["reuniao_id"]);
         sinais++;
       }
     }),
