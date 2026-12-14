@@ -161,6 +161,14 @@
       "type": "backend",
       "label": "Gravação protegida",
       "sublabel": "mutex de LGPD, contato e reunião antes dos derivados"
+    },
+    {
+      "id": "apoio-auto",
+      "lane": "execucao",
+      "col": 4,
+      "type": "backend",
+      "label": "Apoio automático na entrada",
+      "sublabel": "primeira sessão, convidados dinâmicos e pausas preservadas"
     }
   ],
   "edges": [
@@ -343,6 +351,24 @@
       "from": "insights-privacidade",
       "to": "db",
       "label": "transação curta; anonimização serializada"
+    },
+    {
+      "id": "apoio-entrada",
+      "from": "insights-api",
+      "to": "apoio-auto",
+      "label": "organizador conectado e autorizado"
+    },
+    {
+      "id": "apoio-padroes",
+      "from": "apoio-auto",
+      "to": "db",
+      "label": "cria padrões somente se ausentes"
+    },
+    {
+      "id": "apoio-transcricao",
+      "from": "apoio-auto",
+      "to": "stt",
+      "label": "primeira sessão quando permitida e configurada"
     }
   ]
 }
