@@ -30,22 +30,29 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
   let sinais = 0;
   page.on("websocket", (socket) =>
     socket.on("framereceived", ({ payload }) => {
-      if (typeof payload !== "string") return;
-      let frame;
+      // O SDK instalado usa protocolo 2, inclusive broadcasts binários.
+      // O próprio decoder evita uma cópia incompleta do protocolo no teste.
+      const frames: Array<{
+        event?: string;
+        topic?: string;
+        payload?: { event?: string; payload?: Record<string, unknown> };
+      }> = [];
       try {
-        frame = JSON.parse(payload);
+        db.realtime.decode(
+          typeof payload === "string" ? payload : Uint8Array.from(payload).buffer,
+          (frame: (typeof frames)[number]) => frames.push(frame),
+        );
       } catch {
         return;
       }
-      {
-        if (
-          frame.event === "broadcast" &&
-          frame.topic === `realtime:reunioes-insights:${reuniao}` &&
-          frame.payload?.event === "atualizado"
-        ) {
-          expect(Object.keys(frame.payload.payload)).toEqual(["reuniao_id"]);
-          sinais++;
-        }
+      const frame = frames[0];
+      if (
+        frame?.event === "broadcast" &&
+        frame.topic === `realtime:reunioes-insights:${reuniao}` &&
+        frame.payload?.event === "atualizado"
+      ) {
+        expect(Object.keys(frame.payload.payload ?? {})).toEqual(["reuniao_id"]);
+        sinais++;
       }
     }),
   );
