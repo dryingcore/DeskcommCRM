@@ -34,9 +34,13 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     topic: z.literal(`realtime:reunioes-insights:${reuniao}`),
     payload: z.object({
       event: z.literal("atualizado"),
-      payload: z.record(z.string(), z.unknown()),
+      payload: z.unknown(),
     }),
   });
+  // realtime.send acrescenta o UUID técnico do transporte; texto continua proibido.
+  const conteudoSinalSchema = z
+    .object({ reuniao_id: z.literal(reuniao), id: z.uuid().optional() })
+    .strict();
   page.on("websocket", (socket) =>
     socket.on("framereceived", ({ payload }) => {
       // O SDK instalado usa protocolo 2, inclusive broadcasts binários.
@@ -54,7 +58,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       }
       const frame = sinalSchema.safeParse(frames[0]);
       if (frame.success) {
-        expect(Object.keys(frame.data.payload.payload)).toEqual(["reuniao_id"]);
+        expect(conteudoSinalSchema.safeParse(frame.data.payload.payload).success).toBe(true);
         sinais++;
       }
     }),
