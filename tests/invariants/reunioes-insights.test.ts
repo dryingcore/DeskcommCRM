@@ -423,3 +423,30 @@ describe("etapas e notificação privada de insights", () => {
     ).toBe("ok");
   });
 });
+
+describe("continuidade da fala com agrupamento curto", () => {
+  const final = (segundo: number) =>
+    fala.replace(
+      "now(),now()",
+      `date_trunc('minute',now())+interval '${segundo} seconds',date_trunc('minute',now())+interval '${segundo} seconds'`,
+    );
+  it("atualiza o trecho pendente sem criar outro evento", () => {
+    expect(
+      sql(`${final(1)};${final(2)};
+      select ((select count(*) from public.reunioes_insights_trabalhos where organization_id='${a}')=1
+      and (select trecho_id from public.reunioes_insights_trabalhos where organization_id='${a}')=(select max(id) from public.reunioes_transcricao_trechos where organization_id='${a}')
+      and (select count(*) from public.event_log where organization_id='${a}' and event_type='reunioes.insight_solicitado')=1);`),
+    ).toBe("t");
+  });
+  it.each(["processando", "ignorado"])(
+    "uma continuação cria pedido quando o anterior está %s",
+    (estado) => {
+      expect(
+        sql(`${final(1)};
+      update public.reunioes_insights_trabalhos set estado='${estado}' where organization_id='${a}';
+      ${final(2)};
+      select count(*) from public.reunioes_insights_trabalhos where organization_id='${a}';`),
+      ).toBe("2");
+    },
+  );
+});

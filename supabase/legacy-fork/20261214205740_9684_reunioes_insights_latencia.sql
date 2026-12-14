@@ -1,4 +1,40 @@
 -- manifest: Mensurar etapas de insights e sinalizar cartões prontos em canal privado, sem conteúdo da reunião.
+create or replace function public.fn_reunioes_insights_fala()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $body$
+declare c record; trabalho uuid;
+begin
+  select * into c from public.reunioes_insights_config where organization_id=new.organization_id and reuniao_id=new.reuniao_id for update;
+  if c is null or not coalesce((c.configuracao->>'habilitado')::boolean,false)
+    or not coalesce((c.configuracao->>'automatico')::boolean,false)
+    or not public.fn_reunioes_participante_alvo(new.organization_id,new.reuniao_id,new.participante_id,c.configuracao)
+    or new.texto is null or length(new.texto)<4 then return new; end if;
+  -- Enquanto aguarda, o mesmo pedido recebe a continuação. Depois do claim,
+  -- o snapshot é imutável e a próxima fala precisa de outro pedido durável.
+  update public.reunioes_insights_trabalhos set trecho_id=new.id
+    where organization_id=new.organization_id and reuniao_id=new.reuniao_id
+    and id=(select id from public.reunioes_insights_trabalhos
+      where organization_id=new.organization_id and reuniao_id=new.reuniao_id
+      and participante_id=new.participante_id and revisao=c.revisao and modo='automatico'
+      and estado='aguardando' and criada_em>=now()-interval '8 seconds'
+      order by criada_em limit 1 for update)
+    returning id into trabalho;
+  if trabalho is not null then return new; end if;
+  if (select count(*) from public.reunioes_insights_trabalhos where organization_id=new.organization_id and reuniao_id=new.reuniao_id)>=300 then return new; end if;
+  if (select count(*) from public.reunioes_insights where organization_id=new.organization_id and reuniao_id=new.reuniao_id and pergunta is not null)>=coalesce((c.configuracao->>'limite_por_reuniao')::integer,30) then return new; end if;
+  -- O trecho final tem identidade própria; a janela nunca apaga uma continuação.
+  insert into public.reunioes_insights_trabalhos(organization_id,reuniao_id,usuario_id,participante_id,trecho_id,revisao,chave,modo)
+    values(new.organization_id,new.reuniao_id,c.usuario_id,new.participante_id,new.id,c.revisao,
+      'auto:'||new.participante_id||':'||new.id::text,'automatico')
+    on conflict(organization_id,reuniao_id,chave) do nothing returning id into trabalho;
+  if trabalho is not null then
+    insert into public.event_log(organization_id,event_type,entity_kind,entity_id,payload)
+      values(new.organization_id,'reunioes.insight_solicitado','reunioes',new.reuniao_id,jsonb_build_object('trabalho_id',trabalho));
+  end if;
+  return new;
+end $body$;
+revoke execute on function public.fn_reunioes_insights_fala() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_insights_fala() to service_role;
+
 create or replace function public.fn_reunioes_insights_canal(topico text)
 returns boolean language plpgsql stable security definer set search_path=public,pg_temp as $body$
 declare reuniao_alvo uuid; permitido boolean;
