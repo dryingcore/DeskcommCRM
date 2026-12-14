@@ -128,6 +128,7 @@ async function processar(j: Trabalho): Promise<void> {
     fila_ms: Math.max(0, Date.now() - new Date(j.criada_em).getTime()),
   };
   let cobertos: string[] = [];
+  let unirPedidos = false;
   let desfecho = "falhou";
   const medir = async <T>(etapa: string, fn: () => Promise<T>): Promise<T> => {
     const antes = performance.now();
@@ -181,7 +182,7 @@ async function processar(j: Trabalho): Promise<void> {
         JSON.stringify(tempos),
         j.participante_id,
         j.revisao,
-        cobertos,
+        unirPedidos ? cobertos : [],
       ],
     );
   };
@@ -204,8 +205,9 @@ async function processar(j: Trabalho): Promise<void> {
       [j.organization_id, j.reuniao_id, j.participante_id, j.trecho_id, j.modo],
     );
     cobertos = j.modo === "automatico" ? falas.map((f) => f.id).filter(Boolean) : [];
-    const texto =
-      (j.modo === "manual" ? j.texto : falas.map((f) => f.texto).join(" "))?.slice(0, 12000) ?? "";
+    const falaCompleta =
+      (j.modo === "manual" ? j.texto : falas.map((f) => f.texto).join(" ")) ?? "";
+    const texto = falaCompleta.slice(0, 12000);
     if (!falaUtil(texto)) {
       await fim("ignorado");
       return;
@@ -267,15 +269,24 @@ async function processar(j: Trabalho): Promise<void> {
       }),
     );
     const oportunidades = lerJson(deteccao.result.text, deteccaoSchema).oportunidades;
+    // Ao atingir o teto do classificador ou cortar a fala, não há prova de
+    // cobertura completa. Os próximos pedidos continuam disponíveis.
+    unirPedidos = oportunidades.length < 3 && falaCompleta.length <= 12000;
     let gerados = 0;
     for (const o of oportunidades) {
-      if (Number(n?.total) + gerados >= cfg.limite_por_reuniao) break;
+      if (Number(n?.total) + gerados >= cfg.limite_por_reuniao) {
+        unirPedidos = false;
+        break;
+      }
       if (abort.signal.aborted || !(await vigente(j, cfg))) {
         await fim("cancelado");
         return;
       }
+      if (!texto.replace(/\s+/g, " ").includes(o.citacao.replace(/\s+/g, " "))) {
+        unirPedidos = false;
+        continue;
+      }
       if (
-        !texto.replace(/\s+/g, " ").includes(o.citacao.replace(/\s+/g, " ")) ||
         perguntaRepetida(
           o.pergunta,
           anteriores.filter((a) => !a.incorreta).map((a) => a.pergunta),

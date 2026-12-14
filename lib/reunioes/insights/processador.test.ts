@@ -316,17 +316,15 @@ describe("latência sem perder autorização ou fundamento", () => {
       },
       revisao: 1,
     });
-    m.llm
-      .mockReset()
-      .mockResolvedValue({
-        result: {
-          text: JSON.stringify({
-            oportunidades: [
-              { ...oportunidade, pesquisar_web: true, consulta_web: "prazo de entrega" },
-            ],
-          }),
-        },
-      });
+    m.llm.mockReset().mockResolvedValue({
+      result: {
+        text: JSON.stringify({
+          oportunidades: [
+            { ...oportunidade, pesquisar_web: true, consulta_web: "prazo de entrega" },
+          ],
+        }),
+      },
+    });
     let liberar!: (r: unknown) => void;
     m.embed.mockImplementation(
       () =>
@@ -340,4 +338,42 @@ describe("latência sem perder autorização ou fundamento", () => {
     liberar({ embedding: [0.1], model: "teste", promptTokens: 1 });
     await trabalho;
   });
+});
+
+it("atingir três oportunidades não consome os pedidos seguintes da fala", async () => {
+  m.config.mockResolvedValue({
+    configuracao: {
+      ...CONFIGURACAO_INSIGHTS,
+      habilitado: true,
+      automatico: true,
+      fontes_ids: ["f"],
+    },
+    revisao: 1,
+  });
+  const normal = m.one.getMockImplementation()!;
+  m.one.mockImplementation(async (sql: string) => {
+    const row = await normal(sql);
+    return sql.startsWith("select *") ? { ...row, modo: "automatico" } : row;
+  });
+  m.llm
+    .mockReset()
+    .mockResolvedValueOnce({
+      result: {
+        text: JSON.stringify({ oportunidades: [oportunidade, oportunidade, oportunidade] }),
+      },
+    })
+    .mockResolvedValue({
+      result: {
+        text: JSON.stringify({
+          resposta: "Três dias.",
+          fundamento: "Política",
+          proxima_pergunta: "Atende?",
+          fontes_ids: ["fonte"],
+          sustentada: true,
+        }),
+      },
+    });
+  await insightsReuniaoHandler.handle(evento);
+  const fim = m.query.mock.calls.find((c) => c[0].includes("with encerrado as"));
+  expect(fim?.[1][9]).toEqual([]);
 });
