@@ -1,4 +1,7 @@
 export const TEXTOS_REUNIOES = {
+  "Aguarde o organizador preparar os insights desta reunião.": {
+    es: "Espera a que el organizador prepare los insights de esta reunión.",
+  },
   "Convidados externos": { es: "Invitados externos" },
   "A transcrição e o apoio de IA iniciam automaticamente quando configurados. O áudio dos microfones é enviado ao provedor cloud e o texto fica no histórico; o CRM não guarda o áudio. Você verá o estado na reunião.":
     {

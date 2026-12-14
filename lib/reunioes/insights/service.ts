@@ -152,6 +152,12 @@ export async function configurarInsights(
 export async function solicitarInsight(a: AcessoReuniao, trecho: string, chave: string) {
   await acessoInsights(a, false, true);
   const c = await lerConfiguracao(a.orgId, a.reuniaoId);
+  if (c.revisao === 0)
+    throw new ErroReuniao(
+      "conflict",
+      "Aguarde o organizador preparar os insights desta reunião.",
+      409,
+    );
   if (!c.configuracao.habilitado)
     throw new ErroReuniao("conflict", "Ative os insights antes de analisar.", 409);
   const j = await transacaoContato(

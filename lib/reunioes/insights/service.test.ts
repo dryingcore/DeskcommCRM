@@ -85,7 +85,20 @@ describe("acesso privado aos insights", () => {
     expect(m.tx).toHaveBeenCalledWith("rollback");
     expect(m.audit).not.toHaveBeenCalled();
   });
+  it("não enfileira antes de persistir a configuração inicial", async () => {
+    await expect(solicitarInsight(acesso, "12", "chave")).rejects.toMatchObject({ status: 409 });
+    expect(m.query).not.toHaveBeenCalled();
+  });
   it("não analisa nem cobra por trecho enquanto os insights estão desligados", async () => {
+    m.queryOne.mockImplementation(async (sql: string) =>
+      sql.includes("as autorizado")
+        ? { autorizado: true }
+        : {
+            configuracao: { habilitado: false, automatico: false },
+            revisao: 1,
+            usuario_id: "vendedor",
+          },
+    );
     await expect(solicitarInsight(acesso, "12", "chave")).rejects.toMatchObject({ status: 409 });
     expect(m.query).not.toHaveBeenCalled();
   });
