@@ -128,7 +128,7 @@
       "col": 4,
       "type": "backend",
       "label": "Processador de insights",
-      "sublabel": "duas vagas no worker, etapas e tempos; uma análise por reunião"
+      "sublabel": "duas análises e indexação separada; etapas e tempos por reunião"
     },
     {
       "id": "insights-contexto",

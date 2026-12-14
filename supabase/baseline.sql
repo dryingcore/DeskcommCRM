@@ -91116,16 +91116,16 @@ notify pgrst,'reload schema';
 -- manifest: Mensurar etapas de insights e sinalizar cartões prontos em canal privado, sem conteúdo da reunião.
 create or replace function public.fn_reunioes_insights_canal(topico text)
 returns boolean language plpgsql stable security definer set search_path=public,pg_temp as $body$
-declare sala uuid; permitido boolean;
+declare reuniao_alvo uuid; permitido boolean;
 begin
   if auth.uid() is null or topico !~ '^reunioes-insights:[0-9a-fA-F-]{36}$'
     or to_regclass('public.reunioes') is null then return false; end if;
-  begin sala:=split_part(topico,':',2)::uuid; exception when invalid_text_representation then return false; end;
+  begin reuniao_alvo:=split_part(topico,':',2)::uuid; exception when invalid_text_representation then return false; end;
   select exists(
     select 1 from public.reunioes r
     join public.user_organizations u on u.organization_id=r.organization_id and u.user_id=auth.uid()
     join public.organizations o on o.id=r.organization_id
-    where r.id=sala and u.accepted_at is not null and u.revoked_at is null
+    where r.id=reuniao_alvo and u.accepted_at is not null and u.revoked_at is null
     and u.role in ('agent','manager','admin') and o.status='active'
     and (u.role in ('manager','admin') or r.criador_id=u.user_id or exists(
       select 1 from public.reunioes_participantes p where p.organization_id=r.organization_id and p.reuniao_id=r.id and p.usuario_id=u.user_id))

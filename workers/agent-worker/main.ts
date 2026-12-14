@@ -356,10 +356,14 @@ export async function startWorker(
     log,
     loopsAbort.signal,
     {
-      // Duas vagas cloud por processo. A trava no banco mantém uma análise
+      // Duas análises e uma indexação por processo. A trava no banco mantém uma análise
       // por reunião; cron e réplicas disputam o mesmo claim, sem duplicação.
-      viasParalelas: Array.from({ length: 2 }, () => ({
-        tipos: ["reunioes.insight_solicitado", "reunioes.documento_enviado"],
+      viasParalelas: [
+        "reunioes.insight_solicitado",
+        "reunioes.insight_solicitado",
+        "reunioes.documento_enviado",
+      ].map((tipo) => ({
+        tipos: [tipo],
         knobs: {
           intervalMs: 250,
           idleIntervalMs: 750,
