@@ -10,9 +10,11 @@ const m = vi.hoisted(() => ({
   embed: vi.fn(),
   audit: vi.fn(),
   log: vi.fn(),
+  info: vi.fn(),
+  search: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ query: m.query, queryOne: m.one }));
-vi.mock("@/lib/logger", () => ({ logger: { warn: m.log } }));
+vi.mock("@/lib/logger", () => ({ logger: { warn: m.log, info: m.info } }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
@@ -28,7 +30,7 @@ vi.mock("@/lib/ai/embed", () => ({ embedText: m.embed }));
 vi.mock("../acesso-modulo", () => ({ exigirAtivo: async () => {} }));
 vi.mock("./configuracao", () => ({ lerConfiguracao: m.config }));
 vi.mock("./documentos", () => ({ indexarDocumento: vi.fn() }));
-vi.mock("./pesquisa", () => ({ pesquisar: vi.fn() }));
+vi.mock("./pesquisa", () => ({ pesquisar: m.search }));
 vi.mock("./contato", () => ({
   bloquearContatoReuniao: async () => {},
   transacaoContato: async (_org: string, _sala: string, fn: (db: unknown) => Promise<unknown>) =>
@@ -99,8 +101,8 @@ beforeEach(() => {
   m.query.mockImplementation(async (sql: string) =>
     sql.includes("select id from public.ai_knowledge_sources")
       ? [{ id: "f" }]
-      : sql.includes("select texto from")
-        ? [{ texto: oportunidade.citacao }]
+      : sql.includes("select id::text,texto from")
+        ? [{ id: "1", texto: oportunidade.citacao }]
         : sql.includes("insert into public.reunioes_insights(")
           ? [{ id: "cartao" }]
           : [],
@@ -230,8 +232,8 @@ describe("processamento durável de insights", () => {
           ]
         : sql.includes("select id from public.ai_knowledge_sources")
           ? [{ id: "f" }]
-          : sql.includes("select texto from")
-            ? [{ texto: oportunidade.citacao }]
+          : sql.includes("select id::text,texto from")
+            ? [{ id: "1", texto: oportunidade.citacao }]
             : sql.includes("insert into public.reunioes_insights(")
               ? [{ id: "cartao" }]
               : [],
@@ -243,5 +245,99 @@ describe("processamento durável de insights", () => {
     expect(
       m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
     ).toBe(true);
+  });
+});
+
+describe("latência sem perder autorização ou fundamento", () => {
+  it("análise manual recém-solicitada não paga agrupamento", async () => {
+    const normal = m.one.getMockImplementation()!;
+    m.one.mockImplementation(async (sql: string) => {
+      const row = await normal(sql);
+      return sql.startsWith("select *") ? { ...row, criada_em: new Date().toISOString() } : row;
+    });
+    expect((await insightsReuniaoHandler.handle(evento)).status).toBe("ok");
+    expect(m.llm).toHaveBeenCalledTimes(2);
+  });
+  it("automática aguarda só a janela de 650 ms", async () => {
+    const normal = m.one.getMockImplementation()!;
+    const criada = Date.now() - 100;
+    m.one.mockImplementation(async (sql: string) => {
+      const row = await normal(sql);
+      return sql.startsWith("select *")
+        ? { ...row, modo: "automatico", criada_em: new Date(criada).toISOString() }
+        : row;
+    });
+    const r = await insightsReuniaoHandler.handle(evento);
+    expect(r.status).toBe("retry");
+    expect(new Date(r.retry_at!).getTime()).toBe(criada + 650);
+    expect(m.llm).not.toHaveBeenCalled();
+  });
+  it("depois de 700 ms já processa e une apenas os trechos realmente analisados", async () => {
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        automatico: true,
+        fontes_ids: ["f"],
+      },
+      revisao: 1,
+    });
+    const normal = m.one.getMockImplementation()!;
+    m.one.mockImplementation(async (sql: string) => {
+      const row = await normal(sql);
+      return sql.startsWith("select *")
+        ? { ...row, modo: "automatico", criada_em: new Date(Date.now() - 700).toISOString() }
+        : row;
+    });
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(2);
+    const fim = m.query.mock.calls.find((c) => c[0].includes("with encerrado as"));
+    expect(fim?.[1][9]).toEqual(["1"]);
+    expect(fim?.[0]).toContain("trecho_id=any($10::bigint[])");
+    expect(fim?.[0]).toContain("$5 in ('concluido','ignorado')");
+    expect(m.info).toHaveBeenCalledWith(
+      "reunioes.insights_tempos",
+      expect.objectContaining({
+        estado: "concluido",
+        fila_ms: expect.any(Number),
+        deteccao_ms: expect.any(Number),
+        geracao_ms: expect.any(Number),
+      }),
+    );
+    expect(JSON.stringify(m.info.mock.calls)).not.toContain(oportunidade.citacao);
+  });
+  it("pesquisa autorizada começa mesmo enquanto o embedding ainda aguarda", async () => {
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        web: "aberta",
+      },
+      revisao: 1,
+    });
+    m.llm
+      .mockReset()
+      .mockResolvedValue({
+        result: {
+          text: JSON.stringify({
+            oportunidades: [
+              { ...oportunidade, pesquisar_web: true, consulta_web: "prazo de entrega" },
+            ],
+          }),
+        },
+      });
+    let liberar!: (r: unknown) => void;
+    m.embed.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          liberar = resolve;
+        }),
+    );
+    m.search.mockResolvedValue([]);
+    const trabalho = insightsReuniaoHandler.handle(evento);
+    await vi.waitFor(() => expect(m.search).toHaveBeenCalledTimes(1));
+    liberar({ embedding: [0.1], model: "teste", promptTokens: 1 });
+    await trabalho;
   });
 });

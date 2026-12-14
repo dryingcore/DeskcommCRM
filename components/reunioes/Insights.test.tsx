@@ -304,3 +304,16 @@ describe("painel de insights no padrão da reunião", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 });
+
+it("mostra a etapa atual da análise no painel principal", () => {
+  render(
+    <PainelInsights
+      estado={estado({
+        ...dados,
+        trabalhos: [{ id: "j", estado: "processando", erro: null, etapa: "consultando" }],
+      })}
+      base="/api/v1/reunioes/r"
+    />,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Consultando materiais…");
+});

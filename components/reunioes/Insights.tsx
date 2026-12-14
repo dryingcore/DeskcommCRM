@@ -18,6 +18,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { copyToClipboard } from "@/lib/clipboard";
 import { randomId } from "@/lib/random-id";
 import { chamar } from "./api";
+import { assinarInsights } from "./insights-tempo-real";
 import type {
   ConfiguracaoInsights,
   RetratoInsights,
@@ -32,13 +33,15 @@ export function useInsights(base: string, aberto: boolean) {
     [erro, setErro] = useState<string | null>(null),
     [ocupado, setOcupado] = useState(false);
   const dados = retrato?.base === base ? retrato.dados : null;
+  const ultimaLeitura = useRef<RetratoInsights | null>(null);
   const leituraAtual = useRef(0);
   const escrevendo = useRef(false);
   const ler = useCallback(
     async (signal?: AbortSignal) => {
       const ordem = ++leituraAtual.current;
       const d = await chamar<RetratoInsights>(base, "/insights", undefined, signal);
-      if (ordem === leituraAtual.current) {
+      if (ordem === leituraAtual.current && !signal?.aborted) {
+        ultimaLeitura.current = d;
         setRetrato({ base, dados: d });
         setErro(null);
       }
@@ -48,9 +51,24 @@ export function useInsights(base: string, aberto: boolean) {
   useEffect(() => {
     if (!aberto) return;
     let vivo = true,
-      timer: ReturnType<typeof setTimeout>;
+      lendo = false,
+      pendente = false,
+      conectado = false;
+    let timer: ReturnType<typeof setTimeout>;
     let req: AbortController | null = null;
     const tick = async () => {
+      if (!vivo) return;
+      if (lendo) {
+        pendente = true;
+        return;
+      }
+      clearTimeout(timer);
+      if (document.visibilityState === "hidden") {
+        timer = setTimeout(() => void tick(), 15000);
+        return;
+      }
+      lendo = true;
+      pendente = false;
       req = new AbortController();
       const prazo = setTimeout(() => req?.abort(), 10000);
       try {
@@ -59,16 +77,42 @@ export function useInsights(base: string, aberto: boolean) {
         if (vivo) setErro(t("Não foi possível carregar os insights. Tente novamente."));
       } finally {
         clearTimeout(prazo);
-        if (vivo) timer = setTimeout(() => void tick(), 3000);
+        lendo = false;
+        const d = ultimaLeitura.current;
+        const trabalhando =
+          d?.trabalhos.some((j) => ["aguardando", "processando"].includes(j.estado)) ||
+          d?.documentos.some((doc) => doc.estado === "aguardando");
+        if (vivo)
+          timer = setTimeout(
+            () => void tick(),
+            pendente ? 100 : trabalhando ? 1000 : conectado ? 15000 : 3000,
+          );
       }
     };
+    const atualizar = () => {
+      if (!vivo) return;
+      clearTimeout(timer);
+      // Coalesce de notificações da mesma transação; nenhuma leitura em paralelo.
+      if (lendo) pendente = true;
+      else timer = setTimeout(() => void tick(), 100);
+    };
+    const limpar = assinarInsights(base, atualizar, (ativa) => {
+      conectado = ativa;
+      atualizar();
+    });
+    const visibilidade = () => {
+      if (document.visibilityState === "visible") atualizar();
+    };
+    document.addEventListener("visibilitychange", visibilidade);
     void tick();
     return () => {
       vivo = false;
       req?.abort();
       clearTimeout(timer);
+      limpar();
+      document.removeEventListener("visibilitychange", visibilidade);
     };
-  }, [aberto, ler, t]);
+  }, [aberto, base, ler, t]);
   const executar = async (fn: () => Promise<unknown>) => {
     if (escrevendo.current) return;
     escrevendo.current = true;
@@ -439,7 +483,17 @@ export function PainelInsights({
               dados?.limite_atingido
                 ? "Limite desta reunião atingido"
                 : emAndamento
-                  ? "Analisando a conversa…"
+                  ? dados?.trabalhos.some((j) => j.estado === "processando")
+                    ? {
+                        identificando: "Identificando pergunta…",
+                        consultando: "Consultando materiais…",
+                        respondendo: "Preparando sugestão…",
+                        validando: "Conferindo fontes…",
+                      }[
+                        dados.trabalhos.find((j) => j.estado === "processando")?.etapa ??
+                          "identificando"
+                      ]
+                    : "Na fila de análise…"
                   : dados?.configuracao.habilitado &&
                       dados.configuracao.automatico &&
                       (dados.revisao === 0 || iniciarNaPreparacao)

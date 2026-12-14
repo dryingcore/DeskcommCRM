@@ -28,6 +28,10 @@ const apoio = readFileSync(
   "supabase/legacy-fork/20261214154000_9683_reunioes_apoio_automatico.sql",
   "utf8",
 );
+const latencia = readFileSync(
+  "supabase/legacy-fork/20261214205740_9684_reunioes_insights_latencia.sql",
+  "utf8",
+);
 const anterior = readFileSync(
   "supabase/legacy-fork/20261206234535_9668_reunioes_transcricao_cloud.sql",
   "utf8",
@@ -67,7 +71,7 @@ function sql(body: string, seed = true) {
     ],
     {
       encoding: "utf8",
-      input: `begin;\n${anterior}\n${migration}\n${apoio}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
+      input: `begin;\n${anterior}\n${migration}\n${apoio}\n${latencia}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
       stdio: ["pipe", "pipe", "pipe"],
     },
   )
@@ -300,6 +304,7 @@ describe("insights opcionais: banco, privacidade e atualização", () => {
   );
   it("baseline inclui a migration integral; provisionar novamente preserva os dados", () => {
     expect(readFileSync("supabase/baseline.sql", "utf8")).toContain(migration);
+    expect(readFileSync("supabase/baseline.sql", "utf8")).toContain(latencia);
     expect(
       sql(
         `select public.fn_reunioes_provisionar();select count(*) from public.reunioes_insights_documentos where organization_id in ('${a}','${b}');`,
@@ -375,4 +380,46 @@ describe("insights opcionais: banco, privacidade e atualização", () => {
         "select count(*) from public.modulo_secoes_lgpd where modulo='reunioes' and tabela in ('reunioes_insights_config','reunioes_insights_documentos','reunioes_insights_trechos','reunioes_insights_trabalhos','reunioes_insights');",
       ),
     ).toBe("5"));
+});
+
+describe("etapas e notificação privada de insights", () => {
+  it("aplica novamente sem apagar tempos ou etapas", () => {
+    expect(
+      sql(`
+      insert into public.reunioes_insights_trabalhos(organization_id,reuniao_id,participante_id,usuario_id,revisao,chave,modo,etapa,tempos)
+      values('${a}','${ra}','${pa}',null,1,'medicao','manual','consultando','{"fila_ms":650}');
+      select public.fn_reunioes_provisionar();
+      select etapa||':'||(tempos->>'fila_ms') from public.reunioes_insights_trabalhos where organization_id='${a}';`),
+    ).toBe("consultando:650");
+  });
+  it("canal exige participação atual e nunca aceita uma empresa diferente", () => {
+    expect(
+      sql(`
+      insert into auth.users(id) values('${id(90)}');
+      insert into public.user_organizations(organization_id,user_id,role,accepted_at) values('${a}','${id(90)}','agent',now());
+      select set_config('request.jwt.claim.sub','${id(90)}',true);
+      do $p$ begin
+        if public.fn_reunioes_insights_canal('reunioes-insights:${ra}') then raise exception 'sem participação'; end if;
+      end $p$;
+      update public.reunioes_participantes set usuario_id='${id(90)}' where id='${pa}';
+      do $p$ begin
+        if not public.fn_reunioes_insights_canal('reunioes-insights:${ra}') then raise exception 'participante bloqueado'; end if;
+        if public.fn_reunioes_insights_canal('reunioes-insights:${rb}') then raise exception 'outra empresa'; end if;
+      end $p$;
+      update public.user_organizations set revoked_at=now() where user_id='${id(90)}';
+      select not public.fn_reunioes_insights_canal('reunioes-insights:${ra}');`),
+    ).toBe("t");
+  });
+  it("anon não executa o porteiro e authenticated não executa a provisionadora", () => {
+    expect(
+      sql(
+        `set local role anon;${negado("perform public.fn_reunioes_insights_canal('reunioes-insights:invalido')")}`,
+      ),
+    ).toBe("ok");
+    expect(
+      sql(
+        `set local role authenticated;${negado("perform public.fn_reunioes_preparar_latencia()")}`,
+      ),
+    ).toBe("ok");
+  });
 });

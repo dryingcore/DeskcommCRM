@@ -164,6 +164,9 @@ export async function drainEventLog(
   opts: {
     limit?: number;
     escopo?: EscopoDoDreno;
+    /** Filas independentes compartilham o mesmo claim durável. */
+    tipos?: readonly string[];
+    excluirTipos?: readonly string[];
     /**
      * Se `false`, este tick NÃO procura evento preso em `processing`.
      *
@@ -194,7 +197,8 @@ export async function drainEventLog(
     ...new Set(
       getRegisteredHandlers()
         .filter((h) => !escopo || escopo.handlers.includes(h.key))
-        .flatMap((h) => h.events),
+        .flatMap((h) => h.events)
+        .filter((tipo) => (!opts.tipos || opts.tipos.includes(tipo)) && !opts.excluirTipos?.includes(tipo)),
     ),
   ];
   if (!handledTypes.length) return summary;

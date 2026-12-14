@@ -244,3 +244,18 @@ describe("dispatchEvent com soHandlers", () => {
     expect(resultados.map((r) => r.consumer_key)).toEqual(["escopado.v1"]);
   });
 });
+
+
+describe("seleção de vias independentes", () => {
+  it("o filtro de tipos alcança seleção e recuperação sem capturar outros eventos", async () => {
+    handlers.mockReturnValue([{key:"crm",events:["crm.evento"]},{key:"ia",events:["reunioes.insight_solicitado"]}]);
+    const {admin,chamadas} = dublarAdmin([]);
+    await drainEventLog(admin as never, {tipos:["reunioes.insight_solicitado"]});
+    const filtros = chamadas.flatMap((c) => c.filtros).filter((f) => f[0]==="in" && f[1]==="event_type");
+    expect(filtros.length).toBeGreaterThan(0);
+    expect(filtros.every((f) => JSON.stringify(f[2])==='["reunioes.insight_solicitado"]')).toBe(true);
+    chamadas.length=0;
+    await drainEventLog(admin as never, {excluirTipos:["reunioes.insight_solicitado"]});
+    expect(chamadas.flatMap((c)=>c.filtros).filter((f)=>f[1]==="event_type").every((f)=>JSON.stringify(f[2])==='["crm.evento"]')).toBe(true);
+  });
+});

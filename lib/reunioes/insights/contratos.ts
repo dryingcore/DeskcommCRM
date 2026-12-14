@@ -118,7 +118,15 @@ export interface RetratoInsights {
   pode_configurar: boolean;
   pode_conectar_pesquisa: boolean;
   insights: Insight[];
-  trabalhos: Array<{ id: string; estado: string; erro: string | null }>;
+  trabalhos: Array<{
+    id: string;
+    estado: string;
+    erro: string | null;
+    etapa?: "identificando" | "consultando" | "respondendo" | "validando" | null;
+    iniciada_em?: string | null;
+    finalizada_em?: string | null;
+    tempos?: Record<string, number> | null;
+  }>;
   documentos: DocumentoInsights[];
   participantes: Array<{ id: string; nome: string; convidado?: boolean }>;
   fontes: Array<{ id: string; nome: string }>;

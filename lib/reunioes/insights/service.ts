@@ -44,7 +44,7 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
         [a.orgId, a.reuniaoId, a.usuarioId],
       ),
       query<{ id: string; estado: string; erro: string | null }>(
-        "select id,case when estado in ('aguardando','processando') and prazo_em<now() then 'falhou' else estado end as estado,case when estado in ('aguardando','processando') and prazo_em<now() then 'prazo_esgotado' else erro end as erro from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 order by criada_em desc limit 10",
+        "select id,etapa,iniciada_em,finalizada_em,tempos,case when estado in ('aguardando','processando') and prazo_em<now() then 'falhou' else estado end as estado,case when estado in ('aguardando','processando') and prazo_em<now() then 'prazo_esgotado' else erro end as erro from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 order by criada_em desc limit 10",
         [a.orgId, a.reuniaoId],
       ),
       query<DocumentoInsights>(

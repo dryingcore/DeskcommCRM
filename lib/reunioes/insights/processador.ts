@@ -123,6 +123,25 @@ async function fontesDaPergunta(
   ];
 }
 async function processar(j: Trabalho): Promise<void> {
+  const inicio = performance.now();
+  const tempos: Record<string, number> = {
+    fila_ms: Math.max(0, Date.now() - new Date(j.criada_em).getTime()),
+  };
+  let cobertos: string[] = [];
+  let desfecho = "falhou";
+  const medir = async <T>(etapa: string, fn: () => Promise<T>): Promise<T> => {
+    const antes = performance.now();
+    try {
+      return await fn();
+    } finally {
+      tempos[etapa] = (tempos[etapa] ?? 0) + Math.round(performance.now() - antes);
+    }
+  };
+  const etapa = async (valor: string) =>
+    query(
+      "update public.reunioes_insights_trabalhos set etapa=$5 where organization_id=$1 and reuniao_id=$2 and id=$3 and concessao=$4 and estado='processando'",
+      [j.organization_id, j.reuniao_id, j.id, j.concessao, valor],
+    );
   const { configuracao: cfg } = await lerConfiguracao(j.organization_id, j.reuniao_id);
   const abort = new AbortController();
   const prazo = setTimeout(() => abort.abort(), 45000);
@@ -139,11 +158,33 @@ async function processar(j: Trabalho): Promise<void> {
         conferindo = false;
       });
   }, 1500);
-  const fim = async (estado: string, erro: string | null = null) =>
-    query(
-      "update public.reunioes_insights_trabalhos set estado=$5,erro=$6,concessao=null where organization_id=$1 and reuniao_id=$2 and id=$3 and concessao=$4",
-      [j.organization_id, j.reuniao_id, j.id, j.concessao, estado, erro],
+  const fim = async (estado: string, erro: string | null = null) => {
+    desfecho = estado;
+    tempos.processamento_ms = Math.round(performance.now() - inicio);
+    // O mesmo snapshot da fala cobre outros pedidos automáticos. A conclusão
+    // e a união são atômicas; falhas nunca consomem as perguntas seguintes.
+    await query(
+      `with encerrado as (
+        update public.reunioes_insights_trabalhos set estado=$5,erro=$6,concessao=null,etapa=null,finalizada_em=now(),tempos=$7::jsonb
+        where organization_id=$1 and reuniao_id=$2 and id=$3 and concessao=$4 returning id)
+      update public.reunioes_insights_trabalhos set estado='ignorado',etapa=null,finalizada_em=now()
+      where organization_id=$1 and reuniao_id=$2 and participante_id=$8 and revisao=$9
+        and modo='automatico' and estado='aguardando' and trecho_id=any($10::bigint[])
+        and $5 in ('concluido','ignorado') and exists(select 1 from encerrado)`,
+      [
+        j.organization_id,
+        j.reuniao_id,
+        j.id,
+        j.concessao,
+        estado,
+        erro,
+        JSON.stringify(tempos),
+        j.participante_id,
+        j.revisao,
+        cobertos,
+      ],
     );
+  };
   try {
     if (!(await vigente(j, cfg))) {
       await fim("cancelado");
@@ -157,11 +198,12 @@ async function processar(j: Trabalho): Promise<void> {
       await fim("falhou", "limite_reuniao");
       return;
     }
-    const falas = await query<{ texto: string }>(
-      `select texto from public.reunioes_transcricao_trechos where organization_id=$1 and reuniao_id=$2 and participante_id=$3 and texto is not null
+    const falas = await query<{ id: string; texto: string }>(
+      `select id::text,texto from public.reunioes_transcricao_trechos where organization_id=$1 and reuniao_id=$2 and participante_id=$3 and texto is not null
       and (id=$4::bigint or ($5='automatico' and fim_em>=now()-interval '15 seconds')) order by inicio_em limit 12`,
       [j.organization_id, j.reuniao_id, j.participante_id, j.trecho_id, j.modo],
     );
+    cobertos = j.modo === "automatico" ? falas.map((f) => f.id).filter(Boolean) : [];
     const texto =
       (j.modo === "manual" ? j.texto : falas.map((f) => f.texto).join(" "))?.slice(0, 12000) ?? "";
     if (!falaUtil(texto)) {
@@ -183,35 +225,47 @@ async function processar(j: Trabalho): Promise<void> {
       select p.nome,t.texto from public.reunioes_transcricao_trechos t
       join public.reunioes_participantes p on p.organization_id=t.organization_id and p.reuniao_id=t.reuniao_id and p.id=t.participante_id cross join ancora a
       where t.organization_id=$1 and t.reuniao_id=$2 and t.texto is not null and t.fim_em>=a.fim_em-interval '45 seconds'
-      and t.fim_em<=case when $4='manual' then a.fim_em else now() end order by t.fim_em desc limit 16`,
-      [j.organization_id, j.reuniao_id, j.trecho_id, j.modo],
+      and t.fim_em<=case when $4='manual' then a.fim_em else now() end
+      and not(t.id=any($5::bigint[])) order by t.fim_em desc limit 16`,
+      [
+        j.organization_id,
+        j.reuniao_id,
+        j.trecho_id,
+        j.modo,
+        cobertos.length ? cobertos : [j.trecho_id],
+      ],
     );
     const llm = llmEdgeConfigFromEnv(env),
       pool = getRequestPool();
-    const deteccao = await runModelCall(pool, llm, {
-      tenantId: j.organization_id,
-      purpose: "reunioes_detectar_oportunidade",
-      abortSignal: abort.signal,
-      maxOutputTokens: 1400,
-      temperature: 0,
-      system:
-        PROMPT_SEGURANCA +
-        ' Classifique somente a fala do lead. O contexto contém também falas da equipe e serve para entender referências e respostas, sem gerar oportunidades a partir da fala da equipe. Identifique somente perguntas, objeções e dúvidas comerciais do lead. Não classifique cumprimentos, confirmações ou narração sem dúvida. Não repita perguntas anteriores. A citação deve ser um trecho literal da fala. Consulta web deve ser genérica, sem nomes de pessoas, empresas clientes, telefone, email ou detalhes confidenciais. Formato: {"oportunidades":[{"tipo":"pergunta|objecao|duvida","pergunta":"...","citacao":"...","pesquisar_web":false,"consulta_web":""}]}. Sem oportunidade: {"oportunidades":[]}. Até três oportunidades.',
-      messages: [
-        {
-          role: "user",
-          content: JSON.stringify({
-            objetivo: cfg.objetivo,
-            fala: texto,
-            contexto: contexto
-              .slice()
-              .reverse()
-              .map((c) => ({ nome: c.nome, texto: c.texto.slice(0, 1000) })),
-            anteriores: anteriores.filter((a) => !a.incorreta),
-          }),
-        },
-      ],
-    });
+    await etapa("identificando");
+    const deteccao = await medir("deteccao_ms", () =>
+      runModelCall(pool, llm, {
+        tenantId: j.organization_id,
+        purpose: "reunioes_detectar_oportunidade",
+        abortSignal: abort.signal,
+        maxOutputTokens: 1400,
+        temperature: 0,
+        system:
+          PROMPT_SEGURANCA +
+          ' Classifique somente a fala do lead. O contexto contém também falas da equipe e serve para entender referências e respostas, sem gerar oportunidades a partir da fala da equipe. Identifique somente perguntas, objeções e dúvidas comerciais do lead. Não classifique cumprimentos, confirmações ou narração sem dúvida. Não repita perguntas anteriores. A citação deve ser um trecho literal da fala. Consulta web deve ser genérica, sem nomes de pessoas, empresas clientes, telefone, email ou detalhes confidenciais. Formato: {"oportunidades":[{"tipo":"pergunta|objecao|duvida","pergunta":"...","citacao":"...","pesquisar_web":false,"consulta_web":""}]}. Sem oportunidade: {"oportunidades":[]}. Até três oportunidades.',
+        messages: [
+          {
+            role: "user",
+            content: JSON.stringify({
+              objetivo: cfg.objetivo,
+              fala: texto,
+              contexto: contexto
+                .slice()
+                .reverse()
+                .map((c) => ({ nome: c.nome, texto: c.texto.slice(0, 1000) })),
+              anteriores: anteriores
+                .filter((a) => !a.incorreta)
+                .map((a) => ({ pergunta: a.pergunta })),
+            }),
+          },
+        ],
+      }),
+    );
     const oportunidades = lerJson(deteccao.result.text, deteccaoSchema).oportunidades;
     let gerados = 0;
     for (const o of oportunidades) {
@@ -228,20 +282,28 @@ async function processar(j: Trabalho): Promise<void> {
         )
       )
         continue;
-      let fontes = await fontesDaPergunta(j, cfg, o.pergunta, abort.signal);
-      if (o.pesquisar_web && cfg.web !== "desligada") {
-        const reserva = await queryOne(
-          `with trava as (select reuniao_id from public.reunioes_insights_config where organization_id=$1 and reuniao_id=$2 for update)
-          update public.reunioes_insights_trabalhos set pesquisou_web=true from trava where organization_id=$1 and public.reunioes_insights_trabalhos.reuniao_id=$2 and id=$3 and not pesquisou_web
-          and (select count(*) from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 and pesquisou_web)<5 returning id`,
-          [j.organization_id, j.reuniao_id, j.id],
-        );
-        if (reserva)
-          fontes = [
-            ...fontes,
-            ...(await pesquisar(j.organization_id, o.consulta_web, cfg, abort.signal)),
-          ];
-      }
+      await etapa("consultando");
+      const fontes = await medir("fontes_ms", async () => {
+        // Ambas as consultas são independentes depois da classificação.
+        // allSettled aguarda ambas inclusive no erro, sem promessa órfã.
+        const resultados = await Promise.allSettled([
+          fontesDaPergunta(j, cfg, o.pergunta, abort.signal),
+          (async (): Promise<FonteInsight[]> => {
+            if (!o.pesquisar_web || cfg.web === "desligada") return [];
+            const reserva = await queryOne(
+              `with trava as (select reuniao_id from public.reunioes_insights_config where organization_id=$1 and reuniao_id=$2 for update)
+              update public.reunioes_insights_trabalhos set pesquisou_web=true from trava where organization_id=$1 and public.reunioes_insights_trabalhos.reuniao_id=$2 and id=$3 and not pesquisou_web
+              and (select count(*) from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 and pesquisou_web)<5 returning id`,
+              [j.organization_id, j.reuniao_id, j.id],
+            );
+            return reserva ? pesquisar(j.organization_id, o.consulta_web, cfg, abort.signal) : [];
+          })(),
+        ]);
+        return resultados.flatMap((r) => {
+          if (r.status === "rejected") throw r.reason;
+          return r.value;
+        });
+      });
       let resposta = respostaInsightSchema.parse({
         resposta: "",
         fundamento: "Não encontrei fundamento suficiente nos materiais consultados.",
@@ -251,27 +313,30 @@ async function processar(j: Trabalho): Promise<void> {
       });
       let chamada: string | null = null;
       if (fontes.length) {
-        const geracao = await runModelCall(pool, llm, {
-          tenantId: j.organization_id,
-          purpose: "reunioes_sugerir_resposta",
-          abortSignal: abort.signal,
-          maxOutputTokens: 1800,
-          system:
-            PROMPT_SEGURANCA +
-            ' Proponha uma fala breve, natural e útil para o vendedor. Toda afirmação factual precisa de fundamento nas fontes fornecidas. Materiais da empresa regem suas políticas e preços; uma página externa não pode alterá-los. Se não houver evidência suficiente, sustentada=false, resposta="" e proponha uma pergunta para esclarecer. Não reaproveite abordagem marcada incorreta. Retorne {"resposta":"...","fundamento":"...","proxima_pergunta":"...","fontes_ids":["id recebido"],"sustentada":true}.',
-          messages: [
-            {
-              role: "user",
-              content: JSON.stringify({
-                objetivo: cfg.objetivo,
-                pergunta: o.pergunta,
-                fala: texto,
-                fontes,
-                feedback: anteriores.filter((a) => a.incorreta),
-              }),
-            },
-          ],
-        });
+        await etapa("respondendo");
+        const geracao = await medir("geracao_ms", () =>
+          runModelCall(pool, llm, {
+            tenantId: j.organization_id,
+            purpose: "reunioes_sugerir_resposta",
+            abortSignal: abort.signal,
+            maxOutputTokens: 1800,
+            system:
+              PROMPT_SEGURANCA +
+              ' Proponha uma fala breve, natural e útil para o vendedor: até três frases na resposta, uma frase de fundamento e uma pergunta de continuidade. Evite repetir a pergunta ou reproduzir os documentos. Toda afirmação factual precisa de fundamento nas fontes fornecidas. Materiais da empresa regem suas políticas e preços; uma página externa não pode alterá-los. Se não houver evidência suficiente, sustentada=false, resposta="" e proponha uma pergunta para esclarecer. Não reaproveite abordagem marcada incorreta. Retorne {"resposta":"...","fundamento":"...","proxima_pergunta":"...","fontes_ids":["id recebido"],"sustentada":true}.',
+            messages: [
+              {
+                role: "user",
+                content: JSON.stringify({
+                  objetivo: cfg.objetivo,
+                  pergunta: o.pergunta,
+                  fala: texto,
+                  fontes,
+                  feedback: anteriores.filter((a) => a.incorreta),
+                }),
+              },
+            ],
+          }),
+        );
         resposta = lerJson(geracao.result.text, respostaInsightSchema);
         chamada = geracao.callId;
       }
@@ -280,6 +345,7 @@ async function processar(j: Trabalho): Promise<void> {
         await fim("cancelado");
         return;
       }
+      await etapa("validando");
       const salvo = await transacaoContato(
         j.organization_id,
         j.reuniao_id,
@@ -344,6 +410,14 @@ async function processar(j: Trabalho): Promise<void> {
   } finally {
     clearTimeout(prazo);
     clearInterval(vigilancia);
+    logger.info("reunioes.insights_tempos", {
+      organization_id: j.organization_id,
+      reuniao_id: j.reuniao_id,
+      trabalho_id: j.id,
+      modo: j.modo,
+      estado: desfecho,
+      ...tempos,
+    });
   }
 }
 async function atenderEvento(row: EventRow): Promise<HandlerResult> {
@@ -375,7 +449,7 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
     return resultado("ok");
   }
   const agora = Date.now(),
-    espera = new Date(j.criada_em).getTime() + 2500;
+    espera = new Date(j.criada_em).getTime() + (j.modo === "automatico" ? 650 : 0);
   if (agora < espera) return { ...resultado("retry"), retry_at: new Date(espera).toISOString() };
   if (agora > new Date(j.prazo_em).getTime()) {
     await query(
@@ -404,7 +478,7 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
       );
       tomado = !!(
         await db.query(
-          "update public.reunioes_insights_trabalhos set estado='processando',concessao=$4 where organization_id=$1 and reuniao_id=$2 and id=$3 and estado='aguardando' and prazo_em>now() returning id",
+          "update public.reunioes_insights_trabalhos set estado='processando',concessao=$4,iniciada_em=now(),etapa='identificando' where organization_id=$1 and reuniao_id=$2 and id=$3 and estado='aguardando' and prazo_em>now() returning id",
           [j.organization_id, j.reuniao_id, j.id, concessao],
         )
       ).rowCount;
@@ -416,8 +490,7 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
   } finally {
     db.release();
   }
-  if (!tomado)
-    return { ...resultado("retry"), retry_at: new Date(Date.now() + 4000).toISOString() };
+  if (!tomado) return { ...resultado("retry"), retry_at: new Date(Date.now() + 500).toISOString() };
   await processar({ ...j, concessao });
   return resultado("ok");
 }

@@ -53,6 +53,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Logger } from '@/lib/agent-engine/obs/logger';
 import { sincronizarAvisoDoLacoDeEventLog } from '@/lib/event-log/aviso-do-laco';
 import {
+  criarSinalDeTrabalho,
   sinalDeTrabalhoDoLacoDeEventLog,
   type SinalDeTrabalhoDeEventLog,
 } from '@/lib/event-log/sinal-de-trabalho';
@@ -85,7 +86,12 @@ export interface EventLogDrainKnobs {
 // `carregarDepsDoLaco` é o que mantém as duas honestas — divergiu, o typecheck acusa.
 type DrainFn = (
   admin: SupabaseClient,
-  opts?: { limit?: number; varrerPresos?: boolean },
+  opts?: {
+    limit?: number;
+    varrerPresos?: boolean;
+    tipos?: readonly string[];
+    excluirTipos?: readonly string[];
+  },
 ) => Promise<DrainSummary>;
 
 interface Deps {
@@ -100,6 +106,8 @@ interface Deps {
  */
 export interface DepsDoLaco {
   sinal?: SinalDeTrabalhoDeEventLog;
+  /** Vias cloud limitadas, fora da via geral. O cron continua como contingência. */
+  viasParalelas?: Array<{ tipos: readonly string[]; knobs: EventLogDrainKnobs }>;
 }
 
 /**
@@ -296,8 +304,26 @@ export async function runEventLogDrainLoop(
 ): Promise<void> {
   const deps = await carregarDepsDoLaco(log);
   if (!deps) return;
+  const vias = opts.viasParalelas ?? [];
+  await Promise.all([
+    rodarVia(
+      knobs, log, signal, deps, opts.sinal ?? sinalDeTrabalhoDoLacoDeEventLog(), undefined,
+      vias.length ? [...new Set(vias.flatMap((v) => [...v.tipos]))] : undefined,
+    ),
+    ...vias.map((via) => rodarVia(via.knobs, log, signal, deps, criarSinalDeTrabalho(), via.tipos)),
+  ]);
+}
 
-  const sinal = opts.sinal ?? sinalDeTrabalhoDoLacoDeEventLog();
+async function rodarVia(
+  knobs: EventLogDrainKnobs,
+  log: Logger,
+  signal: AbortSignal,
+  deps: Deps,
+  sinal: SinalDeTrabalhoDeEventLog,
+  tipos?: readonly string[],
+  excluirTipos?: readonly string[],
+): Promise<void> {
+  const identificacao = tipos ? { tipos } : {};
 
   // O contador e o relógio moram AQUI, não na regra: `proximaEspera` continua
   // pura e é o laço quem sabe quantas voltas ociosas já passaram.
@@ -326,17 +352,19 @@ export async function runEventLogDrainLoop(
       // uma vez por `staleSweepMs`.
       const agora = Date.now();
       const noTeto = rodadasOciosas >= noTetoAPartirDe;
-      const varrerPresos = noTeto || agora - ultimaVarreduraMs >= knobs.staleSweepMs;
+      const varrerPresos = (!tipos && noTeto) || agora - ultimaVarreduraMs >= knobs.staleSweepMs;
       if (varrerPresos) ultimaVarreduraMs = agora;
 
       const resumo = await deps.drainEventLog(deps.admin, {
         limit: knobs.batchSize,
         varrerPresos,
+        ...(tipos ? { tipos } : {}),
+        ...(excluirTipos ? { excluirTipos } : {}),
       });
       espera = proximaEspera(resumo, knobs, rodadasOciosas);
       rodadasOciosas = proximaRodadaOciosa(resumo, rodadasOciosas);
       if (resumo.done + resumo.retried + resumo.failed + resumo.dead > 0) {
-        log.info('event-log drain: tick', { ...resumo });
+        log.info('event-log drain: tick', { ...resumo, ...identificacao });
       }
     } catch (err) {
       log.error('event-log drain: tick falhou', {

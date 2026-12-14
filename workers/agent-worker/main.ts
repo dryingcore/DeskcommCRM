@@ -355,6 +355,20 @@ export async function startWorker(
     },
     log,
     loopsAbort.signal,
+    {
+      // Duas vagas cloud por processo. A trava no banco mantém uma análise
+      // por reunião; cron e réplicas disputam o mesmo claim, sem duplicação.
+      viasParalelas: Array.from({ length: 2 }, () => ({
+        tipos: ["reunioes.insight_solicitado", "reunioes.documento_enviado"],
+        knobs: {
+          intervalMs: 250,
+          idleIntervalMs: 750,
+          idleMaxMs: 1500,
+          staleSweepMs: env.EVENT_LOG_DRAIN_STALE_SWEEP_MS,
+          batchSize: 1,
+        },
+      })),
+    },
   );
 
   // Watchdog de sessão (4A-2): reconcilia channel_sessions×WAHA + redrive de

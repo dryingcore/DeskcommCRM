@@ -27,6 +27,28 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     trabalho = randomUUID(),
     insight = randomUUID();
   const endpoint = `/api/v1/reunioes/${reuniao}/insights`;
+  let sinais = 0;
+  page.on("websocket", (socket) =>
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string") return;
+      let frame;
+      try {
+        frame = JSON.parse(payload);
+      } catch {
+        return;
+      }
+      {
+        if (
+          frame.event === "broadcast" &&
+          frame.topic === `realtime:reunioes-insights:${reuniao}` &&
+          frame.payload?.event === "atualizado"
+        ) {
+          expect(Object.keys(frame.payload.payload)).toEqual(["reuniao_id"]);
+          sinais++;
+        }
+      }
+    }),
+  );
   await loginComoDono(page, cred);
   await page.goto("/admin/modulos");
   const modulo = page.getByTestId("modulo-reunioes");
@@ -154,9 +176,12 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       revisao: 1,
       chave: randomUUID(),
       modo: "manual",
-      estado: "concluido",
+      estado: "processando",
+      etapa: "consultando",
     });
     expect(j.error).toBeNull();
+    await expect.poll(() => sinais, { timeout: 10000 }).toBeGreaterThan(0);
+    await expect(dialog.getByText("Consultando materiais…", { exact: true })).toBeVisible();
     const i = await db.from("reunioes_insights").insert({
       id: insight,
       organization_id: seed.org_id,
@@ -183,6 +208,11 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       ],
     });
     expect(i.error).toBeNull();
+    const concluido = await db
+      .from("reunioes_insights_trabalhos")
+      .update({ estado: "concluido", etapa: null })
+      .eq("id", trabalho);
+    expect(concluido.error).toBeNull();
     const cartao = dialog.getByRole("article", { name: "Insight: O que está incluído no preço?" });
     const novas = dialog.getByRole("button", { name: /^Ver novas sugestões/ });
     await expect(cartao.or(novas)).toBeVisible({ timeout: 15000 });
