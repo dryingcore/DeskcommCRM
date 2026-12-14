@@ -18,7 +18,7 @@ export function assinarInsights(
       limpar = () => {
         void client.removeChannel(canal);
       };
-      canal.on("broadcast", { event: "atualizado" }, atualizar).subscribe((status) => {
+      canal.on("broadcast", { event: "atualizado" }, atualizar).subscribe((status: string) => {
         if (encerrado) return;
         conexao(status === "SUBSCRIBED");
         // Reconexão pode ter perdido notificações; reconciliar com a API.
