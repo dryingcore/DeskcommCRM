@@ -65,10 +65,9 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     await page.goto(`/app/reunioes/${reuniao}`);
     await page.getByRole("button", { name: "Preparar insights", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("tab", { name: "Preparar", exact: true })).toHaveAttribute(
-      "data-state",
-      "active",
-    );
+    await expect(
+      dialog.getByRole("button", { name: "Voltar aos insights", exact: true }),
+    ).toBeVisible();
     const ia = page.waitForEvent("popup");
     await dialog.getByRole("link", { name: "Configurar IA da reunião", exact: true }).click();
     const painelIa = await ia;
@@ -113,7 +112,6 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       nome: "Lead de teste",
     });
     expect(p.error).toBeNull();
-    await dialog.getByRole("tab", { name: "Acompanhar", exact: true }).click();
     await dialog.getByRole("checkbox", { name: "Lead de teste", exact: true }).check();
     await dialog.getByRole("button", { name: "Iniciar acompanhamento", exact: true }).click();
     await expect
@@ -124,7 +122,11 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     await expect(
       dialog.getByRole("button", { name: "Pausar insights", exact: true }),
     ).toBeVisible();
+    await dialog.getByRole("button", { name: "Voltar aos insights", exact: true }).click();
     await expect(dialog.getByLabel("Objetivo e orientações comerciais")).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: "Analisar última fala do lead", exact: true }),
+    ).toHaveCount(0);
     const j = await db.from("reunioes_insights_trabalhos").insert({
       id: trabalho,
       organization_id: seed.org_id,

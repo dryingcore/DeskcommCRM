@@ -31,9 +31,10 @@ export const TEXTOS_REUNIOES = {
   "Seu apoio durante a conversa": { es: "Tu apoyo durante la conversación" },
   "Há alterações para salvar.": { es: "Hay cambios por guardar." },
   "Pesquisa web e limites": { es: "Búsqueda web y límites" },
-  "Prepare o contexto aqui. Inicie ou pause o acompanhamento na aba Acompanhar.": {
-    es: "Prepara el contexto aquí. Inicia o pausa el seguimiento en la pestaña Seguir.",
-  },
+  "Escolha o lead e os materiais. Inicie o acompanhamento para receber sugestões durante a conversa.":
+    {
+      es: "Elige al cliente y los materiales. Inicia el seguimiento para recibir sugerencias durante la conversación.",
+    },
   "Cadastrar chave de IA": { es: "Registrar clave de IA" },
   "Configurar IA da reunião": { es: "Configurar IA de la reunión" },
   "Conecte sua chave uma vez e escolha os modelos usados nas sugestões.": {
@@ -97,6 +98,10 @@ export const TEXTOS_REUNIOES = {
   "Sem fundamento suficiente. Confirme com o lead antes de responder.": {
     es: "Sin fundamento suficiente. Confirma con el prospecto antes de responder.",
   },
+  "Nenhuma nova pergunta ou objeção comercial identificada na última fala.": {
+    es: "No se identificó una nueva pregunta u objeción comercial en la última intervención.",
+  },
+  "Voltar aos insights": { es: "Volver a los insights" },
   "Configurar insights": { es: "Configurar insights" },
   "Ativar insights nesta reunião": { es: "Activar insights en esta reunión" },
   "Identificar perguntas automaticamente": { es: "Identificar preguntas automáticamente" },

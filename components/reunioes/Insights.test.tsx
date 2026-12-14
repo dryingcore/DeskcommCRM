@@ -114,7 +114,7 @@ describe("painel de insights no padrão da reunião", () => {
     });
     render(<PainelInsights estado={e} base="/api/v1/reunioes/r" />);
     expect(screen.getByText(/O orçamento de IA foi atingido/)).toBeVisible();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Preparar" }), { button: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Configurar insights" }));
     fireEvent.change(screen.getByLabelText("Objetivo e orientações comerciais"), {
       target: { value: "Vender o plano" },
     });
@@ -132,12 +132,24 @@ describe("painel de insights no padrão da reunião", () => {
   it("abre o acompanhamento sem misturar formulários de configuração", () => {
     render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" />);
     expect(screen.getByRole("article")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Configurar insights" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Iniciar acompanhamento" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Analisar última fala do lead" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Configurar insights" }));
+    expect(screen.getByLabelText("Objetivo e orientações comerciais")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar aos insights" }));
+    expect(screen.getByRole("article")).toBeVisible();
     expect(screen.queryByLabelText("Objetivo e orientações comerciais")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Chave da pesquisa da empresa")).not.toBeInTheDocument();
   });
   it("exige escolher o lead e inicia o acompanhamento com uma ação", async () => {
     const e = estado({ ...dados, configuracao: { ...CONFIGURACAO_INSIGHTS }, insights: [] });
     render(<PainelInsights estado={e} base="/api/v1/reunioes/r" />);
+    fireEvent.click(screen.getByRole("button", { name: "Configurar insights" }));
     const iniciar = screen.getByRole("button", { name: "Iniciar acompanhamento" });
     expect(iniciar).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Lead" }));
@@ -173,6 +185,7 @@ describe("painel de insights no padrão da reunião", () => {
     expect(screen.getByText("Aguardando a transcrição")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Abrir transcrição" }));
     expect(abrir).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Configurar insights" }));
     fireEvent.click(screen.getByRole("button", { name: "Pausar insights" }));
     await waitFor(() =>
       expect(e.acao).toHaveBeenCalledWith(
@@ -202,6 +215,7 @@ describe("painel de insights no padrão da reunião", () => {
         ]}
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Configurar insights" }));
     fireEvent.click(screen.getByRole("button", { name: "Analisar última fala do lead" }));
     await waitFor(() => expect(e.analisar).toHaveBeenCalledWith("10"));
   });
@@ -221,6 +235,25 @@ describe("painel de insights no padrão da reunião", () => {
     expect(
       screen.queryByText("Conecte uma chave de IA para as tarefas da reunião e tente novamente."),
     ).not.toBeInTheDocument();
+  });
+  it("explica uma fala filtrada sem continuar exibindo uma falha antiga", () => {
+    render(
+      <PainelInsights
+        estado={estado({
+          ...dados,
+          insights: [],
+          trabalhos: [
+            { id: "novo", estado: "ignorado", erro: null },
+            { id: "velho", estado: "falhou", erro: "analise_indisponivel" },
+          ],
+        })}
+        base="/api/v1/reunioes/r"
+      />,
+    );
+    expect(
+      screen.getByText("Nenhuma nova pergunta ou objeção comercial identificada na última fala."),
+    ).toBeVisible();
+    expect(screen.queryByText(/A análise falhou/)).not.toBeInTheDocument();
   });
   it("abre a preparação diretamente antes de entrar na chamada", () => {
     render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" iniciarNaPreparacao />);

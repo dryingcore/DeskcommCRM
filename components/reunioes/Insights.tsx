@@ -3,8 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Sparkles, Pause, Play, LoaderCircle } from "lucide-react";
+import { Sparkles, Pause, Play, LoaderCircle, Settings2, ArrowLeft } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -402,22 +401,23 @@ export function PainelInsights({
     </fieldset>
   );
   return (
-    <Tabs
-      value={
-        historico || (dados && !dados.pode_configurar && !dados.pode_conectar_pesquisa)
-          ? "acompanhar"
-          : aba
-      }
-      onValueChange={setAba}
-      className="flex min-h-0 flex-1 flex-col"
-    >
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-2 border-b p-3 text-xs text-muted-foreground">
         <p>{t("Privado da equipe. Revise as sugestões antes de usá-las.")}</p>
         {!historico && (dados?.pode_configurar || dados?.pode_conectar_pesquisa) && (
-          <TabsList className="grid w-full grid-cols-2" aria-label={t("Insights da reunião")}>
-            <TabsTrigger value="acompanhar">{t("Acompanhar")}</TabsTrigger>
-            <TabsTrigger value="preparar">{t("Preparar")}</TabsTrigger>
-          </TabsList>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={() => setAba(aba === "preparar" ? "acompanhar" : "preparar")}
+          >
+            {aba === "preparar" ? (
+              <ArrowLeft className="mr-2 size-4" aria-hidden />
+            ) : (
+              <Settings2 className="mr-2 size-4" aria-hidden />
+            )}
+            {t(aba === "preparar" ? "Voltar aos insights" : "Configurar insights")}
+          </Button>
         )}
         {!historico && (
           <p role="status" className="flex items-center gap-2">
@@ -465,470 +465,461 @@ export function PainelInsights({
           </div>
         )}
         {!dados && !erro && <p role="status">{t("Carregando…")}</p>}
-        {!historico && (
-          <TabsContent value="preparar" className="mt-0 space-y-4">
-            {dados?.pode_conectar_pesquisa && (
-              <div className="rounded-md border bg-surface-elevated p-3 text-sm">
-                <h3 className="font-medium">{t("IA da reunião")}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("Conecte sua chave uma vez e escolha os modelos usados nas sugestões.")}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-3">
-                  <Link
-                    href="/app/ai/providers?reunioes=1"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent underline"
-                  >
-                    {t("Configurar IA da reunião")}
-                  </Link>
-                  <Link
-                    href="/app/ai/credentials"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent underline"
-                  >
-                    {t("Cadastrar chave de IA")}
-                  </Link>
-                </div>
-              </div>
-            )}
-            {dados?.pode_configurar && cfg && !historico && (
-              <section className="rounded-lg border p-3 text-sm">
-                <h3 className="font-medium">{t("Configurar insights")}</h3>
-                <div className="mt-3 space-y-4">
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      "Prepare o contexto aqui. Inicie ou pause o acompanhamento na aba Acompanhar.",
-                    )}
+        {!historico &&
+          aba === "preparar" &&
+          (dados?.pode_configurar || dados?.pode_conectar_pesquisa) && (
+            <div className="space-y-4">
+              {dados?.pode_conectar_pesquisa && (
+                <div className="rounded-md border bg-surface-elevated p-3 text-sm">
+                  <h3 className="font-medium">{t("IA da reunião")}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("Conecte sua chave uma vez e escolha os modelos usados nas sugestões.")}
                   </p>
-                  <div className="space-y-1">
-                    <Label htmlFor="insights-objetivo">
-                      {t("Objetivo e orientações comerciais")}
-                    </Label>
-                    <Textarea
-                      id="insights-objetivo"
-                      value={cfg.objetivo}
-                      maxLength={2000}
-                      onChange={(e) => mudar({ objetivo: e.target.value })}
-                    />
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <Link
+                      href="/app/ai/providers?reunioes=1"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent underline"
+                    >
+                      {t("Configurar IA da reunião")}
+                    </Link>
+                    <Link
+                      href="/app/ai/credentials"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent underline"
+                    >
+                      {t("Cadastrar chave de IA")}
+                    </Link>
                   </div>
-                  {participantes}
-                  <fieldset className="max-h-40 space-y-2 overflow-y-auto">
-                    <legend className="mb-2 font-medium">{t("Materiais da empresa")}</legend>
-                    {dados.fontes.map((f) => (
-                      <label key={f.id} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={cfg.fontes_ids.includes(f.id)}
-                          onChange={(e) =>
-                            mudar({
-                              fontes_ids: e.target.checked
-                                ? [...cfg.fontes_ids, f.id]
-                                : cfg.fontes_ids.filter((id) => id !== f.id),
-                            })
+                </div>
+              )}
+              {dados?.pode_configurar && cfg && !historico && (
+                <section className="rounded-lg border p-3 text-sm">
+                  <h3 className="font-medium">{t("Configurar insights")}</h3>
+                  <div className="mt-3 space-y-4">
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        "Escolha o lead e os materiais. Inicie o acompanhamento para receber sugestões durante a conversa.",
+                      )}
+                    </p>
+                    <div className="space-y-1">
+                      <Label htmlFor="insights-objetivo">
+                        {t("Objetivo e orientações comerciais")}
+                      </Label>
+                      <Textarea
+                        id="insights-objetivo"
+                        value={cfg.objetivo}
+                        maxLength={2000}
+                        onChange={(e) => mudar({ objetivo: e.target.value })}
+                      />
+                    </div>
+                    {participantes}
+                    {dados.pode_configurar ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant={acompanhando ? "secondary" : "primary"}
+                          disabled={
+                            ocupado ||
+                            (!acompanhando &&
+                              (dados.limite_atingido || !cfg.participantes_ids.length))
                           }
-                        />
-                        {f.nome}
-                      </label>
-                    ))}
-                  </fieldset>
-                  <details className="rounded-md border p-3">
-                    <summary className="cursor-pointer font-medium">
-                      {t("Pesquisa web e limites")}
-                    </summary>
-                    <div className="mt-3 space-y-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="insights-web">{t("Pesquisa na web")}</Label>
-                        <select
-                          id="insights-web"
-                          className="h-9 w-full rounded-md border bg-background px-2"
-                          value={cfg.web}
-                          onChange={(e) =>
-                            mudar({ web: e.target.value as ConfiguracaoInsights["web"] })
+                          onClick={() =>
+                            void salvar(
+                              acompanhando
+                                ? { habilitado: false }
+                                : { habilitado: true, automatico: true },
+                            )
                           }
                         >
-                          <option value="desligada">{t("Desativada")}</option>
-                          <option value="sites">{t("Somente sites autorizados")}</option>
-                          <option value="aberta">{t("Web aberta")}</option>
-                        </select>
-                      </div>
-                      {cfg.web === "sites" && (
-                        <div>
-                          <Label htmlFor="insights-sites">
-                            {t("Sites permitidos, um por linha")}
-                          </Label>
-                          <Textarea
-                            id="insights-sites"
-                            value={cfg.sites.join("\n")}
-                            onChange={(e) => mudar({ sites: e.target.value.split("\n") })}
-                          />
-                        </div>
-                      )}
-                      <div>
-                        <Label htmlFor="insights-limite">
-                          {t("Limite de sugestões nesta reunião")}
-                        </Label>
-                        <Input
-                          id="insights-limite"
-                          type="number"
-                          min={1}
-                          max={100}
-                          value={cfg.limite_por_reuniao}
-                          onChange={(e) => mudar({ limite_por_reuniao: Number(e.target.value) })}
-                        />
-                      </div>
-                    </div>
-                  </details>
-                  {edicao && (
-                    <p role="status" className="text-xs text-muted-foreground">
-                      {t("Há alterações para salvar.")}
-                    </p>
-                  )}
-                  <Button disabled={ocupado || !edicao} onClick={() => void salvar()}>
-                    {t("Salvar configuração")}
-                  </Button>
-                  {!dados.pode_conectar_pesquisa && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("Peça à gestão para conectar a IA da reunião.")}
-                    </p>
-                  )}
-                </div>
-              </section>
-            )}
-            {dados?.pode_configurar && !historico && (
-              <section className="rounded-lg border p-3 text-sm">
-                <h3 className="font-medium">{t("Documentos desta reunião")}</h3>
-                <div className="mt-3 space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      "Somente a equipe desta reunião consulta estes anexos. Guardamos o texto extraído, sem publicar no acervo geral. Até dez arquivos de 5 MB.",
-                    )}
-                  </p>
-                  <Label htmlFor="insights-arquivo">
-                    {t("Adicionar PDF, TXT, Markdown ou CSV")}
-                  </Label>
-                  <Input
-                    id="insights-arquivo"
-                    type="file"
-                    accept=".pdf,.txt,.md,.csv"
-                    disabled={ocupado}
-                    onChange={(e) => {
-                      const arquivo = e.target.files?.[0];
-                      if (arquivo) void estado.executar(() => upload(arquivo));
-                      e.target.value = "";
-                    }}
-                  />
-                  <ul className="space-y-2">
-                    {dados.documentos.map((d) => (
-                      <li
-                        key={d.id}
-                        className="flex items-center justify-between gap-2 rounded-md border p-2"
-                      >
-                        <span className="min-w-0 [overflow-wrap:anywhere]">
-                          <span className="block">{d.nome}</span>
-                          <span className="block text-xs text-muted-foreground">
-                            {t(
-                              d.estado === "pronto"
-                                ? "Disponível"
-                                : d.estado === "falhou"
-                                  ? "Falha ao preparar. Confira a chave de conhecimento e envie novamente."
-                                  : "Preparando documento…",
-                            )}
-                          </span>
-                        </span>
-                        {d.estado === "falhou" && (
+                          {acompanhando ? (
+                            <Pause className="mr-2 size-4" aria-hidden />
+                          ) : (
+                            <Play className="mr-2 size-4" aria-hidden />
+                          )}
+                          {t(acompanhando ? "Pausar insights" : "Iniciar acompanhamento")}
+                        </Button>
+                        {!dados.configuracao.habilitado && (
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant="ghost"
                             disabled={ocupado}
-                            onClick={() =>
-                              void estado.acao({
-                                acao: "reprocessar_documento",
-                                documento_id: d.id,
-                              })
-                            }
+                            onClick={() => void salvar({ habilitado: true, automatico: false })}
                           >
-                            {t("Tentar preparar novamente")}
+                            {t("Usar análise manual")}
                           </Button>
                         )}
+                      </div>
+                    ) : (
+                      !dados.configuracao.habilitado && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("Peça ao organizador para preparar e ativar os insights.")}
+                        </p>
+                      )
+                    )}
+                    {!historico && dados?.configuracao.habilitado && (
+                      <div className="space-y-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={ocupado || emAndamento || !ultimaFala || dados.limite_atingido}
+                          onClick={() => ultimaFala && void estado.analisar(ultimaFala.id)}
+                        >
+                          {t("Analisar última fala do lead")}
+                        </Button>
+                        {!ultimaFala && (
+                          <p className="text-xs text-muted-foreground">
+                            {t("Aguardando uma fala concluída na transcrição.")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {!historico && dados?.configuracao.habilitado && (
+                      <details className="rounded-md border p-3 text-sm">
+                        <summary className="cursor-pointer font-medium">
+                          {t("Analisar uma fala anterior")}
+                        </summary>
+                        <div className="mt-3 space-y-2">
+                          <Label htmlFor="insights-trecho">
+                            {t("Analisar uma fala concluída")}
+                          </Label>
+                          <select
+                            id="insights-trecho"
+                            className="h-9 w-full rounded-md border bg-background px-2"
+                            value={trecho}
+                            onChange={(e) => setTrecho(e.target.value)}
+                          >
+                            <option value="">{t("Selecione um trecho da transcrição")}</option>
+                            {falas
+                              .filter((f) => f.texto)
+                              .slice(-30)
+                              .map((f) => (
+                                <option key={f.id} value={f.id}>
+                                  {f.nome}: {f.texto?.slice(0, 100)}
+                                </option>
+                              ))}
+                          </select>
+                          <Button
+                            disabled={ocupado || !trecho}
+                            onClick={() => void estado.analisar(trecho)}
+                          >
+                            {t("Analisar trecho")}
+                          </Button>
+                        </div>
+                      </details>
+                    )}
+                    <fieldset className="max-h-40 space-y-2 overflow-y-auto">
+                      <legend className="mb-2 font-medium">{t("Materiais da empresa")}</legend>
+                      {dados.fontes.map((f) => (
+                        <label key={f.id} className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={cfg.fontes_ids.includes(f.id)}
+                            onChange={(e) =>
+                              mudar({
+                                fontes_ids: e.target.checked
+                                  ? [...cfg.fontes_ids, f.id]
+                                  : cfg.fontes_ids.filter((id) => id !== f.id),
+                              })
+                            }
+                          />
+                          {f.nome}
+                        </label>
+                      ))}
+                    </fieldset>
+                    <details className="rounded-md border p-3">
+                      <summary className="cursor-pointer font-medium">
+                        {t("Pesquisa web e limites")}
+                      </summary>
+                      <div className="mt-3 space-y-3">
+                        <div className="space-y-1">
+                          <Label htmlFor="insights-web">{t("Pesquisa na web")}</Label>
+                          <select
+                            id="insights-web"
+                            className="h-9 w-full rounded-md border bg-background px-2"
+                            value={cfg.web}
+                            onChange={(e) =>
+                              mudar({ web: e.target.value as ConfiguracaoInsights["web"] })
+                            }
+                          >
+                            <option value="desligada">{t("Desativada")}</option>
+                            <option value="sites">{t("Somente sites autorizados")}</option>
+                            <option value="aberta">{t("Web aberta")}</option>
+                          </select>
+                        </div>
+                        {cfg.web === "sites" && (
+                          <div>
+                            <Label htmlFor="insights-sites">
+                              {t("Sites permitidos, um por linha")}
+                            </Label>
+                            <Textarea
+                              id="insights-sites"
+                              value={cfg.sites.join("\n")}
+                              onChange={(e) => mudar({ sites: e.target.value.split("\n") })}
+                            />
+                          </div>
+                        )}
+                        <div>
+                          <Label htmlFor="insights-limite">
+                            {t("Limite de sugestões nesta reunião")}
+                          </Label>
+                          <Input
+                            id="insights-limite"
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={cfg.limite_por_reuniao}
+                            onChange={(e) => mudar({ limite_por_reuniao: Number(e.target.value) })}
+                          />
+                        </div>
+                      </div>
+                    </details>
+                    {edicao && (
+                      <p role="status" className="text-xs text-muted-foreground">
+                        {t("Há alterações para salvar.")}
+                      </p>
+                    )}
+                    <Button disabled={ocupado || !edicao} onClick={() => void salvar()}>
+                      {t("Salvar configuração")}
+                    </Button>
+                    {!dados.pode_conectar_pesquisa && (
+                      <p className="text-xs text-muted-foreground">
+                        {t("Peça à gestão para conectar a IA da reunião.")}
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )}
+              {dados?.pode_configurar && !historico && (
+                <section className="rounded-lg border p-3 text-sm">
+                  <h3 className="font-medium">{t("Documentos desta reunião")}</h3>
+                  <div className="mt-3 space-y-3">
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        "Somente a equipe desta reunião consulta estes anexos. Guardamos o texto extraído, sem publicar no acervo geral. Até dez arquivos de 5 MB.",
+                      )}
+                    </p>
+                    <Label htmlFor="insights-arquivo">
+                      {t("Adicionar PDF, TXT, Markdown ou CSV")}
+                    </Label>
+                    <Input
+                      id="insights-arquivo"
+                      type="file"
+                      accept=".pdf,.txt,.md,.csv"
+                      disabled={ocupado}
+                      onChange={(e) => {
+                        const arquivo = e.target.files?.[0];
+                        if (arquivo) void estado.executar(() => upload(arquivo));
+                        e.target.value = "";
+                      }}
+                    />
+                    <ul className="space-y-2">
+                      {dados.documentos.map((d) => (
+                        <li
+                          key={d.id}
+                          className="flex items-center justify-between gap-2 rounded-md border p-2"
+                        >
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            <span className="block">{d.nome}</span>
+                            <span className="block text-xs text-muted-foreground">
+                              {t(
+                                d.estado === "pronto"
+                                  ? "Disponível"
+                                  : d.estado === "falhou"
+                                    ? "Falha ao preparar. Confira a chave de conhecimento e envie novamente."
+                                    : "Preparando documento…",
+                              )}
+                            </span>
+                          </span>
+                          {d.estado === "falhou" && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={ocupado}
+                              onClick={() =>
+                                void estado.acao({
+                                  acao: "reprocessar_documento",
+                                  documento_id: d.id,
+                                })
+                              }
+                            >
+                              {t("Tentar preparar novamente")}
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={ocupado}
+                            onClick={() =>
+                              void estado.acao({ acao: "remover_documento", documento_id: d.id })
+                            }
+                          >
+                            {t("Remover")}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </section>
+              )}
+              {dados?.pode_conectar_pesquisa && !historico && (
+                <details className="rounded-lg border p-3 text-sm">
+                  <summary className="cursor-pointer font-medium">
+                    {t("Conectar pesquisa cloud")}
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        "Tavily é o primeiro provedor de pesquisa. O consumo é cobrado pela conta conectada, com até cinco buscas por reunião.",
+                      )}
+                    </p>
+                    <p>
+                      {t(
+                        dados.pesquisa_configurada
+                          ? "Chave de pesquisa salva"
+                          : "Pesquisa não configurada",
+                      )}
+                    </p>
+                    <Label htmlFor="insights-chave">{t("Chave da pesquisa da empresa")}</Label>
+                    <Input
+                      id="insights-chave"
+                      type="password"
+                      autoComplete="new-password"
+                      value={chave}
+                      onChange={(e) => {
+                        setChave(e.target.value);
+                        setPesquisaTestada(false);
+                      }}
+                    />
+                    <Button
+                      size="sm"
+                      disabled={ocupado || chave.length < 20}
+                      onClick={() =>
+                        void estado
+                          .executar(() =>
+                            chamar(base, "/insights/pesquisa", { acao: "salvar", chave }),
+                          )
+                          .then((ok) => {
+                            if (ok) {
+                              setChave("");
+                              setPesquisaTestada(false);
+                            }
+                          })
+                      }
+                    >
+                      {t("Conectar pesquisa")}
+                    </Button>
+                    {dados.pesquisa_configurada && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={ocupado}
+                          onClick={() => {
+                            setPesquisaTestada(false);
+                            void estado
+                              .executar(() =>
+                                chamar(base, "/insights/pesquisa", { acao: "testar" }),
+                              )
+                              .then((ok) => setPesquisaTestada(ok === true));
+                          }}
+                        >
+                          {t("Testar com uma busca cloud")}
+                        </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           disabled={ocupado}
-                          onClick={() =>
-                            void estado.acao({ acao: "remover_documento", documento_id: d.id })
-                          }
-                        >
-                          {t("Remover")}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            )}
-            {dados?.pode_conectar_pesquisa && !historico && (
-              <details className="rounded-lg border p-3 text-sm">
-                <summary className="cursor-pointer font-medium">
-                  {t("Conectar pesquisa cloud")}
-                </summary>
-                <div className="mt-3 space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      "Tavily é o primeiro provedor de pesquisa. O consumo é cobrado pela conta conectada, com até cinco buscas por reunião.",
-                    )}
-                  </p>
-                  <p>
-                    {t(
-                      dados.pesquisa_configurada
-                        ? "Chave de pesquisa salva"
-                        : "Pesquisa não configurada",
-                    )}
-                  </p>
-                  <Label htmlFor="insights-chave">{t("Chave da pesquisa da empresa")}</Label>
-                  <Input
-                    id="insights-chave"
-                    type="password"
-                    autoComplete="new-password"
-                    value={chave}
-                    onChange={(e) => {
-                      setChave(e.target.value);
-                      setPesquisaTestada(false);
-                    }}
-                  />
-                  <Button
-                    size="sm"
-                    disabled={ocupado || chave.length < 20}
-                    onClick={() =>
-                      void estado
-                        .executar(() =>
-                          chamar(base, "/insights/pesquisa", { acao: "salvar", chave }),
-                        )
-                        .then((ok) => {
-                          if (ok) {
-                            setChave("");
+                          onClick={() => {
                             setPesquisaTestada(false);
-                          }
-                        })
-                    }
-                  >
-                    {t("Conectar pesquisa")}
-                  </Button>
-                  {dados.pesquisa_configurada && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={ocupado}
-                        onClick={() => {
-                          setPesquisaTestada(false);
-                          void estado
-                            .executar(() => chamar(base, "/insights/pesquisa", { acao: "testar" }))
-                            .then((ok) => setPesquisaTestada(ok === true));
-                        }}
-                      >
-                        {t("Testar com uma busca cloud")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={ocupado}
-                        onClick={() => {
-                          setPesquisaTestada(false);
-                          void estado.executar(() =>
-                            chamar(base, "/insights/pesquisa", { acao: "remover" }),
-                          );
-                        }}
-                      >
-                        {t("Desconectar")}
-                      </Button>
-                    </>
-                  )}
-                  {pesquisaTestada && dados.pesquisa_configurada && (
-                    <p role="status">{t("Busca de teste concluída com a chave salva.")}</p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    {t("A gestão conecta a pesquisa; o organizador escolhe as fontes permitidas.")}
-                  </p>
-                </div>
-              </details>
-            )}
-          </TabsContent>
-        )}
-        <TabsContent value="acompanhar" className="mt-0 space-y-4">
-          {!historico && dados && cfg && (
-            <div className="space-y-3 rounded-lg border bg-surface-elevated p-3">
-              <div>
-                <h3 className="text-sm font-semibold">
-                  {t(
-                    acompanhando
-                      ? "Seu apoio durante a conversa"
-                      : "Receba ajuda para a próxima resposta",
-                  )}
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t(
-                    "A IA identifica perguntas e objeções e sugere como responder. Você decide o que dizer.",
-                  )}
-                </p>
-              </div>
-              {dados.pode_configurar && !acompanhando && participantes}
-              {acompanhando && (
-                <p className="text-sm">
-                  {dados.participantes
-                    .filter((p) => dados.configuracao.participantes_ids.includes(p.id))
-                    .map((p) => p.nome)
-                    .join(", ")}
-                </p>
-              )}
-              {dados.pode_configurar ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant={acompanhando ? "secondary" : "primary"}
-                    disabled={
-                      ocupado ||
-                      (!acompanhando && (dados.limite_atingido || !cfg.participantes_ids.length))
-                    }
-                    onClick={() =>
-                      void salvar(
-                        acompanhando
-                          ? { habilitado: false }
-                          : { habilitado: true, automatico: true },
-                      )
-                    }
-                  >
-                    {acompanhando ? (
-                      <Pause className="mr-2 size-4" aria-hidden />
-                    ) : (
-                      <Play className="mr-2 size-4" aria-hidden />
+                            void estado.executar(() =>
+                              chamar(base, "/insights/pesquisa", { acao: "remover" }),
+                            );
+                          }}
+                        >
+                          {t("Desconectar")}
+                        </Button>
+                      </>
                     )}
-                    {t(acompanhando ? "Pausar insights" : "Iniciar acompanhamento")}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setAba("preparar")}>
-                    {t("Ajustar contexto e materiais")}
-                  </Button>
-                  {!dados.configuracao.habilitado && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={ocupado}
-                      onClick={() => void salvar({ habilitado: true, automatico: false })}
-                    >
-                      {t("Usar análise manual")}
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                !dados.configuracao.habilitado && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("Peça ao organizador para preparar e ativar os insights.")}
-                  </p>
-                )
-              )}
-              {acompanhando && transcricaoAtiva === false && (
-                <div className="space-y-2 border-t pt-3 text-sm">
-                  <p>{t("Ative a transcrição para acompanhar as próximas falas do lead.")}</p>
-                  {onAbrirTranscricao && (
-                    <Button size="sm" variant="secondary" onClick={onAbrirTranscricao}>
-                      {t("Abrir transcrição")}
-                    </Button>
-                  )}
-                </div>
+                    {pesquisaTestada && dados.pesquisa_configurada && (
+                      <p role="status">{t("Busca de teste concluída com a chave salva.")}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        "A gestão conecta a pesquisa; o organizador escolhe as fontes permitidas.",
+                      )}
+                    </p>
+                  </div>
+                </details>
               )}
             </div>
           )}
-          {!historico && dados?.configuracao.habilitado && (
-            <div className="space-y-2">
+        {(historico ||
+          aba === "acompanhar" ||
+          (dados && !dados.pode_configurar && !dados.pode_conectar_pesquisa)) && (
+          <div className="space-y-4">
+            {!historico && acompanhando && transcricaoAtiva === false && (
+              <div className="space-y-2 rounded-md border p-3 text-sm">
+                <p>{t("Ative a transcrição para acompanhar as próximas falas do lead.")}</p>
+                {onAbrirTranscricao && (
+                  <Button size="sm" variant="secondary" onClick={onAbrirTranscricao}>
+                    {t("Abrir transcrição")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {falha?.erro && (
+              <p role="status" className="rounded-md border p-3 text-sm text-muted-foreground">
+                {t(ERROS[falha.erro] ?? "A análise não foi concluída. Tente outro trecho.")}
+                {ERROS_CONFIGURACAO.has(falha.erro) && dados?.pode_conectar_pesquisa && (
+                  <Link
+                    className="mt-2 block text-accent underline"
+                    href="/app/ai/providers?reunioes=1"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("Configurar IA da reunião")}
+                  </Link>
+                )}
+              </p>
+            )}
+            {!historico && recente?.estado === "ignorado" && !emAndamento && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("Nenhuma nova pergunta ou objeção comercial identificada na última fala.")}
+              </p>
+            )}
+            {dados && !cards.length && (
+              <p className="py-4 text-sm text-muted-foreground">
+                {t(
+                  "Perguntas e objeções relevantes aparecerão aqui, em cartões com as fontes consultadas.",
+                )}
+              </p>
+            )}
+            {novos.length > 0 && (
               <Button
                 variant="secondary"
-                size="sm"
-                disabled={ocupado || emAndamento || !ultimaFala || dados.limite_atingido}
-                onClick={() => ultimaFala && void estado.analisar(ultimaFala.id)}
+                onClick={() => {
+                  setCorte(Date.now());
+                  setLendoAnteriores(false);
+                }}
               >
-                {t("Analisar última fala do lead")}
+                {t("Ver novas sugestões")} · {novos.length}
               </Button>
-              {!ultimaFala && (
-                <p className="text-xs text-muted-foreground">
-                  {t("Aguardando uma fala concluída na transcrição.")}
-                </p>
-              )}
-            </div>
-          )}
-          {!historico && dados?.configuracao.habilitado && (
-            <details className="rounded-md border p-3 text-sm">
-              <summary className="cursor-pointer font-medium">
-                {t("Analisar uma fala anterior")}
-              </summary>
-              <div className="mt-3 space-y-2">
-                <Label htmlFor="insights-trecho">{t("Analisar uma fala concluída")}</Label>
-                <select
-                  id="insights-trecho"
-                  className="h-9 w-full rounded-md border bg-background px-2"
-                  value={trecho}
-                  onChange={(e) => setTrecho(e.target.value)}
-                >
-                  <option value="">{t("Selecione um trecho da transcrição")}</option>
-                  {falas
-                    .filter((f) => f.texto)
-                    .slice(-30)
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.nome}: {f.texto?.slice(0, 100)}
-                      </option>
-                    ))}
-                </select>
-                <Button disabled={ocupado || !trecho} onClick={() => void estado.analisar(trecho)}>
-                  {t("Analisar trecho")}
-                </Button>
-              </div>
-            </details>
-          )}
-          {falha?.erro && (
-            <p role="status" className="rounded-md border p-3 text-sm text-muted-foreground">
-              {t(ERROS[falha.erro] ?? "A análise não foi concluída. Tente outro trecho.")}
-              {ERROS_CONFIGURACAO.has(falha.erro) && dados?.pode_conectar_pesquisa && (
-                <Link
-                  className="mt-2 block text-accent underline"
-                  href="/app/ai/providers?reunioes=1"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t("Configurar IA da reunião")}
-                </Link>
-              )}
-            </p>
-          )}
-          {dados && !cards.length && (
-            <p className="py-4 text-sm text-muted-foreground">
-              {t(
-                "Perguntas e objeções relevantes aparecerão aqui, em cartões com as fontes consultadas.",
-              )}
-            </p>
-          )}
-          {novos.length > 0 && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setCorte(Date.now());
-                setLendoAnteriores(false);
-              }}
-            >
-              {t("Ver novas sugestões")} · {novos.length}
-            </Button>
-          )}
-          {ordenados.map((i) => (
-            <Cartao
-              key={i.id}
-              insight={i}
-              estado={estado}
-              fixado={fixado === i.id}
-              onFixar={() => setFixado((id) => (id === i.id ? null : i.id))}
-            />
-          ))}
-        </TabsContent>
+            )}
+            {ordenados.map((i) => (
+              <Cartao
+                key={i.id}
+                insight={i}
+                estado={estado}
+                fixado={fixado === i.id}
+                onFixar={() => setFixado((id) => (id === i.id ? null : i.id))}
+              />
+            ))}
+          </div>
+        )}
       </div>
-    </Tabs>
+    </div>
   );
 }
