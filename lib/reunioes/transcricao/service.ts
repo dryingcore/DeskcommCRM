@@ -53,7 +53,11 @@ export async function lerTranscricao(
   };
 }
 
-export async function controlarTranscricao(a: AcessoReuniao, acao: "iniciar" | "pausar") {
+export async function controlarTranscricao(
+  a: AcessoReuniao,
+  acao: "iniciar" | "pausar",
+  opcoes: { somentePrimeiraVez?: boolean } = {},
+) {
   await exigirAtivo(a.orgId);
   const cfg = await resolverStt(a.orgId);
   if (acao === "iniciar" && !cfg)
@@ -85,6 +89,16 @@ export async function controlarTranscricao(a: AcessoReuniao, acao: "iniciar" | "
         "A transcrição só pode ser iniciada durante a reunião.",
         409,
       );
+    if (opcoes.somentePrimeiraVez && acao === "iniciar") {
+      const anterior = await db.query(
+        "select id from public.reunioes_transcricoes where organization_id=$1 and reuniao_id=$2 limit 1",
+        [a.orgId, a.reuniaoId],
+      );
+      if (anterior.rows.length) {
+        await db.query("commit");
+        return lerTranscricao(a);
+      }
+    }
     const ativa = (
       await db.query<{ id: string; estado: string }>(
         "select id,estado from public.reunioes_transcricoes where organization_id=$1 and reuniao_id=$2 and estado in ('aguardando','ativa','parando') for update",

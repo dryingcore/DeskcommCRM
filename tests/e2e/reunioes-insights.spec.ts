@@ -1,0 +1,379 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { expect, test } from "./helpers/test";
+import { lerCreds, loginComoDono } from "./helpers/login-admin";
+import { afirmarDonoDoServidor } from "./utils/precondicao";
+import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
+
+/** Banco fresco real; respostas sintéticas persistidas, sem custo cloud ou servidor de mídia. */
+test("insights: preparar contexto privado, conferir fontes e registrar feedback pela tela", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(180000);
+  const cred = lerCreds();
+  await afirmarDonoDoServidor(cred.users.dono!.email);
+  const { url, serviceRole } = credenciaisSupabaseDeTeste();
+  if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname))
+    throw new Error("A prova exige Supabase local descartável.");
+  const db = createClient(url, serviceRole, { auth: { persistSession: false } });
+  const seed = JSON.parse(readFileSync(".e2e-creds.json", "utf8")) as {
+    org_id: string;
+    users: Record<string, { id: string }>;
+  };
+  const reuniao = randomUUID(),
+    participante = randomUUID(),
+    trabalho = randomUUID(),
+    insight = randomUUID();
+  const endpoint = `/api/v1/reunioes/${reuniao}/insights`;
+  let sinais = 0;
+  const sinalSchema = z.object({
+    event: z.literal("broadcast"),
+    topic: z.literal(`realtime:reunioes-insights:${reuniao}`),
+    payload: z.object({
+      event: z.literal("atualizado"),
+      payload: z.unknown(),
+    }),
+  });
+  // realtime.send acrescenta o UUID técnico do transporte; texto continua proibido.
+  const conteudoSinalSchema = z
+    .object({ reuniao_id: z.literal(reuniao), id: z.uuid().optional() })
+    .strict();
+  page.on("websocket", (socket) =>
+    socket.on("framereceived", ({ payload }) => {
+      // O SDK instalado usa protocolo 2, inclusive broadcasts binários.
+      // O próprio decoder evita uma cópia incompleta do protocolo no teste.
+      const frames: unknown[] = [];
+      try {
+        db.realtime.decode(
+          typeof payload === "string" ? payload : Uint8Array.from(payload).buffer,
+          (frame) => {
+            frames.push(frame);
+          },
+        );
+      } catch {
+        return;
+      }
+      const frame = sinalSchema.safeParse(frames[0]);
+      if (frame.success) {
+        expect(conteudoSinalSchema.safeParse(frame.data.payload.payload).success).toBe(true);
+        sinais++;
+      }
+    }),
+  );
+  await loginComoDono(page, cred);
+  await page.goto("/admin/modulos");
+  const modulo = page.getByTestId("modulo-reunioes");
+  await expect(modulo).toBeVisible();
+  const instalar = page.getByTestId("instalar-reunioes");
+  if (await instalar.isVisible()) await instalar.click();
+  await expect(modulo.getByText(/instalado/i)).toBeVisible({ timeout: 30000 });
+  // A instalação cria as tabelas numa transação. O PostgREST recarrega seu
+  // catálogo de modo assíncrono; a fixture usa a Data API para semear dados.
+  await expect
+    .poll(
+      async () => {
+        const { error } = await db
+          .from("reunioes_insights")
+          .select("id")
+          .eq("organization_id", seed.org_id)
+          .limit(1);
+        return error?.code ?? null;
+      },
+      { timeout: 15000 },
+    )
+    .toBeNull();
+  const cfg = await db
+    .from("reunioes_config")
+    .upsert({ organization_id: seed.org_id, habilitado: true });
+  expect(cfg.error).toBeNull();
+  const criada = await db.from("reunioes").insert({
+    id: reuniao,
+    organization_id: seed.org_id,
+    criador_id: seed.users.dono!.id,
+    titulo: "Conversa comercial de teste",
+    sala: `insights-e2e-${reuniao}`,
+  });
+  expect(criada.error).toBeNull();
+  const conexaoVisual = [
+    ["REUNIOES_LIVEKIT_URL", "ws://127.0.0.1:9"],
+    ["REUNIOES_LIVEKIT_API_KEY", "projeto-sintetico-da-prova-visual"],
+    ["REUNIOES_LIVEKIT_API_SECRET", "segredo-sintetico-exclusivo-da-prova-visual"],
+  ] as const;
+  const chavesVisuais = conexaoVisual.map(([chave]) => chave);
+  const anteriores = await db.from("platform_config").select("chave").in("chave", chavesVisuais);
+  expect(anteriores.error).toBeNull();
+  // O cenário exige instalação fresca; nunca substitui conexão de outra prova.
+  expect(anteriores.data).toEqual([]);
+  try {
+    await page.goto("/app/reunioes");
+    await expect(page.getByRole("button", { name: "Nova reunião", exact: true })).toBeDisabled();
+    await expect(
+      page.getByText("Falta conectar o servidor de reuniões", { exact: true }),
+    ).toBeVisible();
+    // A criação só abre depois de conectar a instalação. Configuramos pela
+    // tela real, com valores sintéticos em loopback; nunca entramos na sala.
+    await page.goto("/admin/configuracao");
+    for (const [chave, valor] of conexaoVisual) {
+      await page.locator(`#config-${chave}`).fill(valor);
+      await page.getByTestId(`salvar-${chave}`).click();
+      await expect(page.getByTestId(`voltar-${chave}`)).toBeVisible();
+    }
+    await page.goto("/app/reunioes");
+    await page.getByRole("button", { name: "Nova reunião", exact: true }).click();
+    const criacao = page.getByRole("dialog");
+    await expect(
+      criacao.getByRole("button", { name: "Criar reunião", exact: true }),
+    ).toBeDisabled();
+    await criacao.getByLabel("Assunto da reunião").fill("Apresentação da proposta");
+    await expect(criacao.getByRole("button", { name: "Criar reunião", exact: true })).toBeEnabled();
+    await expect(criacao.getByText("Equipe e convidados", { exact: true })).toBeVisible();
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-criacao.png"),
+    });
+    await criacao.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await page.goto(`/app/reunioes/${reuniao}`);
+    await expect(
+      page.getByRole("heading", { name: "Conversa comercial de teste", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Câmera desligada", exact: true }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect(
+      page.getByRole("button", { name: "Microfone desligado", exact: true }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-pre-entrada.png"),
+    });
+    await page.getByRole("button", { name: "Preparar insights", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("button", { name: "Voltar aos insights", exact: true }),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Acompanhar por padrão")).toHaveValue("convidados");
+    const padrao = (await (await page.request.get(endpoint)).json()).data.configuracao;
+    expect(padrao).toMatchObject({
+      habilitado: true,
+      automatico: true,
+      acompanhamento: "convidados",
+      participantes_ids: [],
+    });
+    const ia = page.waitForEvent("popup");
+    await dialog.getByRole("link", { name: "Configurar IA da reunião", exact: true }).click();
+    const painelIa = await ia;
+    await expect(painelIa.getByTestId("ponto-reunioes_detectar_oportunidade")).toBeVisible();
+    await expect(painelIa.getByTestId("ponto-reunioes_sugerir_resposta")).toBeVisible();
+    await expect(painelIa.getByTestId("ponto-sentiment_classify")).toHaveCount(0);
+    await painelIa.close();
+    await dialog
+      .getByLabel("Objetivo e orientações comerciais")
+      .fill("Entender a objeção de preço e explicar o suporte incluído.");
+    await dialog.getByRole("button", { name: "Salvar configuração", exact: true }).click();
+    await expect
+      .poll(
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.objetivo,
+      )
+      .toBe("Entender a objeção de preço e explicar o suporte incluído.");
+    await dialog.getByText("Documentos desta reunião", { exact: true }).click();
+    const envio = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith(`${endpoint}/documentos`),
+    );
+    const adicionar = dialog.getByLabel("Adicionar PDF, TXT, Markdown ou CSV");
+    await expect(adicionar).toBeEnabled();
+    await adicionar.setInputFiles({
+      name: "Plano reservado.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("O plano inclui suporte durante o horário comercial."),
+    });
+    const respostaEnvio = await envio;
+    expect(respostaEnvio.status()).toBe(200);
+    await expect(dialog.getByText("Plano reservado.txt", { exact: true })).toBeVisible();
+    const fonte = await db
+      .from("ai_knowledge_sources")
+      .select("id")
+      .eq("organization_id", seed.org_id)
+      .eq("name", "Plano reservado.txt");
+    expect(fonte.error).toBeNull();
+    expect(fonte.data).toEqual([]);
+    const p = await db.from("reunioes_participantes").insert({
+      id: participante,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      nome: "Lead de teste",
+    });
+    expect(p.error).toBeNull();
+    await dialog.getByRole("button", { name: "Pausar insights", exact: true }).click();
+    await expect
+      .poll(
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.habilitado,
+      )
+      .toBe(false);
+    await expect(
+      dialog.getByRole("button", { name: "Iniciar acompanhamento", exact: true }),
+    ).toBeVisible();
+    await dialog.getByLabel("Acompanhar por padrão").selectOption("selecionados");
+    await dialog.getByRole("checkbox", { name: "Lead de teste", exact: true }).check();
+    await dialog.getByRole("button", { name: "Iniciar acompanhamento", exact: true }).click();
+    await expect
+      .poll(
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.automatico,
+      )
+      .toBe(true);
+    await expect(
+      dialog.getByRole("button", { name: "Pausar insights", exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Voltar aos insights", exact: true }).click();
+    await expect(dialog.getByLabel("Objetivo e orientações comerciais")).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: "Analisar última fala do lead", exact: true }),
+    ).toHaveCount(0);
+    const j = await db.from("reunioes_insights_trabalhos").insert({
+      id: trabalho,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      usuario_id: seed.users.dono!.id,
+      participante_id: participante,
+      revisao: 1,
+      chave: randomUUID(),
+      modo: "manual",
+      estado: "processando",
+      etapa: "consultando",
+    });
+    expect(j.error).toBeNull();
+    await expect.poll(() => sinais, { timeout: 10000 }).toBeGreaterThan(0);
+    await expect(dialog.getByText("Consultando materiais…", { exact: true })).toBeVisible();
+    const i = await db.from("reunioes_insights").insert({
+      id: insight,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      trabalho_id: trabalho,
+      tipo: "objecao",
+      pergunta: "O que está incluído no preço?",
+      citacao: "Meu fornecedor cobra menos.",
+      resposta: {
+        resposta:
+          "Vamos comparar o que cada proposta inclui: nosso plano oferece suporte no horário comercial.",
+        fundamento: "O material informa o suporte incluído.",
+        proxima_pergunta: "A proposta atual também inclui suporte?",
+        fontes_ids: ["fonte-teste"],
+        sustentada: true,
+      },
+      fontes: [
+        {
+          id: "fonte-teste",
+          nome: "Plano reservado.txt",
+          texto: "O plano inclui suporte durante o horário comercial.",
+          origem: "documento",
+        },
+      ],
+    });
+    expect(i.error).toBeNull();
+    const concluido = await db
+      .from("reunioes_insights_trabalhos")
+      .update({ estado: "concluido", etapa: null })
+      .eq("id", trabalho);
+    expect(concluido.error).toBeNull();
+    const cartao = dialog.getByRole("article", { name: "Insight: O que está incluído no preço?" });
+    const novas = dialog.getByRole("button", { name: /^Ver novas sugestões/ });
+    await expect(cartao.or(novas)).toBeVisible({ timeout: 15000 });
+    if (await novas.isVisible()) await novas.click();
+    await expect(cartao).toBeVisible({ timeout: 15000 });
+    await expect(cartao.getByText("Resposta sugerida", { exact: true })).toBeVisible();
+    await cartao.getByText("Fundamento e fontes", { exact: true }).click();
+    await expect(
+      cartao.getByText("O plano inclui suporte durante o horário comercial.", { exact: true }),
+    ).toBeVisible();
+    await cartao.getByRole("button", { name: "Incorreto", exact: true }).click();
+    await expect(cartao.getByRole("button", { name: "Incorreto", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const feedback = await db
+      .from("reunioes_insights_feedback")
+      .select("valor")
+      .eq("organization_id", seed.org_id)
+      .eq("reuniao_id", reuniao)
+      .eq("insight_id", insight);
+    expect(feedback.error).toBeNull();
+    expect(feedback.data?.[0]?.valor).toBe("incorreto");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await cartao.scrollIntoViewIfNeeded();
+    const caixa = await dialog.boundingBox();
+    expect(caixa!.width).toBeLessThanOrEqual(390);
+    await expect(cartao.getByRole("button", { name: "Foi útil", exact: true })).toBeVisible();
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("insights-celular.png"),
+    });
+    await expect(
+      dialog.getByRole("button", { name: "Configurar insights", exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Configurar insights", exact: true }).click();
+    await expect(dialog.getByLabel("Objetivo e orientações comerciais")).toBeVisible();
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-configuracao-celular.png"),
+    });
+    await page.keyboard.press("Escape");
+    // Texto sintético no banco real: prova da leitura, sem iniciar captura ou STT cloud.
+    const sessao = randomUUID();
+    const transcricao = await db.from("reunioes_transcricoes").insert({
+      id: sessao,
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      solicitante_id: seed.users.dono!.id,
+      provedor: "deepgram",
+      modelo: "nova-3",
+      idioma: "pt-BR",
+      regiao: "global",
+      estado: "concluida",
+    });
+    expect(transcricao.error).toBeNull();
+    const instante = new Date().toISOString();
+    const fala = await db.from("reunioes_transcricao_trechos").insert({
+      organization_id: seed.org_id,
+      reuniao_id: reuniao,
+      sessao_id: sessao,
+      participante_id: participante,
+      fluxo_id: randomUUID(),
+      inicio_em: instante,
+      fim_em: instante,
+      texto: "O suporte também está incluído na proposta?",
+    });
+    expect(fala.error).toBeNull();
+    await page.goto("/app/reunioes");
+    const encontro = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: "Conversa comercial de teste", exact: true }),
+    });
+    await encontro.getByRole("button", { name: "Histórico", exact: true }).click();
+    const historico = page.getByRole("dialog");
+    await expect(
+      historico.getByText("O suporte também está incluído na proposta?", { exact: true }),
+    ).toBeVisible();
+    await expect(historico.getByText("Registro da conversa", { exact: true })).toBeVisible();
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("reunioes-transcricao-celular.png"),
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    // dispensa-da-espera: contexto sem página, usado somente para recusar acesso pela API.
+    const externo = await browser.newContext();
+    try {
+      const r = await externo.request.get(new URL(endpoint, page.url()).toString());
+      expect([401, 403]).toContain(r.status());
+      expect(await r.text()).not.toContain("Meu fornecedor cobra menos");
+    } finally {
+      await externo.close();
+    }
+  } finally {
+    await db.from("reunioes").delete().eq("organization_id", seed.org_id).eq("id", reuniao);
+    const limpeza = await db.from("platform_config").delete().in("chave", chavesVisuais);
+    expect(limpeza.error).toBeNull();
+  }
+});

@@ -29,8 +29,28 @@
  * `tests/unit/audit-lista-do-painel-e-derivada.test.tsx` reprova quem tentar.
  */
 export const AUDIT_ACTIONS = [
-  "reunioes.stt_configurado", "reunioes.stt_testado", "reunioes.transcricao_iniciada", "reunioes.transcricao_pausada", "reunioes.transcricao_finalizada",
-  "reunioes.configuradas", "reunioes.criada", "reunioes.convite_criado", "reunioes.convites_revogados", "reunioes.entrada", "reunioes.encerrada", "reunioes.mensagem", "reunioes.mao_alterada", "reunioes.saida",
+  "reunioes.insights_configurados",
+  "reunioes.insight_solicitado",
+  "reunioes.insight_avaliado",
+  "reunioes.documento_removido",
+  "reunioes.documento_reprocessado",
+  "reunioes.documento_adicionado",
+  "reunioes.insights_pesquisa_configurada",
+  "reunioes.insights_gerados",
+  "reunioes.stt_configurado",
+  "reunioes.stt_testado",
+  "reunioes.transcricao_iniciada",
+  "reunioes.transcricao_pausada",
+  "reunioes.transcricao_finalizada",
+  "reunioes.configuradas",
+  "reunioes.criada",
+  "reunioes.convite_criado",
+  "reunioes.convites_revogados",
+  "reunioes.entrada",
+  "reunioes.encerrada",
+  "reunioes.mensagem",
+  "reunioes.mao_alterada",
+  "reunioes.saida",
   // Módulo opcional `amigo` (#4227).
   "amigo.configured",
   "amigo.disconnected",
@@ -1656,8 +1676,15 @@ export const AUDIT_ACTIONS = [
   // cala a cobrança da organização inteira, e "quem desligou, e quando" só tem
   // resposta na trilha — a coluna guarda só o valor de agora.
   "ai.lembrete_de_caso_configurado",
-  "cadencia.created", "cadencia.updated", "cadencia.deleted", "cadencia.activated", "cadencia.paused",
-  "cadencia.lead_inscrito", "cadencia.lead_retirado", "cadencia.settings_updated", "cron.cadencia_worker",
+  "cadencia.created",
+  "cadencia.updated",
+  "cadencia.deleted",
+  "cadencia.activated",
+  "cadencia.paused",
+  "cadencia.lead_inscrito",
+  "cadencia.lead_retirado",
+  "cadencia.settings_updated",
+  "cron.cadencia_worker",
   // Setores de atendimento (migration 0801): cadastro e vínculo atendente →
   // setor, feitos por manager+ na Equipe › Setores. O vínculo não guarda
   // histórico — "quem estava no setor que foi apagado" só a trilha responde.

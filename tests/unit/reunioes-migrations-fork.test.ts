@@ -7,13 +7,16 @@ describe("atualização das migrations privadas de reuniões", () => {
   it.each([
     "20261206215022_9667_reunioes_modulo_opcional.sql",
     "20261206234535_9668_reunioes_transcricao_cloud.sql",
+    "20261211145310_9682_reunioes_insights_cloud.sql",
+    "20261214154000_9683_reunioes_apoio_automatico.sql",
   ])("mantém %s integral no baseline usado pelo instalador", (nome) => {
     const historico = readFileSync(`supabase/legacy-fork/${nome}`, "utf8").trim();
     expect(baseline.includes(historico)).toBe(true);
   });
 
   it("reserva a sequência oficial ao upstream, sem disputar números com reuniões", () => {
-    expect(readdirSync("supabase/migrations").filter((nome) => nome.includes("_reunioes_")))
-      .toEqual([]);
+    expect(
+      readdirSync("supabase/migrations").filter((nome) => nome.includes("_reunioes_")),
+    ).toEqual([]);
   });
 });

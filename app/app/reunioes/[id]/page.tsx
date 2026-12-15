@@ -1,3 +1,4 @@
+import { roleAtLeast } from "@/lib/auth/types";
 import { notFound } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -23,5 +24,5 @@ export default async function ReuniaoPage({ params }: { params: Promise<{ id: st
   } catch {
     notFound();
   }
-  return <SalaReuniao id={id} />;
+  return <SalaReuniao id={id} permitirInsights={roleAtLeast(org.role, "agent")} />;
 }

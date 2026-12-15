@@ -9,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { clienteLiveKit, servidorPronto, configuracaoLiveKit } from "./livekit";
 import type { Reuniao } from "./contratos";
 import { manterTranscricoes } from "./transcricao/service";
+import { manterInsights } from "./insights/retencao";
 import { fecharSala } from "./service";
 
 const eventoSchema = z.object({
@@ -102,6 +103,7 @@ export async function manterReunioes(requestId: string) {
     "select to_regclass('public.reunioes') is not null as existe",
   );
   if (!existe[0]?.existe) return { apagadas: 0, encerradas: 0 };
+  await manterInsights(requestId);
   await manterTranscricoes();
   const ligado = await moduloLigado(createAdminClient(), "reunioes");
   const apagadas = await query<{ organization_id: string; total: string }>(

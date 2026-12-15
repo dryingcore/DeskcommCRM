@@ -1,3 +1,4 @@
+import { insightsReuniaoHandler } from "@/lib/reunioes/insights/processador";
 /**
  * ORGANIZAÇÃO PARADA NÃO GASTA NEM FALA — pelo barramento de eventos.
  *
@@ -94,6 +95,7 @@ const PULA: EventHandler[] = [
   aiSentimentHandler,
   aiHandoffFromSentimentHandler,
   ragIndexerHandler,
+  insightsReuniaoHandler,
   mediaDeriveHandler,
   automationRulesHandler,
   followupGatilhoRetornoHandler,

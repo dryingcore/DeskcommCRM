@@ -1645,6 +1645,7 @@ jobs:
       # cabeçalho do job. Nenhuma das duas posta no webhook do WAHA nem usa o
       # Graph.
       SPECS_PARTE_8: >-
+        reunioes-insights.spec.ts
         paineis-de-origem-e-vendas.spec.ts
         numero-sem-whatsapp.spec.ts
         sidebar-scroll-lock.spec.ts
@@ -2842,6 +2843,19 @@ jobs:
         with:
           name: jev-roteador-telas
           path: test-results/**/jev-roteador-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Dados sintéticos: a captura do painel também precisa sobreviver à
+      # rodada verde, sem depender do relatório de falhas do Playwright.
+      - name: Guardar prova visual dos insights de reunião
+        if: ${{ !cancelled() && matrix.parte == 8 }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: reunioes-insights-tela
+          path: |
+            test-results/**/insights-celular.png
+            test-results/**/reunioes-*.png
           if-no-files-found: ignore
           retention-days: 7
 

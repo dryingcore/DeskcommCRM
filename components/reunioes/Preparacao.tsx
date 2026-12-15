@@ -9,6 +9,8 @@ import {
   VideoCamera,
   VideoCameraSlash,
   SpeakerHigh,
+  ShieldCheck,
+  ArrowRight,
 } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
@@ -134,14 +136,19 @@ export function Preparacao({
     tone.onended = () => void context.close();
   };
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6 p-4 py-8 lg:grid-cols-[1.3fr_1fr] lg:p-8">
-      <div className="space-y-4">
-        <p className="rounded-lg border bg-surface-elevated p-3 text-sm text-muted-foreground">
-          {t(
-            "O organizador pode ativar transcrição por um provedor cloud. Você verá um aviso na reunião. O texto fica no histórico; o áudio não é guardado pelo CRM.",
-          )}
-        </p>
-        <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border bg-surface-elevated">
+    <div className="grid w-full min-w-0 gap-6 p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)] lg:items-start lg:p-6">
+      <section
+        aria-label={t("Prévia dos dispositivos")}
+        className="min-w-0 overflow-hidden rounded-xl border bg-surface"
+      >
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+          <h2 className="text-sm font-semibold">{t("Sua prévia")}</h2>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheck size={16} aria-hidden />
+            {t("Somente você pode ver")}
+          </span>
+        </div>
+        <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-surface-elevated">
           <video
             ref={video}
             autoPlay
@@ -150,16 +157,18 @@ export function Preparacao({
             className={escolhas.camera ? "h-full w-full -scale-x-100 object-cover" : "hidden"}
           />
           {!escolhas.camera && (
-            <div className="space-y-3 text-center text-muted-foreground">
-              <VideoCameraSlash size={36} className="mx-auto" aria-hidden />
-              <p>{t("Sua câmera está desligada")}</p>
+            <div className="space-y-4 p-4 text-center text-muted-foreground">
+              <div className="mx-auto flex size-16 items-center justify-center rounded-full border bg-surface">
+                <VideoCameraSlash size={28} weight="duotone" aria-hidden />
+              </div>
+              <p className="text-sm">{t("Sua câmera está desligada")}</p>
             </div>
           )}
-          <span className="absolute bottom-3 left-3 rounded-sm bg-background/90 px-3 py-1 text-sm">
+          <span className="absolute bottom-3 left-3 rounded-md border bg-surface px-3 py-1 text-xs text-muted-foreground">
             {t("Somente sua prévia")}
           </span>
         </div>
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="flex flex-wrap justify-center gap-2 border-t p-4">
           <Button
             variant={escolhas.microfone ? "primary" : "secondary"}
             aria-pressed={escolhas.microfone}
@@ -178,7 +187,7 @@ export function Preparacao({
           </Button>
         </div>
         {escolhas.microfone && (
-          <div className="space-y-1">
+          <div className="space-y-2 border-t px-5 py-4 text-xs text-muted-foreground">
             <Label>{t("Nível do microfone")}</Label>
             <meter
               min={0}
@@ -189,78 +198,105 @@ export function Preparacao({
             />
           </div>
         )}
-      </div>
-      <div className="flex flex-col justify-center gap-5">
-        <div>
-          <p className="mb-2 text-sm text-muted-foreground">{t("Tudo pronto para entrar?")}</p>
-          <h1 className="text-2xl font-bold tracking-tight">{titulo}</h1>
-          <p className="mt-3 text-sm text-muted-foreground">
-            {t("Confira seus dispositivos. Você só será ouvido e visto depois de entrar.")}
-          </p>
-        </div>
-        {convidado && (
-          <div className="space-y-2">
-            <Label htmlFor="nome-convidado">{t("Seu nome")}</Label>
-            <Input
-              id="nome-convidado"
-              autoComplete="name"
-              value={nome}
-              maxLength={80}
-              onChange={(e) => setNome(e.target.value)}
-            />
+      </section>
+      <div className="min-w-0 space-y-4">
+        <section className="space-y-5 rounded-xl border bg-surface p-5 sm:p-6">
+          <div className="space-y-2 border-b pb-5">
+            <p className="text-xs font-medium text-accent">{t("Tudo pronto para entrar?")}</p>
+            <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{titulo}</h1>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t("Confira seus dispositivos. Você só será ouvido e visto depois de entrar.")}
+            </p>
           </div>
-        )}
-        {(
-          [
-            ["audioinput", "audioId", t("Microfone")],
-            ["videoinput", "videoId", t("Câmera")],
-          ] as const
-        ).map(([tipo, chave, label]) => (
-          <div key={tipo} className="space-y-2">
-            <Label htmlFor={tipo}>{label}</Label>
-            <select
-              id={tipo}
-              className="min-h-11 w-full rounded-sm border bg-background px-3 text-sm"
-              value={escolhas[chave]}
-              onChange={(e) => setEscolhas((s) => ({ ...s, [chave]: e.target.value }))}
-            >
-              <option value="">{t("Padrão do dispositivo")}</option>
-              {dispositivos
-                .filter((d) => d.kind === tipo && d.deviceId)
-                .map((d, i) => (
-                  <option key={d.deviceId} value={d.deviceId}>
-                    {d.label || `${label} ${i + 1}`}
-                  </option>
-                ))}
-            </select>
-          </div>
-        ))}
-        <Button variant="ghost" onClick={testarSom}>
-          <SpeakerHigh />
-          {t("Testar alto-falante")}
-        </Button>
-        {(erro || falha) && (
-          <p
-            role="alert"
-            className="rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error"
-          >
-            {erro || falha}
-          </p>
-        )}
-        <Button
-          size="lg"
-          disabled={pendente || !!falha || (convidado && !nome.trim())}
-          onClick={() => {
-            onEntrar(nome.trim(), escolhas);
-          }}
-        >
-          {pendente ? t("Entrando...") : t("Entrar na reunião")}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          {t(
-            "As mensagens do chat ficam no histórico desta reunião e podem ser lidas pelos participantes.",
+          {convidado && (
+            <div className="space-y-2">
+              <Label htmlFor="nome-convidado">{t("Seu nome")}</Label>
+              <Input
+                id="nome-convidado"
+                autoComplete="name"
+                value={nome}
+                maxLength={80}
+                onChange={(e) => setNome(e.target.value)}
+              />
+            </div>
           )}
-        </p>
+          <fieldset className="space-y-4">
+            <legend className="mb-3 text-sm font-semibold">{t("Áudio e vídeo")}</legend>
+            {(
+              [
+                ["audioinput", "audioId", t("Microfone")],
+                ["videoinput", "videoId", t("Câmera")],
+              ] as const
+            ).map(([tipo, chave, label]) => (
+              <div key={tipo} className="space-y-2">
+                <Label htmlFor={tipo}>{label}</Label>
+                <select
+                  id={tipo}
+                  className="h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  value={escolhas[chave]}
+                  onChange={(e) => setEscolhas((s) => ({ ...s, [chave]: e.target.value }))}
+                >
+                  <option value="">{t("Padrão do dispositivo")}</option>
+                  {dispositivos
+                    .filter((d) => d.kind === tipo && d.deviceId)
+                    .map((d, i) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label || `${label} ${i + 1}`}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            ))}
+            <Button
+              variant="ghost"
+              className="justify-start px-0 text-muted-foreground"
+              onClick={testarSom}
+            >
+              <SpeakerHigh />
+              {t("Testar alto-falante")}
+            </Button>
+          </fieldset>
+          {(erro || falha) && (
+            <p
+              role="alert"
+              className="rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error"
+            >
+              {erro || falha}
+            </p>
+          )}
+          <aside className="flex items-start gap-3 border-t pt-4">
+            <ShieldCheck
+              size={20}
+              weight="duotone"
+              className="mt-0.5 shrink-0 text-accent"
+              aria-hidden
+            />
+            <div className="space-y-1.5">
+              <h2 className="text-sm font-semibold">{t("Transcrição e insights")}</h2>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t(
+                  "A transcrição e o apoio de IA iniciam automaticamente quando configurados. O áudio dos microfones é enviado ao provedor cloud e o texto fica no histórico; o CRM não guarda o áudio. Você verá o estado na reunião.",
+                )}
+              </p>
+            </div>
+          </aside>
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={pendente || !!falha || (convidado && !nome.trim())}
+            onClick={() => {
+              onEntrar(nome.trim(), escolhas);
+            }}
+          >
+            {pendente ? t("Entrando...") : t("Entrar na reunião")}
+            <ArrowRight aria-hidden />
+          </Button>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t(
+              "As mensagens do chat ficam no histórico desta reunião e podem ser lidas pelos participantes.",
+            )}
+          </p>
+        </section>
       </div>
     </div>
   );

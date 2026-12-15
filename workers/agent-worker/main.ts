@@ -2,7 +2,7 @@ import { disporJobAposFalha } from "./dispor-job-apos-falha";
 import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-reply";
 import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { createMeetDeliveryHandler } from "@/lib/agent-engine/agent/meet-delivery";
-import { claimOfJob } from "@/lib/agent-engine/queue/claim";
+import { carimboExigido, claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
@@ -355,6 +355,24 @@ export async function startWorker(
     },
     log,
     loopsAbort.signal,
+    {
+      // Duas análises e uma indexação por processo. A trava no banco mantém uma análise
+      // por reunião; cron e réplicas disputam o mesmo claim, sem duplicação.
+      viasParalelas: [
+        "reunioes.insight_solicitado",
+        "reunioes.insight_solicitado",
+        "reunioes.documento_enviado",
+      ].map((tipo) => ({
+        tipos: [tipo],
+        knobs: {
+          intervalMs: 250,
+          idleIntervalMs: 750,
+          idleMaxMs: 1500,
+          staleSweepMs: env.EVENT_LOG_DRAIN_STALE_SWEEP_MS,
+          batchSize: 1,
+        },
+      })),
+    },
   );
 
   // Watchdog de sessão (4A-2): reconcilia channel_sessions×WAHA + redrive de
@@ -448,7 +466,7 @@ export async function startWorker(
       // esperava, alguém do nosso lado já respondeu o cliente, não há o que
       // responder — sair agora seria repetir quem já atendeu.
       if (esperouPorSaldo(job) && (await jaNaoHaOQueResponder(pool, job))) {
-        await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
+        await completeJob(pool, job.id, workerId, undefined, carimboExigido(claimOfJob(job)));
         log.info("job encerrado: a conversa foi respondida enquanto a IA esperava saldo", {
           job_id: job.id,
           kind: job.kind,
@@ -476,7 +494,7 @@ export async function startWorker(
             )
           : executar(),
       );
-      await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
+      await completeJob(pool, job.id, workerId, undefined, carimboExigido(claimOfJob(job)));
       log.info("job concluído", { job_id: job.id, kind: job.kind });
       if (esperouPorSaldo(job)) {
         try {
@@ -535,7 +553,7 @@ export async function startWorker(
           log.error("aviso de falta de saldo não entrou na Central", { job_id: job.id, error: errMsg(avisoErr) });
         }
         try {
-          await adiarAteORecarregar(pool, job, workerId, err, claimOfJob(job)?.acquired_at);
+          await adiarAteORecarregar(pool, job, workerId, err, carimboExigido(claimOfJob(job)));
         } catch (adiarErr) {
           log.error("espera de saldo indisponível — lease expira via reaper", {
             job_id: job.id,

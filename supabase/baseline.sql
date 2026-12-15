@@ -90907,6 +90907,337 @@ do $upgrade$ begin
 end $upgrade$;
 notify pgrst,'reload schema';
 
+-- manifest: 9682 - Insights opcionais de reunião, contexto privado, fila durável e fontes verificáveis; só provisiona nas instalações do módulo.
+create or replace function public.fn_reunioes_preparar_insights()
+returns void language plpgsql security definer set search_path=public,pg_temp as $body$
+declare t text;
+begin
+  create table if not exists public.reunioes_insights_config (
+    organization_id uuid not null references public.organizations(id) on delete cascade,
+    reuniao_id uuid not null,
+    configuracao jsonb default '{}'::jsonb,
+    revisao integer not null default 0,
+    usuario_id uuid references auth.users(id) on delete set null,
+    atualizada_em timestamptz not null default now(),
+    primary key(organization_id,reuniao_id),
+    foreign key(organization_id,reuniao_id) references public.reunioes(organization_id,id) on delete cascade
+  );
+  create table if not exists public.reunioes_insights_pesquisa (
+    organization_id uuid primary key references public.organizations(id) on delete cascade,
+    ciphertext bytea not null, iv bytea not null, tag bytea not null, last4 text not null
+  );
+  create table if not exists public.reunioes_insights_documentos (
+    id uuid primary key default gen_random_uuid(),
+    organization_id uuid not null references public.organizations(id) on delete cascade,
+    reuniao_id uuid not null,
+    nome text, conteudo text,
+    estado text not null default 'aguardando' check(estado in ('aguardando','pronto','falhou')),
+    erro text, criada_em timestamptz not null default now(), atualizada_em timestamptz not null default now(), concessao uuid,
+    unique(organization_id,reuniao_id,id),
+    foreign key(organization_id,reuniao_id) references public.reunioes(organization_id,id) on delete cascade
+  );
+  create table if not exists public.reunioes_insights_trechos (
+    id uuid primary key default gen_random_uuid(),
+    organization_id uuid not null references public.organizations(id) on delete cascade,
+    reuniao_id uuid not null, documento_id uuid not null,
+    conteudo text, embedding vector(1536), modelo text not null, posicao integer not null,
+    unique(documento_id,posicao),
+    foreign key(organization_id,reuniao_id,documento_id) references public.reunioes_insights_documentos(organization_id,reuniao_id,id) on delete cascade
+  );
+  create unique index if not exists reunioes_transcricao_trechos_org_sala_id on public.reunioes_transcricao_trechos(organization_id,reuniao_id,id);
+  create table if not exists public.reunioes_insights_trabalhos (
+    id uuid primary key default gen_random_uuid(),
+    organization_id uuid not null references public.organizations(id) on delete cascade,
+    reuniao_id uuid not null, usuario_id uuid references auth.users(id) on delete set null,
+    participante_id uuid not null, trecho_id bigint,
+    revisao integer not null, chave text not null,
+    modo text not null check(modo in ('manual','automatico')),
+    estado text not null default 'aguardando' check(estado in ('aguardando','processando','concluido','ignorado','falhou','cancelado')),
+    texto text, erro text, concessao uuid, pesquisou_web boolean not null default false,
+    criada_em timestamptz not null default now(), prazo_em timestamptz not null default now()+interval '90 seconds',
+    unique(organization_id,reuniao_id,chave), unique(organization_id,reuniao_id,id),
+    foreign key(organization_id,reuniao_id,trecho_id) references public.reunioes_transcricao_trechos(organization_id,reuniao_id,id) on delete cascade,
+    foreign key(organization_id,reuniao_id,participante_id) references public.reunioes_participantes(organization_id,reuniao_id,id) on delete cascade,
+    foreign key(organization_id,reuniao_id) references public.reunioes(organization_id,id) on delete cascade
+  );
+  create unique index if not exists reunioes_insights_um_processando on public.reunioes_insights_trabalhos(organization_id,reuniao_id) where estado='processando';
+  create index if not exists reunioes_insights_trabalhos_pagina on public.reunioes_insights_trabalhos(organization_id,reuniao_id,criada_em desc);
+  create table if not exists public.reunioes_insights (
+    id uuid primary key default gen_random_uuid(),
+    organization_id uuid not null references public.organizations(id) on delete cascade,
+    reuniao_id uuid not null, trabalho_id uuid not null,
+    tipo text not null check(tipo in ('pergunta','objecao','duvida')),
+    pergunta text, citacao text, resposta jsonb, fontes jsonb, chamada_id uuid references public.llm_calls(id) on delete set null,
+    criada_em timestamptz not null default now(),
+    unique(organization_id,reuniao_id,id), unique(trabalho_id,pergunta),
+    foreign key(organization_id,reuniao_id,trabalho_id) references public.reunioes_insights_trabalhos(organization_id,reuniao_id,id) on delete cascade
+  );
+  create table if not exists public.reunioes_insights_feedback (
+    organization_id uuid not null references public.organizations(id) on delete cascade,
+    reuniao_id uuid not null, insight_id uuid not null,
+    usuario_id uuid not null references auth.users(id) on delete cascade,
+    valor text not null check(valor in ('util','incorreto','descartado')),
+    primary key(insight_id,usuario_id),
+    foreign key(organization_id,reuniao_id,insight_id) references public.reunioes_insights(organization_id,reuniao_id,id) on delete cascade
+  );
+  foreach t in array array['reunioes_insights_config','reunioes_insights_pesquisa','reunioes_insights_documentos','reunioes_insights_trechos','reunioes_insights_trabalhos','reunioes_insights','reunioes_insights_feedback'] loop
+    execute format('alter table public.%I enable row level security',t);
+    -- As APIs conferem participação e papel atuais; nenhuma leitura direta chega ao convidado.
+    execute format('revoke all on public.%I from public, anon, authenticated',t);
+  end loop;
+  -- Grants explícitos: não dependem dos privilégios padrão da Data API.
+  grant all on public.reunioes_insights_config to service_role;
+  grant all on public.reunioes_insights_pesquisa to service_role;
+  grant all on public.reunioes_insights_documentos to service_role;
+  grant all on public.reunioes_insights_trechos to service_role;
+  grant all on public.reunioes_insights_trabalhos to service_role;
+  grant all on public.reunioes_insights to service_role;
+  grant all on public.reunioes_insights_feedback to service_role;
+  drop trigger if exists reunioes_insights_fala on public.reunioes_transcricao_trechos;
+  create trigger reunioes_insights_fala after insert on public.reunioes_transcricao_trechos
+    for each row execute function public.fn_reunioes_insights_fala();
+end $body$;
+revoke execute on function public.fn_reunioes_preparar_insights() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_preparar_insights() to service_role;
+
+create or replace function public.fn_reunioes_insights_fala()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $body$
+declare c record; trabalho uuid;
+begin
+  select * into c from public.reunioes_insights_config where organization_id=new.organization_id and reuniao_id=new.reuniao_id;
+  if c is null or not coalesce((c.configuracao->>'habilitado')::boolean,false)
+    or not coalesce((c.configuracao->>'automatico')::boolean,false)
+    or not coalesce(c.configuracao->'participantes_ids' ? new.participante_id::text,false)
+    or new.texto is null or length(new.texto)<4 then return new; end if;
+  if (select count(*) from public.reunioes_insights_trabalhos where organization_id=new.organization_id and reuniao_id=new.reuniao_id)>=300 then return new; end if;
+  if (select count(*) from public.reunioes_insights where organization_id=new.organization_id and reuniao_id=new.reuniao_id and pergunta is not null)>=coalesce((c.configuracao->>'limite_por_reuniao')::integer,30) then return new; end if;
+  -- Uma oportunidade por participante e janela de oito segundos. O consumidor reúne as falas finais.
+  insert into public.reunioes_insights_trabalhos(organization_id,reuniao_id,usuario_id,participante_id,trecho_id,revisao,chave,modo)
+    values(new.organization_id,new.reuniao_id,c.usuario_id,new.participante_id,new.id,c.revisao,
+      'auto:'||new.participante_id||':'||floor(extract(epoch from new.fim_em)/8)::text,'automatico')
+    on conflict(organization_id,reuniao_id,chave) do nothing returning id into trabalho;
+  if trabalho is not null then
+    insert into public.event_log(organization_id,event_type,entity_kind,entity_id,payload)
+      values(new.organization_id,'reunioes.insight_solicitado','reunioes',new.reuniao_id,jsonb_build_object('trabalho_id',trabalho));
+  end if;
+  return new;
+end $body$;
+revoke execute on function public.fn_reunioes_insights_fala() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_insights_fala() to service_role;
+
+-- Estende a provisionadora existente sem congelar uma cópia do seu corpo.
+-- A reaplicação do baseline volta a passar pela provisionadora original antes deste apêndice.
+do $patch$
+declare corpo text;
+begin
+  select prosrc into corpo from pg_proc where oid='public.fn_reunioes_provisionar()'::regprocedure;
+  if position('perform public.fn_reunioes_preparar_insights()' in corpo)=0 then
+    corpo:=regexp_replace(corpo,'[Ee][Nn][Dd][[:space:]]*;?[[:space:]]*$','perform public.fn_reunioes_preparar_insights(); end;');
+    if position('perform public.fn_reunioes_preparar_insights()' in corpo)=0 then raise exception 'A provisionadora de reuniões não pôde ser estendida'; end if;
+    execute format('create or replace function public.%I() returns void language plpgsql security definer set search_path=public,pg_temp as %L','fn_reunioes_provisionar',corpo);
+  end if;
+  if exists(select 1 from public.modulos_instalados where modulo='reunioes') then perform public.fn_reunioes_provisionar(); end if;
+end $patch$;
+revoke execute on function public.fn_reunioes_provisionar() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_provisionar() to service_role;
+
+insert into public.modulo_secoes_lgpd(modulo,tabela,ligacao,colunas,colunas_rotulo) values
+ ('reunioes','reunioes_insights_config','organization_id=$1 and reuniao_id in (select id from public.reunioes where organization_id=$1 and contato_id=$2)',array['configuracao'],'{}'),
+ ('reunioes','reunioes_insights_documentos','organization_id=$1 and reuniao_id in (select id from public.reunioes where organization_id=$1 and contato_id=$2)',array['nome','conteudo'],'{}'),
+ ('reunioes','reunioes_insights_trechos','organization_id=$1 and reuniao_id in (select id from public.reunioes where organization_id=$1 and contato_id=$2)',array['conteudo','embedding'],'{}'),
+ ('reunioes','reunioes_insights_trabalhos','organization_id=$1 and reuniao_id in (select id from public.reunioes where organization_id=$1 and contato_id=$2)',array['texto'],'{}'),
+ ('reunioes','reunioes_insights','organization_id=$1 and reuniao_id in (select id from public.reunioes where organization_id=$1 and contato_id=$2)',array['pergunta','citacao','resposta','fontes'],'{}')
+on conflict(modulo,tabela) do update set ligacao=excluded.ligacao,colunas=excluded.colunas,colunas_rotulo=excluded.colunas_rotulo;
+notify pgrst,'reload schema';
+
+-- manifest: 9683 - Apoio automático na entrada, alvo por convidados e permissão de transcrição preselecionada em novas empresas; preserva pausas e escolhas anteriores.
+create or replace function public.fn_reunioes_participante_alvo(org uuid, reuniao uuid, participante uuid, cfg jsonb)
+returns boolean language plpgsql stable security invoker set search_path=public,pg_temp as $body$
+begin
+  return exists(select 1 from public.reunioes_participantes p
+    join public.reunioes r on r.organization_id=p.organization_id and r.id=p.reuniao_id
+    where p.organization_id=org and p.reuniao_id=reuniao and p.id=participante
+    and case coalesce(cfg->>'acompanhamento','selecionados')
+      when 'convidados' then p.usuario_id is null
+      else coalesce(cfg->'participantes_ids' ? p.id::text,false) end);
+end $body$;
+revoke execute on function public.fn_reunioes_participante_alvo(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.fn_reunioes_participante_alvo(uuid,uuid,uuid,jsonb) to service_role;
+
+create or replace function public.fn_reunioes_insights_fala()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $body$
+declare c record; trabalho uuid;
+begin
+  select * into c from public.reunioes_insights_config where organization_id=new.organization_id and reuniao_id=new.reuniao_id;
+  if c is null or not coalesce((c.configuracao->>'habilitado')::boolean,false)
+    or not coalesce((c.configuracao->>'automatico')::boolean,false)
+    or not public.fn_reunioes_participante_alvo(new.organization_id,new.reuniao_id,new.participante_id,c.configuracao)
+    or new.texto is null or length(new.texto)<4 then return new; end if;
+  if (select count(*) from public.reunioes_insights_trabalhos where organization_id=new.organization_id and reuniao_id=new.reuniao_id)>=300 then return new; end if;
+  if (select count(*) from public.reunioes_insights where organization_id=new.organization_id and reuniao_id=new.reuniao_id and pergunta is not null)>=coalesce((c.configuracao->>'limite_por_reuniao')::integer,30) then return new; end if;
+  -- Uma oportunidade por participante e janela de oito segundos. O consumidor reúne as falas finais.
+  insert into public.reunioes_insights_trabalhos(organization_id,reuniao_id,usuario_id,participante_id,trecho_id,revisao,chave,modo)
+    values(new.organization_id,new.reuniao_id,c.usuario_id,new.participante_id,new.id,c.revisao,
+      'auto:'||new.participante_id||':'||floor(extract(epoch from new.fim_em)/8)::text,'automatico')
+    on conflict(organization_id,reuniao_id,chave) do nothing returning id into trabalho;
+  if trabalho is not null then
+    insert into public.event_log(organization_id,event_type,entity_kind,entity_id,payload)
+      values(new.organization_id,'reunioes.insight_solicitado','reunioes',new.reuniao_id,jsonb_build_object('trabalho_id',trabalho));
+  end if;
+  return new;
+end $body$;
+revoke execute on function public.fn_reunioes_insights_fala() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_insights_fala() to service_role;
+
+create or replace function public.fn_reunioes_preparar_apoio()
+returns void language plpgsql security definer set search_path=public,pg_temp as $body$
+begin
+  alter table public.reunioes_config alter column transcricao_habilitada set default true;
+end $body$;
+revoke execute on function public.fn_reunioes_preparar_apoio() from public,anon,authenticated;
+grant execute on function public.fn_reunioes_preparar_apoio() to service_role;
+
+do $patch$
+declare corpo text;
+begin
+  select prosrc into corpo from pg_proc where oid='public.fn_reunioes_provisionar()'::regprocedure;
+  if position('perform public.fn_reunioes_preparar_apoio()' in corpo)=0 then
+    corpo:=regexp_replace(corpo,'[Ee][Nn][Dd][[:space:]]*;?[[:space:]]*$','perform public.fn_reunioes_preparar_apoio(); end;');
+    if position('perform public.fn_reunioes_preparar_apoio()' in corpo)=0 then raise exception 'A provisionadora de reuniões não pôde ser estendida'; end if;
+    execute format('create or replace function public.%I() returns void language plpgsql security definer set search_path=public,pg_temp as %L','fn_reunioes_provisionar',corpo);
+  end if;
+  if exists(select 1 from public.modulos_instalados where modulo='reunioes') then perform public.fn_reunioes_provisionar(); end if;
+end $patch$;
+revoke execute on function public.fn_reunioes_provisionar() from public,anon,authenticated;
+grant execute on function public.fn_reunioes_provisionar() to service_role;
+notify pgrst,'reload schema';
+
+
+-- manifest: Mensurar etapas de insights e sinalizar cartões prontos em canal privado, sem conteúdo da reunião.
+create or replace function public.fn_reunioes_insights_fala()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $body$
+declare c record; trabalho uuid;
+begin
+  select * into c from public.reunioes_insights_config where organization_id=new.organization_id and reuniao_id=new.reuniao_id for update;
+  if c is null or not coalesce((c.configuracao->>'habilitado')::boolean,false)
+    or not coalesce((c.configuracao->>'automatico')::boolean,false)
+    or not public.fn_reunioes_participante_alvo(new.organization_id,new.reuniao_id,new.participante_id,c.configuracao)
+    or new.texto is null or length(new.texto)<4 then return new; end if;
+  -- Enquanto aguarda, o mesmo pedido recebe a continuação. Depois do claim,
+  -- o snapshot é imutável e a próxima fala precisa de outro pedido durável.
+  update public.reunioes_insights_trabalhos set trecho_id=new.id
+    where organization_id=new.organization_id and reuniao_id=new.reuniao_id
+    and id=(select id from public.reunioes_insights_trabalhos
+      where organization_id=new.organization_id and reuniao_id=new.reuniao_id
+      and participante_id=new.participante_id and revisao=c.revisao and modo='automatico'
+      and estado='aguardando' and criada_em>=now()-interval '8 seconds'
+      order by criada_em limit 1 for update)
+    returning id into trabalho;
+  if trabalho is not null then return new; end if;
+  if (select count(*) from public.reunioes_insights_trabalhos where organization_id=new.organization_id and reuniao_id=new.reuniao_id)>=300 then return new; end if;
+  if (select count(*) from public.reunioes_insights where organization_id=new.organization_id and reuniao_id=new.reuniao_id and pergunta is not null)>=coalesce((c.configuracao->>'limite_por_reuniao')::integer,30) then return new; end if;
+  -- O trecho final tem identidade própria; a janela nunca apaga uma continuação.
+  insert into public.reunioes_insights_trabalhos(organization_id,reuniao_id,usuario_id,participante_id,trecho_id,revisao,chave,modo)
+    values(new.organization_id,new.reuniao_id,c.usuario_id,new.participante_id,new.id,c.revisao,
+      'auto:'||new.participante_id||':'||new.id::text,'automatico')
+    on conflict(organization_id,reuniao_id,chave) do nothing returning id into trabalho;
+  if trabalho is not null then
+    insert into public.event_log(organization_id,event_type,entity_kind,entity_id,payload)
+      values(new.organization_id,'reunioes.insight_solicitado','reunioes',new.reuniao_id,jsonb_build_object('trabalho_id',trabalho));
+  end if;
+  return new;
+end $body$;
+revoke execute on function public.fn_reunioes_insights_fala() from public, anon, authenticated;
+grant execute on function public.fn_reunioes_insights_fala() to service_role;
+
+create or replace function public.fn_reunioes_insights_canal(topico text)
+returns boolean language plpgsql stable security definer set search_path=public,pg_temp as $body$
+declare reuniao_alvo uuid; permitido boolean;
+begin
+  if auth.uid() is null or topico !~ '^reunioes-insights:[0-9a-fA-F-]{36}$'
+    or to_regclass('public.reunioes') is null then return false; end if;
+  begin reuniao_alvo:=split_part(topico,':',2)::uuid; exception when invalid_text_representation then return false; end;
+  select exists(
+    select 1 from public.reunioes r
+    join public.user_organizations u on u.organization_id=r.organization_id and u.user_id=auth.uid()
+    join public.organizations o on o.id=r.organization_id
+    where r.id=reuniao_alvo and u.accepted_at is not null and u.revoked_at is null
+    and u.role in ('agent','manager','admin') and o.status='active'
+    and (u.role in ('manager','admin') or r.criador_id=u.user_id or exists(
+      select 1 from public.reunioes_participantes p where p.organization_id=r.organization_id and p.reuniao_id=r.id and p.usuario_id=u.user_id))
+    and not exists(select 1 from public.contacts c where c.organization_id=r.organization_id and c.id=r.contato_id and c.is_anonymized)
+    and not (r.estado='encerrada' and r.encerrada_em<now()-make_interval(days=>coalesce((select retencao_dias from public.reunioes_config where organization_id=r.organization_id),90)))
+  ) into permitido;
+  return permitido;
+end $body$;
+revoke execute on function public.fn_reunioes_insights_canal(text) from public,anon;
+grant execute on function public.fn_reunioes_insights_canal(text) to authenticated,service_role;
+
+create or replace function public.fn_reunioes_insights_sinalizar()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $body$
+begin
+  -- Realtime é opcional em instalações antigas. O polling continua de reserva.
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    perform realtime.send(jsonb_build_object('reuniao_id',new.reuniao_id),'atualizado','reunioes-insights:'||new.reuniao_id::text,true);
+  end if;
+  return new;
+exception when others then
+  -- Falha de notificação não desfaz um resultado já validado e pago.
+  raise log 'reunioes.insights_sinal_indisponivel codigo=%', SQLSTATE;
+  return new;
+end $body$;
+revoke execute on function public.fn_reunioes_insights_sinalizar() from public,anon,authenticated;
+grant execute on function public.fn_reunioes_insights_sinalizar() to service_role;
+
+create or replace function public.fn_reunioes_preparar_latencia()
+returns void language plpgsql security definer set search_path=public,pg_temp as $body$
+begin
+  alter table public.reunioes_insights_trabalhos
+    add column if not exists etapa text check(etapa in ('identificando','consultando','respondendo','validando')),
+    add column if not exists iniciada_em timestamptz,
+    add column if not exists finalizada_em timestamptz,
+    add column if not exists tempos jsonb;
+  drop trigger if exists reunioes_insights_sinal_trabalho on public.reunioes_insights_trabalhos;
+  create trigger reunioes_insights_sinal_trabalho after insert or update of estado,etapa on public.reunioes_insights_trabalhos
+    for each row execute function public.fn_reunioes_insights_sinalizar();
+  drop trigger if exists reunioes_insights_sinal_cartao on public.reunioes_insights;
+  create trigger reunioes_insights_sinal_cartao after insert on public.reunioes_insights
+    for each row execute function public.fn_reunioes_insights_sinalizar();
+end $body$;
+revoke execute on function public.fn_reunioes_preparar_latencia() from public,anon,authenticated;
+grant execute on function public.fn_reunioes_preparar_latencia() to service_role;
+
+do $patch$
+declare corpo text;
+begin
+  select prosrc into corpo from pg_proc where oid='public.fn_reunioes_provisionar()'::regprocedure;
+  if position('perform public.fn_reunioes_preparar_latencia()' in corpo)=0 then
+    corpo:=regexp_replace(corpo,'[Ee][Nn][Dd][[:space:]]*;?[[:space:]]*$','perform public.fn_reunioes_preparar_latencia(); end;');
+    if position('perform public.fn_reunioes_preparar_latencia()' in corpo)=0 then raise exception 'A provisionadora de reuniões não pôde ser estendida'; end if;
+    execute format('create or replace function public.%I() returns void language plpgsql security definer set search_path=public,pg_temp as %L','fn_reunioes_provisionar',corpo);
+  end if;
+  if exists(select 1 from public.modulos_instalados where modulo='reunioes') then perform public.fn_reunioes_provisionar(); end if;
+  if to_regclass('realtime.messages') is not null then
+    execute 'drop policy if exists reunioes_insights_receber on realtime.messages';
+    execute $ddl$create policy reunioes_insights_receber on realtime.messages for select to authenticated
+      using(extension='broadcast' and public.fn_reunioes_insights_canal(realtime.topic()))$ddl$;
+    -- As restritivas protegem este prefixo mesmo se outra integração tiver
+    -- uma política permissiva ampla. O cliente não publica neste canal.
+    execute 'drop policy if exists reunioes_insights_isolar on realtime.messages';
+    execute $ddl$create policy reunioes_insights_isolar on realtime.messages as restrictive for select to authenticated
+      using(realtime.topic() not like 'reunioes-insights:%' or public.fn_reunioes_insights_canal(realtime.topic()))$ddl$;
+    execute 'drop policy if exists reunioes_insights_sem_escrita on realtime.messages';
+    execute $ddl$create policy reunioes_insights_sem_escrita on realtime.messages as restrictive for insert to authenticated
+      with check(realtime.topic() not like 'reunioes-insights:%')$ddl$;
+    execute 'drop policy if exists reunioes_insights_sem_anon on realtime.messages';
+    execute $ddl$create policy reunioes_insights_sem_anon on realtime.messages as restrictive for all to anon
+      using(realtime.topic() not like 'reunioes-insights:%') with check(realtime.topic() not like 'reunioes-insights:%')$ddl$;
+  end if;
+end $patch$;
+revoke execute on function public.fn_reunioes_provisionar() from public,anon,authenticated;
+grant execute on function public.fn_reunioes_provisionar() to service_role;
+notify pgrst,'reload schema';
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria

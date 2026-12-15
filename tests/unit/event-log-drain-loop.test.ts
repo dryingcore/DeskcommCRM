@@ -369,3 +369,32 @@ describe('wake — a mídia pendente corta a soneca (#3701)', () => {
     }
   });
 });
+
+
+describe('vias cloud independentes e limitadas', () => {
+  it('uma chamada cloud pendente não bloqueia a via geral nem a segunda vaga', async () => {
+    const abort = new AbortController();
+    let liberar!: (r: DrainSummary) => void;
+    let cloud = 0, geral = 0;
+    drainEventLog.mockImplementation((_admin, opts) => {
+      if (opts.tipos) {
+        cloud++;
+        if (cloud === 1) return new Promise<DrainSummary>((resolve) => { liberar = resolve; });
+        abort.abort();
+      } else {
+        geral++;
+        expect(opts.excluirTipos).toEqual(['reunioes.insight_solicitado']);
+      }
+      return Promise.resolve(vazio);
+    });
+    const laco = runEventLogDrainLoop(knobs, logger, abort.signal, {
+      viasParalelas: Array.from({length: 2}, () => ({tipos: ['reunioes.insight_solicitado'], knobs})),
+    });
+    await vi.waitFor(() => expect(cloud).toBe(2));
+    expect(geral).toBe(1);
+    liberar(vazio);
+    await laco;
+    expect(drainEventLog).toHaveBeenCalledTimes(3);
+    expect(ensureHandlersRegistered).toHaveBeenCalledTimes(1);
+  });
+});

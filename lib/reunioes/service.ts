@@ -1,15 +1,14 @@
+import { ErroReuniao, exigirAtivo, exigirModulo } from "./acesso-modulo";
+export { ErroReuniao, exigirAtivo, exigirModulo } from "./acesso-modulo";
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { query, queryOne } from "@/lib/db";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { clienteLiveKit, servidorPronto, tokenDaSala, configuracaoLiveKit } from "./livekit";
 import { criarCursor, lerCursor } from "./pagina";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
-import { ehOperante } from "@/lib/organizacao/operante";
 import type {
   Configuracao,
   CredenciaisSala,
@@ -19,15 +18,6 @@ import type {
   RetratoReuniao,
 } from "./contratos";
 
-export class ErroReuniao extends Error {
-  constructor(
-    public codigo: string,
-    message: string,
-    public status = 400,
-  ) {
-    super(message);
-  }
-}
 export interface AtorReuniao {
   requestId?: string;
   orgId: string;
@@ -47,9 +37,6 @@ export const hashSegredo = (s: string) => createHash("sha256").update(s).digest(
 const naoEncontrada = () =>
   new ErroReuniao("not_found", "Reunião não encontrada ou acesso indisponível.", 404);
 
-export async function exigirModulo(orgId?: string): Promise<void> {
-  if (!(await moduloLigado(createAdminClient(), "reunioes", orgId))) throw naoEncontrada();
-}
 export async function configuracao(orgId: string): Promise<Configuracao> {
   await exigirModulo(orgId);
   const cfg = await queryOne<{
@@ -64,23 +51,8 @@ export async function configuracao(orgId: string): Promise<Configuracao> {
     habilitado: cfg?.habilitado ?? false,
     retencao_dias: cfg?.retencao_dias ?? 90,
     servidor_pronto: await servidorPronto(),
-    transcricao_habilitada: cfg?.transcricao_habilitada ?? false,
+    transcricao_habilitada: cfg?.transcricao_habilitada ?? true,
   };
-}
-export async function exigirAtivo(orgId: string): Promise<void> {
-  const org = await queryOne<{ status: string }>(
-    "select status from public.organizations where id=$1 limit 1",
-    [orgId],
-  );
-  if (!ehOperante(org?.status))
-    throw new ErroReuniao("forbidden", "Esta empresa está indisponível.", 403);
-  await exigirModulo(orgId);
-  const cfg = await queryOne<{ habilitado: boolean }>(
-    "select habilitado from public.reunioes_config where organization_id=$1 limit 1",
-    [orgId],
-  );
-  if (!cfg?.habilitado)
-    throw new ErroReuniao("reunioes_desligadas", "Reuniões estão desativadas nesta empresa.", 403);
 }
 export async function configurar(
   ator: AtorReuniao,
@@ -88,7 +60,7 @@ export async function configurar(
 ) {
   await exigirModulo(ator.orgId);
   await query(
-    "insert into public.reunioes_config(organization_id,habilitado,retencao_dias,transcricao_habilitada) values($1,$2,$3,coalesce($4,false)) on conflict(organization_id) do update set habilitado=excluded.habilitado,retencao_dias=excluded.retencao_dias,transcricao_habilitada=coalesce($4,reunioes_config.transcricao_habilitada)",
+    "insert into public.reunioes_config(organization_id,habilitado,retencao_dias,transcricao_habilitada) values($1,$2,$3,coalesce($4,true)) on conflict(organization_id) do update set habilitado=excluded.habilitado,retencao_dias=excluded.retencao_dias,transcricao_habilitada=coalesce($4,reunioes_config.transcricao_habilitada)",
     [ator.orgId, cfg.habilitado, cfg.retencao_dias, cfg.transcricao_habilitada ?? null],
   );
   await registrar(ator.orgId, ator.usuarioId, null, "reunioes.configuradas", ator.requestId);

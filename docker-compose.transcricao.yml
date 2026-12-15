@@ -1,6 +1,13 @@
 # Overlay opcional. O serviço permanece desligado sem --profile transcricao.
 # A imagem vem do CI; nenhuma compilação é feita na máquina de quem instala.
 services:
+  # Insights consome os eventos no worker existente. O recuo padrão de 30 s
+  # deixa perguntas envelhecerem antes da análise; este overlay mantém a fila
+  # responsiva sem um serviço adicional ou mudança no compose padrão.
+  worker:
+    environment:
+      EVENT_LOG_DRAIN_IDLE_INTERVAL_MS: "2000"
+      EVENT_LOG_DRAIN_IDLE_MAX_INTERVAL_MS: "5000"
   transcricao:
     image: ${TRANSCRICAO_IMAGE:-ghcr.io/dryingcore/deskcommcrm-transcricao:custom}
     profiles: [transcricao]

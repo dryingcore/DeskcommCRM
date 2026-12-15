@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chamada } from "./Chamada";
+import { chamar } from "./api";
 
 const modelo = vi.hoisted(() => ({
   publicar: vi.fn(),
@@ -104,6 +105,22 @@ afterEach(() => {
 });
 
 describe("controles da chamada", () => {
+  it("inicia apoio ao conectar o organizador sem abrir painéis", async () => {
+    render(<Chamada {...props} permitirInsights />);
+    await waitFor(() =>
+      expect(chamar).toHaveBeenCalledWith(
+        "/qa",
+        "/insights",
+        { acao: "iniciar_apoio" },
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+  it("convidado não solicita apoio privado automaticamente", async () => {
+    render(<Chamada {...props} permitirInsights convidado />);
+    await screen.findByText("Mãos levantadas · 1");
+    expect(vi.mocked(chamar).mock.calls.some((c) => c[1] === "/insights")).toBe(false);
+  });
   it("mostra aviso persistente com o nome, badge no vídeo e mãos primeiro na lista", async () => {
     render(<Chamada {...props} />);
     await screen.findByText("Mãos levantadas · 1");

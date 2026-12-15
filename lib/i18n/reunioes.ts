@@ -1,4 +1,273 @@
 export const TEXTOS_REUNIOES = {
+  "Prévia dos dispositivos": { es: "Vista previa de los dispositivos", en: "Device preview" },
+  "Sua prévia": { es: "Tu vista previa", en: "Your preview" },
+  "Somente você pode ver": { es: "Solo tú puedes verla", en: "Only you can see this" },
+  "Áudio e vídeo": { es: "Audio y vídeo", en: "Audio and video" },
+  "Transcrição e insights": { es: "Transcripción e insights", en: "Transcription and insights" },
+  "Ex.: Apresentação da proposta": {
+    es: "Ej.: Presentación de la propuesta",
+    en: "E.g. Proposal presentation",
+  },
+  "Deixe em branco para começar quando quiser.": {
+    es: "Déjalo en blanco para empezar cuando quieras.",
+    en: "Leave blank to start whenever you are ready.",
+  },
+  "Equipe e convidados": { es: "Equipo e invitados", en: "Team and guests" },
+  "Depois de criar, compartilhe um convite com quem vai participar de fora do CRM.": {
+    es: "Después de crear la reunión, comparte una invitación con quienes participen desde fuera del CRM.",
+    en: "After creating the meeting, share an invitation with anyone joining from outside the CRM.",
+  },
+  "Quando configurados, transcrição e insights iniciam com a entrada do organizador. Você pode ajustar ou pausar durante a reunião.":
+    {
+      es: "Cuando están configurados, la transcripción y los insights se inician al entrar el organizador. Puedes ajustarlos o pausarlos durante la reunión.",
+      en: "When configured, transcription and insights start when the organizer joins. You can adjust or pause them during the meeting.",
+    },
+  "Nenhum material da empresa disponível. Adicione documentos exclusivos abaixo.": {
+    es: "No hay materiales de la empresa disponibles. Añade documentos exclusivos a continuación.",
+    en: "No company materials available. Add meeting documents below.",
+  },
+  "Preparar acompanhamento": { es: "Preparar seguimiento", en: "Prepare assistance" },
+  "Apoio à conversa": { es: "Asistencia para la conversación", en: "Conversation assistance" },
+  "Nenhum insight neste encontro": {
+    es: "No hay insights en esta reunión",
+    en: "No insights in this meeting",
+  },
+  "Espaço para a próxima boa resposta": {
+    es: "Espacio para la próxima buena respuesta",
+    en: "Room for your next helpful response",
+  },
+  "Registro da conversa": { es: "Registro de la conversación", en: "Conversation record" },
+  "Acompanhe a conversa": { es: "Sigue la conversación", en: "Follow the conversation" },
+  "Nenhuma fala registrada": { es: "No hay intervenciones registradas", en: "No speech recorded" },
+  "Cada fala, no seu lugar": {
+    es: "Cada intervención, en su lugar",
+    en: "Every contribution, in its place",
+  },
+  "Aguarde o organizador preparar os insights desta reunião.": {
+    es: "Espera a que el organizador prepare los insights de esta reunión.",
+  },
+  "Convidados externos": { es: "Invitados externos" },
+  "A transcrição e o apoio de IA iniciam automaticamente quando configurados. O áudio dos microfones é enviado ao provedor cloud e o texto fica no histórico; o CRM não guarda o áudio. Você verá o estado na reunião.":
+    {
+      es: "La transcripción y la asistencia de IA se inician automáticamente cuando están configuradas. El audio de los micrófonos se envía al proveedor cloud y el texto queda en el historial; el CRM no guarda el audio. Verás el estado en la reunión.",
+    },
+  "Conecte um provedor em Configurar reuniões para iniciar a transcrição automática.": {
+    es: "Conecta un proveedor en Configurar reuniones para iniciar la transcripción automática.",
+  },
+  "Não foi possível preparar o apoio automático. Tente novamente ou abra as configurações.": {
+    es: "No se pudo preparar la asistencia automática. Inténtalo de nuevo o abre la configuración.",
+  },
+  "Preparando transcrição…": { es: "Preparando transcripción…" },
+  "Transcrição desativada pela empresa": { es: "Transcripción desactivada por la empresa" },
+  "Transcrição aguarda configuração do provedor": {
+    es: "La transcripción espera la configuración del proveedor",
+  },
+  "Transcrição pronta para iniciar": { es: "Transcripción lista para iniciar" },
+  "Acompanhar por padrão": { es: "Seguir por defecto" },
+  "Pessoas selecionadas": { es: "Personas seleccionadas" },
+  "Convidados que entrarem depois também serão acompanhados. Pausar mantém os insights desligados até você retomar.":
+    {
+      es: "También se seguirá a los invitados que entren después. La pausa mantiene los insights desactivados hasta que los reanudes.",
+    },
+  "Acompanhando convidados externos": { es: "Siguiendo a los invitados externos" },
+  "Ativação automática ao entrar": { es: "Activación automática al entrar" },
+
+  "Peça à gestão para conectar a IA da reunião.": {
+    es: "Pide a la administración que conecte la IA de la reunión.",
+  },
+  "Nenhuma chave selecionada": { es: "Ninguna clave seleccionada" },
+  "Ver todas as tarefas de IA": { es: "Ver todas las tareas de IA" },
+  "Escolha a IA para reconhecer perguntas e preparar sugestões. As outras tarefas do CRM mantêm sua configuração.":
+    {
+      es: "Elige la IA para reconocer preguntas y preparar sugerencias. Las otras tareas del CRM mantienen su configuración.",
+    },
+  "Analisar uma fala anterior": { es: "Analizar una intervención anterior" },
+  "Aguardando uma fala concluída na transcrição.": {
+    es: "Esperando una intervención terminada en la transcripción.",
+  },
+  "Analisar última fala do lead": { es: "Analizar la última intervención del prospecto" },
+  "Abrir transcrição": { es: "Abrir transcripción" },
+  "Ative a transcrição para acompanhar as próximas falas do lead.": {
+    es: "Activa la transcripción para seguir las próximas intervenciones del prospecto.",
+  },
+  "Peça ao organizador para preparar e ativar os insights.": {
+    es: "Pide al organizador que prepare y active los insights.",
+  },
+  "Usar análise manual": { es: "Usar análisis manual" },
+  "Ajustar contexto e materiais": { es: "Ajustar contexto y materiales" },
+  "Iniciar acompanhamento": { es: "Iniciar seguimiento" },
+  "Pausar insights": { es: "Pausar insights" },
+  "A IA identifica perguntas e objeções e sugere como responder. Você decide o que dizer.": {
+    es: "La IA identifica preguntas y objeciones y sugiere cómo responder. Tú decides qué decir.",
+  },
+  "Receba ajuda para a próxima resposta": { es: "Recibe ayuda para la próxima respuesta" },
+  "Seu apoio durante a conversa": { es: "Tu apoyo durante la conversación" },
+  "Há alterações para salvar.": { es: "Hay cambios por guardar." },
+  "Pesquisa web e limites": { es: "Búsqueda web y límites" },
+  "Escolha o lead e os materiais. Inicie o acompanhamento para receber sugestões durante a conversa.":
+    {
+      es: "Elige al cliente y los materiales. Inicia el seguimiento para recibir sugerencias durante la conversación.",
+    },
+  "Cadastrar chave de IA": { es: "Registrar clave de IA" },
+  "Configurar IA da reunião": { es: "Configurar IA de la reunión" },
+  "Conecte sua chave uma vez e escolha os modelos usados nas sugestões.": {
+    es: "Conecta tu clave una vez y elige los modelos usados en las sugerencias.",
+  },
+  "IA da reunião": { es: "IA de la reunión" },
+  "Aguardando a transcrição": { es: "Esperando la transcripción" },
+  Preparar: { es: "Preparar" },
+  Acompanhar: { es: "Seguir" },
+  "Os participantes aparecem aqui quando entram na reunião.": {
+    es: "Los participantes aparecen aquí al entrar en la reunión.",
+  },
+  "O provedor escolhido não está disponível. Revise a IA da reunião.": {
+    es: "El proveedor elegido no está disponible. Revisa la IA de la reunión.",
+  },
+  "O modelo escolhido não está habilitado. Revise a IA da reunião.": {
+    es: "El modelo elegido no está habilitado. Revisa la IA de la reunión.",
+  },
+  "Conecte uma chave de IA para as tarefas da reunião e tente novamente.": {
+    es: "Conecta una clave de IA para las tareas de la reunión e inténtalo de nuevo.",
+  },
+  "Identificar perguntas na reunião": { es: "Identificar preguntas en la reunión" },
+  "Reconhece perguntas, dúvidas e objeções nas falas selecionadas da reunião.": {
+    es: "Reconoce preguntas, dudas y objeciones en las intervenciones seleccionadas de la reunión.",
+  },
+  "O painel de insights mostra a análise interrompida e permite analisar outro trecho.": {
+    es: "El panel de insights muestra el análisis interrumpido y permite analizar otro fragmento.",
+  },
+  "Sugerir resposta na reunião": { es: "Sugerir respuesta en la reunión" },
+  "Prepara uma sugestão privada para a equipe, fundamentada nos materiais autorizados.": {
+    es: "Prepara una sugerencia privada para el equipo basada en los materiales autorizados.",
+  },
+  "O painel informa a falha; a reunião continua normalmente.": {
+    es: "El panel informa del fallo; la reunión continúa normalmente.",
+  },
+  "Busca de teste concluída com a chave salva.": {
+    es: "Búsqueda de prueba completada con la clave guardada.",
+  },
+  "Tentar preparar novamente": { es: "Intentar preparar de nuevo" },
+  "Limite desta reunião atingido": { es: "Se alcanzó el límite de esta reunión" },
+  "Limite de sugestões nesta reunião": { es: "Límite de sugerencias en esta reunión" },
+  "Não foi possível copiar a resposta.": { es: "No se pudo copiar la respuesta." },
+  Insights: { es: "Insights" },
+  Insight: { es: "Insight" },
+  "Insights da reunião": { es: "Insights de la reunión" },
+  "Histórico de insights": { es: "Historial de insights" },
+  "Preparar insights": { es: "Preparar insights" },
+  "Contexto e sugestões privados para a equipe autorizada.": {
+    es: "Contexto y sugerencias privados para el equipo autorizado.",
+  },
+  "Não foi possível carregar os insights. Tente novamente.": {
+    es: "No se pudieron cargar los insights. Inténtalo de nuevo.",
+  },
+  "Privado da equipe. Revise as sugestões antes de usá-las.": {
+    es: "Privado del equipo. Revisa las sugerencias antes de usarlas.",
+  },
+  "Resposta sugerida": { es: "Respuesta sugerida" },
+  "Pergunta para avançar": { es: "Pregunta para avanzar" },
+  "Fundamento e fontes": { es: "Fundamento y fuentes" },
+  "Nenhuma fonte disponível.": { es: "Ninguna fuente disponible." },
+  "Sem fundamento suficiente. Confirme com o lead antes de responder.": {
+    es: "Sin fundamento suficiente. Confirma con el prospecto antes de responder.",
+  },
+  "Nenhuma nova pergunta ou objeção comercial identificada na última fala.": {
+    es: "No se identificó una nueva pregunta u objeción comercial en la última intervención.",
+  },
+  "Voltar aos insights": { es: "Volver a los insights" },
+  "Configurar insights": { es: "Configurar insights" },
+  "Ativar insights nesta reunião": { es: "Activar insights en esta reunión" },
+  "Identificar perguntas automaticamente": { es: "Identificar preguntas automáticamente" },
+  "O modo automático precisa da transcrição ativa. Falas anteriores não são analisadas automaticamente.":
+    {
+      es: "El modo automático necesita una transcripción activa. Las intervenciones anteriores no se analizan automáticamente.",
+    },
+  "Objetivo e orientações comerciais": { es: "Objetivo y orientaciones comerciales" },
+  "Quem representa o lead?": { es: "¿Quién representa al prospecto?" },
+  "Materiais da empresa": { es: "Materiales de la empresa" },
+  "Pesquisa na web": { es: "Búsqueda web" },
+  "Somente sites autorizados": { es: "Solo sitios autorizados" },
+  "Web aberta": { es: "Web abierta" },
+  "Sites permitidos, um por linha": { es: "Sitios permitidos, uno por línea" },
+  "Limite de análises nesta reunião": { es: "Límite de análisis en esta reunión" },
+  "Salvar configuração": { es: "Guardar configuración" },
+  "Abrir provedores de IA": { es: "Abrir proveedores de IA" },
+  "Escolha o provedor e os modelos das duas tarefas de reunião nas configurações de IA da empresa.":
+    {
+      es: "Elige el proveedor y los modelos de las dos tareas de reunión en la configuración de IA de la empresa.",
+    },
+  "Documentos desta reunião": { es: "Documentos de esta reunión" },
+  "Adicionar PDF, TXT, Markdown ou CSV": { es: "Añadir PDF, TXT, Markdown o CSV" },
+  "Somente a equipe desta reunião consulta estes anexos. Guardamos o texto extraído, sem publicar no acervo geral. Até dez arquivos de 5 MB.":
+    {
+      es: "Solo el equipo de esta reunión consulta estos adjuntos. Guardamos el texto extraído sin publicarlo en la biblioteca general. Hasta diez archivos de 5 MB.",
+    },
+  "Não foi possível enviar o documento.": { es: "No se pudo enviar el documento." },
+  "Conectar pesquisa cloud": { es: "Conectar búsqueda en la nube" },
+  "Conectar pesquisa": { es: "Conectar búsqueda" },
+  "Chave da pesquisa da empresa": { es: "Clave de búsqueda de la empresa" },
+  "Tavily é o primeiro provedor de pesquisa. O consumo é cobrado pela conta conectada, com até cinco buscas por reunião.":
+    {
+      es: "Tavily es el primer proveedor de búsqueda. El consumo se cobra a la cuenta conectada, con hasta cinco búsquedas por reunión.",
+    },
+  "Testar com uma busca cloud": { es: "Probar con una búsqueda en la nube" },
+  "A gestão conecta a pesquisa; o organizador escolhe as fontes permitidas.": {
+    es: "La administración conecta la búsqueda; el organizador elige las fuentes permitidas.",
+  },
+  "Chave de pesquisa salva": { es: "Clave de búsqueda guardada" },
+  "Pesquisa não configurada": { es: "Búsqueda sin configurar" },
+  "Analisar uma fala concluída": { es: "Analizar una intervención terminada" },
+  "Selecione um trecho da transcrição": { es: "Selecciona un fragmento de la transcripción" },
+  "Analisar trecho": { es: "Analizar fragmento" },
+  "Analisar nos insights": { es: "Analizar en los insights" },
+  "Perguntas e objeções relevantes aparecerão aqui, em cartões com as fontes consultadas.": {
+    es: "Las preguntas y objeciones relevantes aparecerán aquí, en tarjetas con las fuentes consultadas.",
+  },
+  "Ver novas sugestões": { es: "Ver nuevas sugerencias" },
+  Objeção: { es: "Objeción" },
+  Dúvida: { es: "Duda" },
+  Pergunta: { es: "Pregunta" },
+  Desafixar: { es: "Desfijar" },
+  Fixar: { es: "Fijar" },
+  Copiado: { es: "Copiado" },
+  "Copiar resposta": { es: "Copiar respuesta" },
+  "Foi útil": { es: "Fue útil" },
+  Incorreto: { es: "Incorrecto" },
+  Descartar: { es: "Descartar" },
+  "Analisando a conversa…": { es: "Analizando la conversación…" },
+  "Acompanhando os participantes selecionados": {
+    es: "Siguiendo a los participantes seleccionados",
+  },
+  "Análise manual disponível": { es: "Análisis manual disponible" },
+  "Insights pausados": { es: "Insights pausados" },
+  Disponível: { es: "Disponible" },
+  "Preparando documento…": { es: "Preparando documento…" },
+  "Falha ao preparar. Confira a chave de conhecimento e envie novamente.": {
+    es: "No se pudo preparar. Revisa la clave de conocimiento y vuelve a enviarlo.",
+  },
+  "A análise demorou demais. Confira o serviço de processamento e analise o trecho novamente.": {
+    es: "El análisis tardó demasiado. Revisa el servicio de procesamiento y analiza el fragmento de nuevo.",
+  },
+  "O limite de análises desta reunião foi atingido.": {
+    es: "Se alcanzó el límite de análisis de esta reunión.",
+  },
+  "O orçamento de IA foi atingido. Peça à gestão para conferir o limite.": {
+    es: "Se alcanzó el presupuesto de IA. Pide a la administración que revise el límite.",
+  },
+  "A análise falhou. Confira o modelo, as credenciais e os materiais; depois analise o trecho novamente.":
+    {
+      es: "El análisis falló. Revisa el modelo, las credenciales y los materiales; después analiza el fragmento de nuevo.",
+    },
+  "A análise foi interrompida. Confira se os insights e a transcrição continuam ativos.": {
+    es: "El análisis se interrumpió. Comprueba que los insights y la transcripción siguen activos.",
+  },
+  "A análise não foi concluída. Tente outro trecho.": {
+    es: "El análisis no se completó. Prueba con otro fragmento.",
+  },
+  "Não encontrei fundamento suficiente nos materiais consultados.": {
+    es: "No encontré fundamento suficiente en los materiales consultados.",
+  },
+
   "Filtrar reuniões": { es: "Filtrar reuniones" },
   "Buscar por assunto": { es: "Buscar por asunto" },
   "Estado da reunião": { es: "Estado de la reunión" },
