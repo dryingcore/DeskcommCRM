@@ -97,7 +97,30 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     sala: `insights-e2e-${reuniao}`,
   });
   expect(criada.error).toBeNull();
+  const conexaoVisual = [
+    ["REUNIOES_LIVEKIT_URL", "ws://127.0.0.1:9"],
+    ["REUNIOES_LIVEKIT_API_KEY", "projeto-sintetico-da-prova-visual"],
+    ["REUNIOES_LIVEKIT_API_SECRET", "segredo-sintetico-exclusivo-da-prova-visual"],
+  ] as const;
+  const chavesVisuais = conexaoVisual.map(([chave]) => chave);
+  const anteriores = await db.from("platform_config").select("chave").in("chave", chavesVisuais);
+  expect(anteriores.error).toBeNull();
+  // O cenário exige instalação fresca; nunca substitui conexão de outra prova.
+  expect(anteriores.data).toEqual([]);
   try {
+    await page.goto("/app/reunioes");
+    await expect(page.getByRole("button", { name: "Nova reunião", exact: true })).toBeDisabled();
+    await expect(
+      page.getByText("Falta conectar o servidor de reuniões", { exact: true }),
+    ).toBeVisible();
+    // A criação só abre depois de conectar a instalação. Configuramos pela
+    // tela real, com valores sintéticos em loopback; nunca entramos na sala.
+    await page.goto("/admin/configuracao");
+    for (const [chave, valor] of conexaoVisual) {
+      await page.locator(`#config-${chave}`).fill(valor);
+      await page.getByTestId(`salvar-${chave}`).click();
+      await expect(page.getByTestId(`voltar-${chave}`)).toBeVisible();
+    }
     await page.goto("/app/reunioes");
     await page.getByRole("button", { name: "Nova reunião", exact: true }).click();
     const criacao = page.getByRole("dialog");
@@ -350,5 +373,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     }
   } finally {
     await db.from("reunioes").delete().eq("organization_id", seed.org_id).eq("id", reuniao);
+    const limpeza = await db.from("platform_config").delete().in("chave", chavesVisuais);
+    expect(limpeza.error).toBeNull();
   }
 });
