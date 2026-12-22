@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: vi.fn(async () => {}) }));
@@ -52,6 +52,85 @@ function estado(d: RetratoInsights = dados): EstadoInsights {
   };
 }
 describe("painel de insights no padrão da reunião", () => {
+  it("mostra os tempos de cada análise no cabeçalho do cartão correspondente", () => {
+    render(
+      <PainelInsights
+        estado={estado({
+          ...dados,
+          insights: [
+            {
+              ...dados.insights[0]!,
+              tempos: {
+                fila_ms: 650,
+                deteccao_ms: 1200,
+                fontes_ms: 800,
+                geracao_ms: 2300,
+                processamento_ms: 4500,
+              },
+            },
+            {
+              ...dados.insights[0]!,
+              id: "outra-analise",
+              pergunta: "Qual o prazo de entrega?",
+              tempos: {
+                fila_ms: 0,
+                deteccao_ms: 300,
+                fontes_ms: 100,
+                geracao_ms: 500,
+                processamento_ms: 950,
+              },
+            },
+          ],
+        })}
+        base="/r"
+      />,
+    );
+    const preco = within(
+      screen.getByRole("article", { name: "Insight: Qual a diferença de preço?" }),
+    );
+    const tempos = within(preco.getByLabelText("Tempos da análise"));
+    expect(tempos.getByText("Fila")).toBeVisible();
+    expect(tempos.getByText("650 ms")).toBeVisible();
+    expect(tempos.getByText("Identificação")).toBeVisible();
+    expect(tempos.getByText(/^1[.,]2 s$/)).toBeVisible();
+    expect(tempos.getByText("Busca")).toBeVisible();
+    expect(tempos.getByText("800 ms")).toBeVisible();
+    expect(tempos.getByText("Geração")).toBeVisible();
+    expect(tempos.getByText(/^2[.,]3 s$/)).toBeVisible();
+    expect(tempos.getByText("Total")).toBeVisible();
+    expect(tempos.getByText(/^5[.,]2 s$/)).toBeVisible();
+    const prazo = within(
+      screen.getByRole("article", { name: "Insight: Qual o prazo de entrega?" }),
+    );
+    expect(prazo.getByText("0 ms")).toBeVisible();
+    expect(prazo.getByText("950 ms")).toBeVisible();
+    expect(prazo.queryByText("650 ms")).not.toBeInTheDocument();
+  });
+  it("não inventa durações para etapas ausentes ou medições inválidas", () => {
+    render(
+      <PainelInsights
+        estado={estado({
+          ...dados,
+          insights: [
+            {
+              ...dados.insights[0]!,
+              tempos: { fila_ms: 0, deteccao_ms: NaN, fontes_ms: -1, geracao_ms: Infinity },
+            },
+          ],
+        })}
+        base="/r"
+      />,
+    );
+    expect(screen.getByText("0 ms")).toBeVisible();
+    expect(screen.getAllByText("—")).toHaveLength(4);
+    expect(screen.queryByText(/NaN|Infinity|-1 ms/)).not.toBeInTheDocument();
+  });
+  it("preserva cartões antigos sem métricas e informa a ausência", () => {
+    render(<PainelInsights estado={estado()} base="/r" />);
+    expect(screen.getByText("Tempos não registrados")).toBeVisible();
+    expect(screen.getByText("Vamos comparar o que está incluído.")).toBeVisible();
+    expect(screen.queryByRole("definition")).not.toBeInTheDocument();
+  });
   it("delimita a objeção, resposta, próximo passo e fonte verificável", () => {
     render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" />);
     expect(

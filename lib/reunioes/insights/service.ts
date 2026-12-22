@@ -36,7 +36,7 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
   const [insights, trabalhos, documentos, participantes, fontes, pesquisa, limite] =
     await Promise.all([
       query<Insight>(
-        `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,p.nome as participante_nome,f.valor as feedback from public.reunioes_insights i
+        `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,p.nome as participante_nome,f.valor as feedback,j.tempos from public.reunioes_insights i
       join public.reunioes_insights_trabalhos j on j.organization_id=i.organization_id and j.reuniao_id=i.reuniao_id and j.id=i.trabalho_id
       join public.reunioes_participantes p on p.organization_id=j.organization_id and p.reuniao_id=j.reuniao_id and p.id=j.participante_id
       left join public.reunioes_insights_feedback f on f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.usuario_id=$3

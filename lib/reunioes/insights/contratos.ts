@@ -105,6 +105,8 @@ export interface Insight {
   criada_em: string;
   participante_nome: string | null;
   feedback: string | null;
+  /** Durações da análise que gerou o cartão, em milissegundos. */
+  tempos?: Record<string, number> | null;
 }
 export interface DocumentoInsights {
   id: string;

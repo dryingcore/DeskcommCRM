@@ -1,4 +1,16 @@
 export const TEXTOS_REUNIOES = {
+  "Tempos da análise": { es: "Tiempos del análisis", en: "Analysis timings" },
+  "Tempos não registrados": { es: "Tiempos no registrados", en: "Timings not recorded" },
+  Fila: { es: "Cola", en: "Queue" },
+  Identificação: { es: "Identificación", en: "Identification" },
+  Busca: { es: "Búsqueda", en: "Search" },
+  Geração: { es: "Generación", en: "Generation" },
+  Total: { es: "Total", en: "Total" },
+  "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.":
+    {
+      es: "Tiempos compartidos por los insights del mismo análisis. Identificación mide la llamada a la IA; búsqueda incluye documentos y búsqueda web. Total incluye cola y procesamiento, sin el tiempo de transcripción.",
+      en: "Timings are shared by insights from the same analysis. Identification measures the AI call; search includes documents and web search. Total includes queueing and processing, excluding transcription time.",
+    },
   "Prévia dos dispositivos": { es: "Vista previa de los dispositivos", en: "Device preview" },
   "Sua prévia": { es: "Tu vista previa", en: "Your preview" },
   "Somente você pode ver": { es: "Solo tú puedes verla", en: "Only you can see this" },

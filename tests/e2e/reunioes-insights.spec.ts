@@ -274,7 +274,17 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(i.error).toBeNull();
     const concluido = await db
       .from("reunioes_insights_trabalhos")
-      .update({ estado: "concluido", etapa: null })
+      .update({
+        estado: "concluido",
+        etapa: null,
+        tempos: {
+          fila_ms: 650,
+          deteccao_ms: 1200,
+          fontes_ms: 800,
+          geracao_ms: 2300,
+          processamento_ms: 4500,
+        },
+      })
       .eq("id", trabalho);
     expect(concluido.error).toBeNull();
     const cartao = dialog.getByRole("article", { name: "Insight: O que está incluído no preço?" });
@@ -283,6 +293,25 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     if (await novas.isVisible()) await novas.click();
     await expect(cartao).toBeVisible({ timeout: 15000 });
     await expect(cartao.getByText("Resposta sugerida", { exact: true })).toBeVisible();
+    const tempos = cartao.locator('dl[aria-label="Tempos da análise"]');
+    await expect(tempos).toBeVisible();
+    await expect(tempos).toContainText("Fila650 ms");
+    await expect(tempos).toContainText("Identificação1,2 s");
+    await expect(tempos).toContainText("Busca800 ms");
+    await expect(tempos).toContainText("Geração2,3 s");
+    await expect(tempos).toContainText("Total5,2 s");
+    const retrato = (await (await page.request.get(endpoint)).json()).data;
+    expect(retrato.insights.find((item: { id: string }) => item.id === insight)?.tempos).toEqual({
+      fila_ms: 650,
+      deteccao_ms: 1200,
+      fontes_ms: 800,
+      geracao_ms: 2300,
+      processamento_ms: 4500,
+    });
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("insights-tempos.png"),
+    });
     await cartao.getByText("Fundamento e fontes", { exact: true }).click();
     await expect(
       cartao.getByText("O plano inclui suporte durante o horário comercial.", { exact: true }),
@@ -305,6 +334,11 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     const caixa = await dialog.boundingBox();
     expect(caixa!.width).toBeLessThanOrEqual(390);
     await expect(cartao.getByRole("button", { name: "Foi útil", exact: true })).toBeVisible();
+    await expect(tempos).toBeVisible();
+    expect(await tempos.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await tempos.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBe(
+      11,
+    );
     await page.screenshot({
       animations: "disabled",
       path: testInfo.outputPath("insights-celular.png"),

@@ -210,6 +210,47 @@ const ERROS: Record<string, string> = {
   analise_interrompida:
     "A análise foi interrompida. Confira se os insights e a transcrição continuam ativos.",
 };
+function TemposInsight({ tempos }: { tempos: Insight["tempos"] }) {
+  const t = useT();
+  const valido = (valor: unknown): valor is number =>
+    typeof valor === "number" && Number.isFinite(valor) && valor >= 0;
+  const fila = tempos?.fila_ms;
+  const processamento = tempos?.processamento_ms;
+  const total = valido(fila) && valido(processamento) ? fila + processamento : undefined;
+  const metricas = [
+    [t("Fila"), fila],
+    [t("Identificação"), tempos?.deteccao_ms],
+    [t("Busca"), tempos?.fontes_ms],
+    [t("Geração"), tempos?.geracao_ms],
+    [t("Total"), total],
+  ] as const;
+  if (!metricas.some(([, valor]) => valido(valor)))
+    return (
+      <p className="text-[11px] leading-4 text-muted-foreground">{t("Tempos não registrados")}</p>
+    );
+  return (
+    <dl
+      aria-label={t("Tempos da análise")}
+      title={t(
+        "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.",
+      )}
+      className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground tabular-nums"
+    >
+      {metricas.map(([rotulo, valor]) => (
+        <div key={rotulo} className="flex gap-1 whitespace-nowrap">
+          <dt>{rotulo}</dt>
+          <dd className={rotulo === t("Total") ? "font-medium" : undefined}>
+            {valido(valor)
+              ? valor < 1000
+                ? `${Math.round(valor)} ms`
+                : `${(valor / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
+              : "—"}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 function Cartao({
   insight,
   estado,
@@ -226,40 +267,44 @@ function Cartao({
   const r = insight.resposta;
   return (
     <article
-      className="min-w-0 space-y-4 rounded-xl border bg-surface p-4 shadow-sm"
+      className="@container min-w-0 space-y-4 rounded-xl border bg-surface p-4 shadow-sm"
       aria-label={`${t("Insight")}: ${insight.pergunta}`}
     >
-      <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
-        <div className="min-w-0 space-y-2">
-          <Badge variant={insight.tipo === "objecao" ? "warning" : "info"}>
-            {t(
-              insight.tipo === "objecao"
-                ? "Objeção"
-                : insight.tipo === "duvida"
-                  ? "Dúvida"
-                  : "Pergunta",
-            )}
-          </Badge>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="[overflow-wrap:anywhere]">{insight.participante_nome}</span>
-            <time className="tabular-nums" dateTime={insight.criada_em}>
-              {new Date(insight.criada_em).toLocaleTimeString(undefined, {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </time>
-          </p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground @min-[30rem]:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <Badge
+          variant={insight.tipo === "objecao" ? "warning" : "info"}
+          className="justify-self-start"
+        >
+          {t(
+            insight.tipo === "objecao"
+              ? "Objeção"
+              : insight.tipo === "duvida"
+                ? "Dúvida"
+                : "Pergunta",
+          )}
+        </Badge>
+        <div className="col-span-2 row-start-2 min-w-0 @min-[30rem]:col-span-1 @min-[30rem]:col-start-2 @min-[30rem]:row-start-1">
+          <TemposInsight tempos={insight.tempos} />
         </div>
         <Button
           size="sm"
           variant="ghost"
-          className="shrink-0"
+          className="col-start-2 row-start-1 shrink-0 @min-[30rem]:col-start-3"
           aria-pressed={fixado}
           onClick={onFixar}
         >
           <PushPin weight={fixado ? "fill" : "regular"} aria-hidden />
           {t(fixado ? "Desafixar" : "Fixar")}
         </Button>
+        <p className="col-span-2 row-start-3 flex flex-wrap items-center gap-x-2 gap-y-1 @min-[30rem]:col-span-3 @min-[30rem]:row-start-2">
+          <span className="[overflow-wrap:anywhere]">{insight.participante_nome}</span>
+          <time className="tabular-nums" dateTime={insight.criada_em}>
+            {new Date(insight.criada_em).toLocaleTimeString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </time>
+        </p>
       </div>
       <h3 className="font-semibold [overflow-wrap:anywhere]">{insight.pergunta}</h3>
       <blockquote className="border-l-2 border-border pl-3 text-sm leading-relaxed [overflow-wrap:anywhere] text-muted-foreground">
