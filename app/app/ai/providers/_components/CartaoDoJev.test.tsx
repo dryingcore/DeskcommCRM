@@ -15,6 +15,7 @@ import {
   TAREFA_DO_PEDIDO_PARA_PARAR,
   TAREFA_DO_ROTEADOR,
   TAREFA_DO_FOLLOWUP,
+  TAREFA_DOS_INSIGHTS,
 } from "@/lib/ai/decisao/tarefas";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
@@ -114,6 +115,44 @@ function montar(d: DadosDoJev | null, opcoes: { erro?: string; idioma?: string }
 }
 
 const cartao = () => screen.getByTestId("cartao-do-jev");
+
+describe("Religar a identificação de insights", () => {
+  const pausada = () => dados({ config: { ligado: true, aceite: { em: "2026-12-23T12:00:00Z", por: "admin" } },
+    por_tarefa: [{ ...TAREFA_DOS_INSIGHTS, estado: "desligada", novo: false }] });
+
+  it("explica a pausa, exige autorização explícita e só então envia a mudança e relê o cartão", async () => {
+    montar(pausada());
+    const tarefa = screen.getByTestId("jev-tarefa-reunioes_insights");
+    expect(tarefa).toHaveTextContent("Falta autorizar o contexto da conversa.");
+    fireEvent.click(within(tarefa).getByRole("button", { name: "Religar" }));
+    const dialogo = screen.getByRole("alertdialog");
+    const confirmar = within(dialogo).getByRole("button", { name: "Autorizar e religar" });
+    expect(confirmar).toBeDisabled();
+    expect(chamadas).toEqual([]);
+    fireEvent.click(within(dialogo).getByRole("checkbox"));
+    fireEvent.click(confirmar);
+    await waitFor(() => expect(recarregar).toHaveBeenCalledTimes(1));
+    expect(chamadas.map((chamada) => chamada.corpo)).toEqual([{ tarefa: "reunioes_insights", estado: "observando", aceite_conversa: true }]);
+  });
+
+  it("cancelar preserva a pausa e não envia consentimento", () => {
+    montar(pausada());
+    fireEvent.click(screen.getByRole("button", { name: "Religar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
+    expect(chamadas).toEqual([]);
+    expect(screen.getByTestId("jev-tarefa-reunioes_insights")).toHaveAttribute("data-estado", "desligada");
+  });
+
+  it("com contexto já autorizado, religa sem pedir novamente", async () => {
+    const d = pausada();
+    d.config.aceite!.alcance = "conversa";
+    montar(d);
+    fireEvent.click(screen.getByRole("button", { name: "Religar" }));
+    await waitFor(() => expect(recarregar).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(chamadas.map((chamada) => chamada.corpo)).toEqual([{ tarefa: "reunioes_insights", estado: "observando" }]);
+  });
+});
 
 /**
  * "Deixar o Jev decidir" pede confirmação: o clique no cartão abre o diálogo, e

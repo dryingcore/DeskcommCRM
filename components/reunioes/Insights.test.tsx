@@ -52,6 +52,46 @@ function estado(d: RetratoInsights = dados): EstadoInsights {
   };
 }
 describe("painel de insights no padrão da reunião", () => {
+  it("identifica resposta pronta e deixa explícito que a geração foi dispensada", () => {
+    render(
+      <PainelInsights
+        base="/api/v1/reunioes/teste"
+        estado={estado({
+          ...dados,
+          insights: [
+            {
+              ...dados.insights[0]!,
+              origem: "pronta",
+              tempos_oportunidade: {
+                fila_ms: 650,
+                jev_ms: 250,
+                correspondencia_ms: 350,
+                fontes_ms: 500,
+                processamento_ms: 800,
+              },
+            },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByText("Resposta pronta do acervo")).toBeVisible();
+    expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("GeraçãoDispensada");
+    expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("JEV250 ms");
+    expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("Correspondência350 ms");
+  });
+  it("oferece o acervo do agente e respostas prontas na configuração existente", () => {
+    render(
+      <PainelInsights
+        base="/api/v1/reunioes/teste"
+        estado={estado({ ...dados, agentes: [{ id: "agente", nome: "Comercial" }] })}
+        iniciarNaPreparacao
+      />,
+    );
+    fireEvent.click(screen.getByLabelText("Usar conhecimentos de um agente"));
+    expect(screen.getByLabelText("Agente de referência")).toBeVisible();
+    expect(screen.getByRole("option", { name: "Comercial" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Permitir respostas prontas do acervo")).not.toBeChecked();
+  });
   it("mostra os tempos de cada análise no cabeçalho do cartão correspondente", () => {
     render(
       <PainelInsights
@@ -97,7 +137,7 @@ describe("painel de insights no padrão da reunião", () => {
     expect(tempos.getByText("800 ms")).toBeVisible();
     expect(tempos.getByText("Geração")).toBeVisible();
     expect(tempos.getByText(/^2[.,]3 s$/)).toBeVisible();
-    expect(tempos.getByText("Total")).toBeVisible();
+    expect(tempos.getByText("Total sem transcrição")).toBeVisible();
     expect(tempos.getByText(/^5[.,]2 s$/)).toBeVisible();
     const prazo = within(
       screen.getByRole("article", { name: "Insight: Qual o prazo de entrega?" }),
@@ -122,15 +162,103 @@ describe("painel de insights no padrão da reunião", () => {
       />,
     );
     expect(screen.getByText("0 ms")).toBeVisible();
-    expect(screen.getAllByText("—")).toHaveLength(4);
+    expect(screen.getAllByText("—")).toHaveLength(5);
     expect(screen.queryByText(/NaN|Infinity|-1 ms/)).not.toBeInTheDocument();
   });
+  it("inclui a transcrição uma única vez no total e na chegada à tela", () => {
+    render(
+      <PainelInsights
+        base="/r"
+        estado={estado({
+          ...dados,
+          insights: [
+            {
+              ...dados.insights[0]!,
+              transcricao_ms: 600,
+              recebimento_ate_tela_ms: 5550,
+              incerteza_ms: 25,
+              tempos_oportunidade: {
+                fila_ms: 650,
+                processamento_ms: 4500,
+                // Etapas sobrepostas não são somadas novamente ao total.
+                busca_antecipada_ms: 2000,
+                fontes_ms: 2000,
+              },
+            },
+          ],
+        })}
+      />,
+    );
+    const metricas = screen.getByLabelText("Tempos da análise");
+    expect(metricas).toHaveTextContent("Transcrição600 ms");
+    expect(metricas).toHaveTextContent(/Total5[.,]8 s/);
+    expect(metricas).toHaveTextContent(/Até a tela6[.,]2 s ±25 ms/);
+    expect(metricas).toHaveAttribute(
+      "title",
+      expect.stringContaining("fim do áudio enviado pelo worker"),
+    );
+  });
+  it.each([undefined, null, -1, NaN, Infinity])(
+    "identifica o total parcial quando falta uma medição válida da transcrição: %s",
+    (transcricao) => {
+      render(
+        <PainelInsights
+          base="/r"
+          estado={estado({
+            ...dados,
+            insights: [
+              {
+                ...dados.insights[0]!,
+                transcricao_ms: transcricao,
+                recebimento_ate_tela_ms: 900,
+                tempos: { fila_ms: 100, processamento_ms: 700 },
+              },
+            ],
+          })}
+        />,
+      );
+      const metricas = screen.getByLabelText("Tempos da análise");
+      expect(metricas).toHaveTextContent("Transcrição—");
+      expect(metricas).toHaveTextContent("Total sem transcrição800 ms");
+      expect(metricas).toHaveTextContent("Texto até a tela900 ms");
+      expect(metricas).not.toHaveTextContent(/NaN|Infinity|-1 ms/);
+    },
+  );
   it("preserva cartões antigos sem métricas e informa a ausência", () => {
     render(<PainelInsights estado={estado()} base="/r" />);
     expect(screen.getByText("Tempos não registrados")).toBeVisible();
     expect(screen.getByText("Vamos comparar o que está incluído.")).toBeVisible();
     expect(screen.queryByRole("definition")).not.toBeInTheDocument();
   });
+  it.each(["gerada", "pronta"] as const)(
+    "mostra a chamada combinada sem inventar identificação ou geração separadas: %s",
+    (origem) => {
+      render(
+        <PainelInsights
+          base="/r"
+          estado={estado({
+            ...dados,
+            insights: [
+              {
+                ...dados.insights[0]!,
+                origem,
+                tempos_oportunidade: {
+                  fila_ms: 100,
+                  analise_resposta_ms: 2200,
+                  processamento_ms: 2500,
+                },
+              },
+            ],
+          })}
+        />,
+      );
+      const metricas = screen.getByLabelText("Tempos da análise");
+      expect(metricas).toHaveTextContent(/Análise e resposta2[.,]2 s/);
+      expect(metricas).not.toHaveTextContent("Identificação—");
+      expect(metricas).not.toHaveTextContent("Geração—");
+      expect(metricas).not.toHaveTextContent("Dispensada");
+    },
+  );
   it("delimita a objeção, resposta, próximo passo e fonte verificável", () => {
     render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" />);
     expect(

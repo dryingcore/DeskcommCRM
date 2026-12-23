@@ -46,6 +46,7 @@ import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
 import { canonizarTipoDeFonte } from "@/lib/ai/rag/tipos-de-fonte";
 import { extrairTextoDoArquivo, ErroDeExtracao } from "@/lib/ai/rag/ingest/documento";
 import { caminhoDaOrganizacao } from "@/lib/ai/knowledge/caminho-do-arquivo";
+import { snapshotDaFaq } from "@/lib/ai/knowledge/faq-snapshot";
 import { estimateTokens } from "@/lib/ai/runtime/history";
 import { formatProductForRag, type NuvemshopProduct } from "@/lib/ai/rag/format-product";
 import {
@@ -103,10 +104,7 @@ type Resultado =
 // Leitura
 // ---------------------------------------------------------------------------
 
-async function carregarFonte(
-  organizationId: string,
-  sourceId: string,
-): Promise<FonteRow | null> {
+async function carregarFonte(organizationId: string, sourceId: string): Promise<FonteRow | null> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("ai_knowledge_sources")
@@ -195,7 +193,7 @@ async function pedacosDeFaq(fonte: FonteRow): Promise<Pedaco[]> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("ai_faq_items")
-    .select("question, answer, position")
+    .select("id, question, answer, position, updated_at")
     .eq("organization_id", fonte.organization_id)
     .eq("knowledge_source_id", fonte.id)
     .order("position", { ascending: true });
@@ -203,10 +201,18 @@ async function pedacosDeFaq(fonte: FonteRow): Promise<Pedaco[]> {
   if (error) throw new Error(`itens_da_faq: ${error.message}`);
 
   const pedacos: Pedaco[] = [];
-  for (const it of (data ?? []) as Array<{ question: string; answer: string }>) {
+  for (const it of (data ?? []) as Array<{
+    id: string;
+    question: string;
+    answer: string;
+    updated_at: string;
+  }>) {
     const texto = `Pergunta: ${it.question}\nResposta: ${it.answer}`;
     for (const c of chunkText(texto)) {
-      pedacos.push({ content: c, metadata: { source_type: "faq", pergunta: it.question } });
+      pedacos.push({
+        content: c,
+        metadata: snapshotDaFaq(it),
+      });
     }
   }
   return pedacos;
@@ -376,10 +382,7 @@ async function listarCatalogoDaLoja(organizationId: string): Promise<NuvemshopPr
  * saber. Agora qualquer trecho não gravado derruba a indexação inteira: a
  * versão falha com o motivo e a anterior segue ativa.
  */
-export async function indexarFonte(
-  fonte: FonteRow,
-  chave: ChaveDeEmbedding,
-): Promise<Resultado> {
+export async function indexarFonte(fonte: FonteRow, chave: ChaveDeEmbedding): Promise<Resultado> {
   const tipo = canonizarTipoDeFonte(fonte.source_type);
   if (tipo === null) {
     return { tipo: "erro", detalhe: `tipo_de_material_desconhecido:${fonte.source_type}` };
@@ -432,7 +435,13 @@ export async function indexarFonte(
   // reembedar o que não mudou. Trocar de modelo cai fora da condição e reindexa:
   // é isto que faz a troca de provedor refazer a base inteira.
   const modelo = modeloDeEmbedding(chave.provedor);
-  const hashDoConteudo = computeContentHash(pedacos.map((p) => p.content).join("\n---\n"));
+  const hashDoConteudo = computeContentHash(
+    // A identidade/snapshot da FAQ também precisa mudar ao preparar um índice antigo.
+    // Outros tipos conservam a detecção incremental já usada pelo atendimento.
+    tipo === "faq"
+      ? JSON.stringify(pedacos.map((p) => ({ content: p.content, metadata: p.metadata })))
+      : pedacos.map((p) => p.content).join("\n---\n"),
+  );
   if (
     fonte.content_hash === hashDoConteudo &&
     fonte.last_index_status === "success" &&
@@ -640,28 +649,41 @@ async function garantirFonteDeCatalogo(organizationId: string): Promise<FonteRow
     .select(COLUNAS_DA_FONTE)
     .single();
 
-  if (error || !criada) throw new Error(`catalog_source_create_failed: ${error?.code ?? "missing_row"}`);
+  if (error || !criada)
+    throw new Error(`catalog_source_create_failed: ${error?.code ?? "missing_row"}`);
   return criada as FonteRow;
 }
 
 export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
   const consumerKey = "rag-indexer.v1";
 
-  const lagMs = Date.now() - new Date(String(row.payload["created_at"] ?? row.created_at)).getTime();
+  const lagMs =
+    Date.now() - new Date(String(row.payload["created_at"] ?? row.created_at)).getTime();
   if (Number.isFinite(lagMs) && lagMs > LAG_WARN_MS) {
     console.warn(
       `[rag-indexer] atraso de ${Math.round(lagMs / 1000)}s no evento ${row.id} (${row.event_type})`,
     );
   }
 
-  if (row.event_type !== "knowledge_source.updated" && row.event_type !== "nuvemshop.product_synced") {
-    return { consumer_key: consumerKey, status: "skipped", detail: `evento_nao_tratado:${row.event_type}` };
+  if (
+    row.event_type !== "knowledge_source.updated" &&
+    row.event_type !== "nuvemshop.product_synced"
+  ) {
+    return {
+      consumer_key: consumerKey,
+      status: "skipped",
+      detail: `evento_nao_tratado:${row.event_type}`,
+    };
   }
 
   try {
     const { fonte, motivo } = await fonteDoEvento(row);
     if (!fonte) {
-      return { consumer_key: consumerKey, status: "skipped", detail: motivo ?? "fonte_indisponivel" };
+      return {
+        consumer_key: consumerKey,
+        status: "skipped",
+        detail: motivo ?? "fonte_indisponivel",
+      };
     }
     if (!fonte.is_active || fonte.status === "archived") {
       return { consumer_key: consumerKey, status: "skipped", detail: "fonte_arquivada" };

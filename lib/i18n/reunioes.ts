@@ -1,4 +1,208 @@
 export const TEXTOS_REUNIOES = {
+  "A IA de linguagem confirmou a intenção porque a confiança do classificador ficou abaixo do corte.":
+    {
+      es: "La IA de lenguaje confirmó la intención porque la confianza del clasificador quedó por debajo del umbral.",
+      en: "Language AI confirmed the intent because classifier confidence was below the threshold.",
+    },
+  "A IA de linguagem confirmou o contexto porque o classificador sinalizou ambiguidade.": {
+    es: "La IA de lenguaje confirmó el contexto porque el clasificador indicó ambigüedad.",
+    en: "Language AI confirmed context because the classifier flagged ambiguity.",
+  },
+  "A IA de linguagem separou os pedidos porque o classificador sinalizou mais de uma oportunidade.":
+    {
+      es: "La IA de lenguaje separó las solicitudes porque el clasificador indicó más de una oportunidad.",
+      en: "Language AI separated the requests because the classifier flagged multiple opportunities.",
+    },
+  "Para ativar esta tarefa, autorize o uso do contexto da conversa no cartão do Jev.": {
+    es: "Para activar esta tarea, autoriza el uso del contexto de la conversación en la tarjeta de Jev.",
+    en: "To activate this task, authorize conversation context in the Jev card.",
+  },
+  "Falta autorizar o contexto da conversa. Religar abre a confirmação.": {
+    es: "Falta autorizar el contexto de la conversación. Reactivar abre la confirmación.",
+    en: "Conversation context needs authorization. Resume opens the confirmation.",
+  },
+  "Autorizar contexto da conversa?": {
+    es: "¿Autorizar el contexto de la conversación?",
+    en: "Authorize conversation context?",
+  },
+  "Esta autorização permite que tarefas com contexto enviem trechos da conversa ao fornecedor e pela rota configurados neste cartão. Nos insights, isso inclui falas recentes e referências do assunto. CPF, telefone e e-mail são removidos antes do envio.":
+    {
+      es: "Esta autorización permite que las tareas con contexto envíen fragmentos de la conversación al proveedor y por la ruta configurados en esta tarjeta. En los insights, incluye intervenciones recientes y referencias del tema. El CPF, el teléfono y el correo se eliminan antes del envío.",
+      en: "This authorization allows tasks using context to send conversation excerpts to the provider through the route configured in this card. For insights, this includes recent speech and topic references. Brazilian tax IDs, phone numbers and email addresses are removed before sending.",
+    },
+  "Rota: OpenRouter.": { es: "Ruta: OpenRouter.", en: "Route: OpenRouter." },
+  "Rota: TypeSafe AI diretamente.": {
+    es: "Ruta: TypeSafe AI directamente.",
+    en: "Route: TypeSafe AI directly.",
+  },
+  "A tarefa volta em observação. Para os insights, a IA de linguagem continua identificando perguntas e objeções até você escolher deixar o Jev decidir.":
+    {
+      es: "La tarea vuelve en observación. Para los insights, la IA de lenguaje sigue identificando preguntas y objeciones hasta que elijas dejar que Jev decida.",
+      en: "The task resumes in observation mode. For insights, language AI keeps identifying questions and objections until you choose to let Jev decide.",
+    },
+  "Autorizo, em nome da empresa, o envio do contexto da conversa ao fornecedor configurado.": {
+    es: "Autorizo, en nombre de la empresa, el envío del contexto de la conversación al proveedor configurado.",
+    en: "On behalf of the company, I authorize sending conversation context to the configured provider.",
+  },
+  "Autorizar e religar": { es: "Autorizar y reactivar", en: "Authorize and resume" },
+  "A IA de linguagem foi usada porque a classificação exigiu confirmação.": {
+    es: "Se usó la IA de lenguaje porque la clasificación requirió confirmación.",
+    en: "Language AI was used because classification needed confirmation.",
+  },
+  "A fala exigiu mais contexto para ser analisada.": {
+    es: "La intervención requirió más contexto para analizarse.",
+    en: "The speech required more context for analysis.",
+  },
+  "A IA de linguagem preparou a consulta web autorizada.": {
+    es: "La IA de lenguaje preparó la consulta web autorizada.",
+    en: "Language AI prepared the authorized web query.",
+  },
+  "Não havia resposta pronta adequada; a IA elaborou a sugestão.": {
+    es: "No había una respuesta preparada adecuada; la IA elaboró la sugerencia.",
+    en: "No suitable saved answer was available; AI generated the suggestion.",
+  },
+  "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.": {
+    es: "Falló la consulta de respuestas preparadas; la IA usó las evidencias disponibles.",
+    en: "Saved answer lookup failed; AI used the available evidence.",
+  },
+  "O classificador rápido estava indisponível; a IA de linguagem assumiu.": {
+    es: "El clasificador rápido no estaba disponible; la IA de lenguaje tomó el relevo.",
+    en: "The fast classifier was unavailable; language AI took over.",
+  },
+  "Identificar perguntas e objeções na reunião": {
+    es: "Identificar preguntas y objeciones en la reunión",
+    en: "Identify meeting questions and objections",
+  },
+  "Classifica as falas acompanhadas e o contexto recente, sem escrever ou enviar respostas ao cliente.":
+    {
+      es: "Clasifica las intervenciones seguidas y el contexto reciente, sin redactar ni enviar respuestas al cliente.",
+      en: "Classifies followed speech and recent context without writing or sending customer replies.",
+    },
+  "Classifica falas claras da reunião; referências ambíguas e falhas continuam com a IA de linguagem.":
+    {
+      es: "Clasifica intervenciones claras de la reunión; las referencias ambiguas y los fallos siguen con la IA de lenguaje.",
+      en: "Classifies clear meeting speech; ambiguous references and failures fall back to the language AI.",
+    },
+  "Permitir que o modelo de decisão classifique as falas acompanhadas e seu contexto recente. A IA de linguagem continua disponível como reserva.":
+    {
+      es: "Permitir que el modelo de decisión clasifique las intervenciones seguidas y su contexto reciente. La IA de lenguaje sigue disponible como respaldo.",
+      en: "Allow the decision model to classify followed speech and recent context. The language AI remains available as a fallback.",
+    },
+  "O modelo de decisão identifica perguntas e objeções; a IA de linguagem assume quando houver dúvida.":
+    {
+      es: "El modelo de decisión identifica preguntas y objeciones; la IA de lenguaje interviene cuando hay dudas.",
+      en: "The decision model identifies questions and objections; the language AI takes over when uncertain.",
+    },
+  "análises em que os classificadores concordaram em": {
+    es: "análisis en los que los clasificadores coincidieron al",
+    en: "analyses where classifiers agreed to",
+  },
+  "reconhecer ou descartar uma oportunidade comercial.": {
+    es: "reconocer o descartar una oportunidad comercial.",
+    en: "identify or dismiss a sales opportunity.",
+  },
+  Contexto: { es: "Contexto", en: "Context" },
+  "Busca antecipada": { es: "Búsqueda anticipada", en: "Early search" },
+  Validação: { es: "Validación", en: "Validation" },
+  Publicação: { es: "Publicación", en: "Publication" },
+  "Até a tela": { es: "Hasta la pantalla", en: "To screen" },
+  "Análise e resposta": { es: "Análisis y respuesta", en: "Analysis and answer" },
+  "Total sem transcrição": { es: "Total sin transcripción", en: "Total without transcription" },
+  "Texto até a tela": { es: "Del texto a la pantalla", en: "Text to screen" },
+  "Transcrição estima o intervalo do fim do áudio enviado pelo worker até o texto final recebido. Total e Até a tela incluem essa estimativa quando disponível. A incerteza indicada mede apenas a rede até a tela.":
+    {
+      es: "Transcripción estima el intervalo desde el final del audio enviado por el worker hasta el texto final recibido. Total y Hasta la pantalla incluyen esta estimación cuando está disponible. La incertidumbre indicada mide solo la red hasta la pantalla.",
+      en: "Transcription estimates the interval from the end of audio sent by the worker to receipt of the final text. Total and To screen include this estimate when available. The stated uncertainty measures only the network to the screen.",
+    },
+  JEV: { es: "JEV", en: "JEV" },
+  "Não foi possível confirmar a resposta pronta para esta pergunta; a IA elaborou a sugestão.": {
+    es: "No se pudo confirmar la respuesta preparada para esta pregunta; la IA elaboró la sugerencia.",
+    en: "The prepared answer could not be confirmed for this question; AI drafted the suggestion.",
+  },
+  "Há respostas prontas conflitantes; a IA consultou os materiais para elaborar a sugestão.": {
+    es: "Hay respuestas preparadas contradictorias; la IA consultó los materiales para elaborar la sugerencia.",
+    en: "Prepared answers conflict; AI consulted the materials to draft the suggestion.",
+  },
+  "A resposta pronta não atende às condições da pergunta; a IA elaborou a sugestão.": {
+    es: "La respuesta preparada no cumple las condiciones de la pregunta; la IA elaboró la sugerencia.",
+    en: "The prepared answer does not meet the question’s conditions; AI drafted the suggestion.",
+  },
+  "A resposta pronta está incompleta; a IA elaborou a sugestão.": {
+    es: "La respuesta preparada está incompleta; la IA elaboró la sugerencia.",
+    en: "The prepared answer is incomplete; AI drafted the suggestion.",
+  },
+  "A resposta pronta foi marcada incorreta nesta reunião; a IA elaborou a sugestão.": {
+    es: "La respuesta preparada se marcó como incorrecta en esta reunión; la IA elaboró la sugerencia.",
+    en: "The prepared answer was marked incorrect in this meeting; AI drafted the suggestion.",
+  },
+  Correspondência: { es: "Correspondencia", en: "Matching" },
+  Dispensada: { es: "Omitida", en: "Skipped" },
+  "Resposta pronta do acervo": {
+    es: "Respuesta preparada de la base",
+    en: "Saved knowledge answer",
+  },
+  "Gerada pela IA": { es: "Generada por IA", en: "AI generated" },
+  "Tempos desta oportunidade. Etapas paralelas se sobrepõem; o total mede o relógio, sem somar essas durações.":
+    {
+      es: "Tiempos de esta oportunidad. Las etapas paralelas se superponen; el total mide el tiempo transcurrido, sin sumar esas duraciones.",
+      en: "Timings for this opportunity. Parallel stages overlap; the total measures elapsed time, without adding those durations.",
+    },
+  "Conhecimento para os insights": {
+    es: "Conocimiento para los insights",
+    en: "Knowledge for insights",
+  },
+  "Usar conhecimentos de um agente": {
+    es: "Usar conocimientos de un agente",
+    en: "Use an agent's knowledge",
+  },
+  "Agente de referência": { es: "Agente de referencia", en: "Reference agent" },
+  "Selecione um agente": { es: "Selecciona un agente", en: "Select an agent" },
+  "Usa os materiais publicados do agente, sem copiar documentos. As mudanças no acervo serão consideradas nas próximas análises.":
+    {
+      es: "Usa los materiales publicados del agente, sin copiar documentos. Los cambios en la base se aplicarán a los próximos análisis.",
+      en: "Uses the agent's published materials without copying documents. Knowledge changes will apply to subsequent analyses.",
+    },
+  "Material em preparação ou indisponível": {
+    es: "Material en preparación o no disponible",
+    en: "Material being prepared or unavailable",
+  },
+  "Nenhum material publicado disponível para este agente.": {
+    es: "No hay material publicado disponible para este agente.",
+    en: "No published material is available for this agent.",
+  },
+  "Revisar conhecimento dos agentes": {
+    es: "Revisar conocimientos de los agentes",
+    en: "Review agent knowledge",
+  },
+  "Permitir respostas prontas do acervo": {
+    es: "Permitir respuestas preparadas de la base",
+    en: "Allow saved knowledge answers",
+  },
+  "Usa uma resposta completa de perguntas e respostas quando ela for adequada. Nos demais casos, a IA elabora a sugestão com as fontes.":
+    {
+      es: "Usa una respuesta completa de preguntas y respuestas cuando sea adecuada. En los demás casos, la IA elabora la sugerencia con las fuentes.",
+      en: "Uses a complete FAQ answer when appropriate. Otherwise, AI composes the suggestion using the sources.",
+    },
+  "Configurar classificação com JEV": {
+    es: "Configurar clasificación con JEV",
+    en: "Configure JEV classification",
+  },
+  "Escolha o agente cujo conhecimento será utilizado.": {
+    es: "Elige el agente cuyos conocimientos se utilizarán.",
+    en: "Choose the agent whose knowledge will be used.",
+  },
+  "Confira o agente e selecione até vinte materiais no total.": {
+    es: "Revisa el agente y selecciona hasta veinte materiales en total.",
+    en: "Check the agent and select up to twenty materials in total.",
+  },
+  "O acervo mudou durante a análise. Confira os materiais e analise o trecho novamente.": {
+    es: "La base cambió durante el análisis. Revisa los materiales y vuelve a analizar el fragmento.",
+    en: "The knowledge base changed during analysis. Check the materials and analyze the segment again.",
+  },
+  "O conhecimento do agente está indisponível. Confira o agente e seus materiais.": {
+    es: "El conocimiento del agente no está disponible. Revisa el agente y sus materiales.",
+    en: "The agent's knowledge is unavailable. Check the agent and its materials.",
+  },
   "Tempos da análise": { es: "Tiempos del análisis", en: "Analysis timings" },
   "Tempos não registrados": { es: "Tiempos no registrados", en: "Timings not recorded" },
   Fila: { es: "Cola", en: "Queue" },
@@ -6,10 +210,10 @@ export const TEXTOS_REUNIOES = {
   Busca: { es: "Búsqueda", en: "Search" },
   Geração: { es: "Generación", en: "Generation" },
   Total: { es: "Total", en: "Total" },
-  "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.":
+  "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Etapas paralelas se sobrepõem.":
     {
-      es: "Tiempos compartidos por los insights del mismo análisis. Identificación mide la llamada a la IA; búsqueda incluye documentos y búsqueda web. Total incluye cola y procesamiento, sin el tiempo de transcripción.",
-      en: "Timings are shared by insights from the same analysis. Identification measures the AI call; search includes documents and web search. Total includes queueing and processing, excluding transcription time.",
+      es: "Tiempos compartidos por los insights del mismo análisis. Identificación mide la llamada a la IA; búsqueda incluye documentos y búsqueda web. Las etapas paralelas se superponen.",
+      en: "Timings are shared by insights from the same analysis. Identification measures the AI call; search includes documents and web search. Parallel stages overlap.",
     },
   "Prévia dos dispositivos": { es: "Vista previa de los dispositivos", en: "Device preview" },
   "Sua prévia": { es: "Tu vista previa", en: "Your preview" },

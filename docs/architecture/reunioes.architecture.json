@@ -29,13 +29,7 @@
       "label": "externo"
     }
   ],
-  "mainPath": [
-    "crm",
-    "auth",
-    "service",
-    "db",
-    "history"
-  ],
+  "mainPath": ["crm", "auth", "service", "db", "history"],
   "nodes": [
     {
       "id": "crm",
@@ -128,7 +122,7 @@
       "col": 4,
       "type": "backend",
       "label": "Processador de insights",
-      "sublabel": "duas análises e indexação separada; etapas e tempos por reunião"
+      "sublabel": "âncora causal sem espera fixa; duas vagas globais, paralelismo entre perguntas independentes e publicação atômica"
     },
     {
       "id": "insights-contexto",
@@ -136,7 +130,23 @@
       "col": 5,
       "type": "database",
       "label": "Contexto autorizado",
-      "sublabel": "RAG da empresa e trechos exclusivos da reunião"
+      "sublabel": "acervo publicado, fontes, anexos e referências com watermark da âncora"
+    },
+    {
+      "id": "insights-jev",
+      "lane": "externo",
+      "col": 6,
+      "type": "external",
+      "label": "Decisão JEV opcional",
+      "sublabel": "aceite, classificação e conferência semântica de até cinco FAQs; LLM como reserva"
+    },
+    {
+      "id": "insights-faq",
+      "lane": "banco",
+      "col": 5,
+      "type": "database",
+      "label": "FAQ completa e vigente",
+      "sublabel": "identidade e versão indexada; adequação ao assunto e feedback incorreto"
     },
     {
       "id": "insights-cloud",
@@ -144,7 +154,7 @@
       "col": 6,
       "type": "external",
       "label": "IA e pesquisa cloud",
-      "sublabel": "runModelCall por empresa; pesquisa opcional"
+      "sublabel": "runModelCall por empresa; reserva curta sem web identifica e responde numa chamada; pesquisa opcional"
     },
     {
       "id": "insights-painel",
@@ -152,7 +162,7 @@
       "col": 7,
       "type": "frontend",
       "label": "Painel Insights",
-      "sublabel": "resposta em destaque; tempos do trabalho junto à pergunta, fontes, próximo passo e feedback privados; ajustes separados"
+      "sublabel": "origem pronta/gerada, análise e resposta combinadas, tempos, exibição com incerteza, fontes e feedback privados"
     },
     {
       "id": "insights-privacidade",
@@ -317,6 +327,30 @@
       "label": "chamadas com limite e prazo"
     },
     {
+      "id": "insights-jev-entrada",
+      "from": "insights-fila",
+      "to": "insights-jev",
+      "label": "fala e contexto limitados em paralelo à busca"
+    },
+    {
+      "id": "insights-jev-saida",
+      "from": "insights-jev",
+      "to": "insights-fila",
+      "label": "tipo, confiança e sinais de ambiguidade"
+    },
+    {
+      "id": "insights-faq-entrada",
+      "from": "insights-contexto",
+      "to": "insights-faq",
+      "label": "candidatas autorizadas da versão ativa"
+    },
+    {
+      "id": "insights-faq-saida",
+      "from": "insights-faq",
+      "to": "insights-fila",
+      "label": "resposta completa ou evidência para elaboração"
+    },
+    {
       "id": "e24",
       "from": "insights-cloud",
       "to": "insights-fila",
@@ -374,7 +408,7 @@
       "id": "e30",
       "from": "insights-fila",
       "to": "insights-painel",
-      "label": "aviso privado sem texto; API revalida o retrato e mostra etapas"
+      "label": "aviso privado sem texto; API revalida o retrato e mostra etapas, transcrição estimada e total até a tela"
     }
   ]
 }

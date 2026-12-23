@@ -36,6 +36,10 @@ const anterior = readFileSync(
   "supabase/legacy-fork/20261206234535_9668_reunioes_transcricao_cloud.sql",
   "utf8",
 );
+const rapidos = readFileSync(
+  "supabase/legacy-fork/20261223143000_9685_reunioes_insights_respostas_prontas.sql",
+  "utf8",
+);
 const id = (n: number) => `dcc96820-0000-4000-8000-${n.toString().padStart(12, "0")}`;
 const [a, b, ra, rb, pa, pb, sa, sb] = Array.from({ length: 8 }, (_, n) => id(n + 1));
 const ca = id(20),
@@ -71,7 +75,7 @@ function sql(body: string, seed = true) {
     ],
     {
       encoding: "utf8",
-      input: `begin;\n${anterior}\n${migration}\n${apoio}\n${latencia}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
+      input: `begin;\n${anterior}\n${migration}\n${apoio}\n${latencia}\n${rapidos}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
       stdio: ["pipe", "pipe", "pipe"],
     },
   )
@@ -84,6 +88,65 @@ function negado(comando: string, code = "42501") {
 }
 const fala = `insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto) values('${a}','${ra}','${sa}','${pa}','${pa}',now(),now(),'Qual é o prazo de entrega?')`;
 describe("insights opcionais: banco, privacidade e atualização", () => {
+  it("medição não pode apontar para insight de outra empresa", () => {
+    expect(
+      sql(`${fala};
+      insert into auth.users(id) values('${id(92)}');
+      insert into public.reunioes_insights(id,organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao)
+        select '${id(93)}',organization_id,reuniao_id,id,'pergunta','Prazo?','Qual é o prazo?' from public.reunioes_insights_trabalhos where organization_id='${a}' limit 1;
+      ${negado(`insert into public.reunioes_insights_exibicoes(organization_id,reuniao_id,insight_id,usuario_id,recebimento_ate_tela_ms,incerteza_ms) values('${b}','${rb}','${id(93)}','${id(92)}',2000,20)`, "23503")}`),
+    ).toBe("ok");
+  });
+  it.each(["anon", "authenticated"])(
+    "%s não lê nem grava contexto ou medições privadas",
+    (role) => {
+      for (const tabela of ["reunioes_insights_contextos", "reunioes_insights_exibicoes"]) {
+        expect(sql(`set local role ${role};${negado(`perform 1 from public.${tabela}`)}`)).toBe(
+          "ok",
+        );
+        expect(sql(`set local role ${role};${negado(`delete from public.${tabela}`)}`)).toBe("ok");
+      }
+      expect(
+        sql(
+          `set local role ${role};${negado("perform public.fn_reunioes_preparar_insights_rapidos()")}`,
+        ),
+      ).toBe("ok");
+    },
+  );
+  it("contexto tem FK composta e impede vincular participante de outra empresa", () => {
+    expect(
+      sql(
+        negado(
+          `insert into public.reunioes_insights_contextos(organization_id,reuniao_id,participante_id,revisao,referencias) values('${a}','${ra}','${pb}',1,'[]')`,
+          "23503",
+        ),
+      ),
+    ).toBe("ok");
+  });
+  it("reaplicar a preparação preserva referências e tempos por oportunidade", () => {
+    expect(
+      sql(`insert into public.reunioes_insights_contextos(organization_id,reuniao_id,participante_id,revisao,referencias) values('${a}','${ra}','${pa}',1,'[{"nome":"Pro"}]');
+      select public.fn_reunioes_provisionar();
+      ${rapidos}
+      select referencias->0->>'nome' from public.reunioes_insights_contextos where organization_id='${a}';`),
+    ).toBe("Pro");
+  });
+  it("anonimização apaga referências persistentes apenas do contato correspondente", () => {
+    expect(
+      sql(`insert into public.reunioes_insights_contextos(organization_id,reuniao_id,participante_id,revisao,referencias) values
+      ('${a}','${ra}','${pa}',1,'[{"nome":"Pro"}]'),('${b}','${rb}','${pb}',1,'[{"nome":"Básico"}]');
+      select public.fn_lgpd_cascade_redact_contact('${a}','${ca}',null);
+      select (select referencias is null from public.reunioes_insights_contextos where organization_id='${a}')
+        and (select referencias->0->>'nome'='Básico' from public.reunioes_insights_contextos where organization_id='${b}');`),
+    ).toBe("t");
+  });
+  it("o recebimento novo é medido no banco e não exige timestamp do navegador", () => {
+    expect(
+      sql(
+        `${fala}; select recebido_em is not null and recebido_em between now()-interval '1 second' and now()+interval '1 second' from public.reunioes_transcricao_trechos where organization_id='${a}' limit 1;`,
+      ),
+    ).toBe("t");
+  });
   it("novas empresas permitem transcrição por padrão", () => {
     expect(
       sql(
@@ -443,7 +506,7 @@ describe("continuidade da fala com agrupamento curto", () => {
     (estado) => {
       expect(
         sql(`${final(1)};
-      update public.reunioes_insights_trabalhos set estado='${estado}' where organization_id='${a}';
+      update public.reunioes_insights_trabalhos set estado='${estado}',concessao=case when '${estado}'='processando' then extensions.gen_random_uuid() else null end where organization_id='${a}';
       ${final(2)};
       select count(*) from public.reunioes_insights_trabalhos where organization_id='${a}';`),
       ).toBe("2");

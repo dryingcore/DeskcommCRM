@@ -24,7 +24,7 @@ function blocoDoJob(texto: string, job: string): string {
 }
 
 const PESADOS: Record<string, string[]> = {
-  "reunioes-transcricao.yml": ["validar", "imagens"],
+  "reunioes-transcricao.yml": ["validar", "imagens", "qa_visual"],
   "ci.yml": ["verify-parte", "invariants-majors"],
   "e2e.yml": ["e2e-parte"],
   "perf.yml": ["build-and-size"],

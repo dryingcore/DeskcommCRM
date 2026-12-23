@@ -61,7 +61,8 @@ interface ComumDaTarefa {
  * ponto — uma regra sem IA que o Jev só acompanha —, não há cartão de ponto nem
  * modelo para citar, e a frase não existe.
  */
-type OndeMora = { ponto: string; aoDecidirNoPonto: string } | { ponto?: undefined; aoDecidirNoPonto?: undefined };
+type OndeMora =
+  { ponto: string; aoDecidirNoPonto: string } | { ponto?: undefined; aoDecidirNoPonto?: undefined };
 
 /** A tarefa que pode decidir — e o que decidir muda nela. */
 interface PodeDecidir {
@@ -123,7 +124,11 @@ type ComoConvive =
       concordancia: { antes: string; depois: string };
       percebidos?: undefined;
     }
-  | { familia: "cascata"; percebidos: { nenhuma: string; uma: string; varias: string }; concordancia?: undefined };
+  | {
+      familia: "cascata";
+      percebidos: { nenhuma: string; uma: string; varias: string };
+      concordancia?: undefined;
+    };
 
 export type TarefaDoJev = ComumDaTarefa & ((PodeDecidir & OndeMora) | SoObserva) & ComoConvive;
 
@@ -169,8 +174,10 @@ export const TAREFA_DA_MANIPULACAO = {
   // mesmo para os dois, e o leigo não sabia o que tinha ligado.
   aoDecidir:
     "O alerta do Jev passa a contar junto com o da sua IA de sempre: vale o mais forte dos dois, e o Jev nunca apaga o dela.",
-  aoDecidirNoPonto: "O modelo abaixo decide; o Jev soma o sinal dele, sem nunca apagar o do modelo.",
-  aoConfirmarDecidir: "O alerta do Jev passa a somar ao da sua IA — ele nunca apaga um alerta dela.",
+  aoDecidirNoPonto:
+    "O modelo abaixo decide; o Jev soma o sinal dele, sem nunca apagar o do modelo.",
+  aoConfirmarDecidir:
+    "O alerta do Jev passa a somar ao da sua IA — ele nunca apaga um alerta dela.",
   // A régua é o nível exato (nenhum, leve, forte) — e o cartão mostra junto
   // quantas vezes só o Jev daria o forte, que é o que decidir muda.
   concordancia: {
@@ -193,7 +200,8 @@ export const TAREFA_DA_MANIPULACAO = {
  * nunca o Jev (R2). Só roda onde há um roteador ativo: sem ele o turno não
  * classifica nada (`tarefaSemRoteador`).
  */
-export const ROTEADOR_SOB_DEMANDA = "O Jev escolhe primeiro. A IA de sempre só entra em caso de falha, baixa confiança ou intenção inválida.";
+export const ROTEADOR_SOB_DEMANDA =
+  "O Jev escolhe primeiro. A IA de sempre só entra em caso de falha, baixa confiança ou intenção inválida.";
 /**
  * Por que o Jev não roteia sozinho nesta empresa (decisão B do doc 89, R2 do
  * DEC-012): a mesma frase na recusa do PATCH e no cartão.
@@ -305,7 +313,8 @@ export const TAREFA_DO_FOLLOWUP = {
     "Nesta versão, o Jev só observa esta tarefa: quem escolhe a saída do fluxo é sempre a sua IA de sempre, e não há como deixar o Jev decidir. A saída escolhida muda o caminho do cliente no fluxo, então primeiro se mede, com respostas de verdade, o quanto os dois concordam.",
   // A régua é a MESMA SAÍDA: a classe dele contra a da IA de sempre, ao pé da letra.
   concordancia: {
-    antes: "dias, o Jev e a sua IA de sempre puseram a resposta do cliente na mesma saída do fluxo em",
+    antes:
+      "dias, o Jev e a sua IA de sempre puseram a resposta do cliente na mesma saída do fluxo em",
     // "mensagens", como no "Ainda não há mensagens medidas" do mesmo lugar: a
     // unidade não muda entre o cartão vazio e o com número.
     depois: "mensagens.",
@@ -392,7 +401,8 @@ export const TAREFA_DA_URGENCIA = {
 export const AFIRMACAO_DE_FATO = {
   purpose: "afirmacao_de_fato",
   rotulo: "Conferir afirmações de fato na resposta",
-  porQue: "O Jev foi perguntado se o que a resposta afirma sobre o negócio está escrito nas evidências consultadas neste turno.",
+  porQue:
+    "O Jev foi perguntado se o que a resposta afirma sobre o negócio está escrito nas evidências consultadas neste turno.",
   porQueNaFalha: "O Jev não respondeu: a mensagem foi como estava, sem a conferência de fato.",
 } as const;
 
@@ -413,6 +423,27 @@ export const TAREFA_DA_AFIRMACAO_DE_FATO = {
     "Lê a resposta que o assistente vai enviar e confere, nas evidências consultadas neste turno, se o que ele afirma sobre o negócio está escrito ali — ou se o material diz o contrário.",
 } as const satisfies TarefaDoJev;
 
+export const TAREFA_DOS_INSIGHTS = {
+  id: "reunioes_insights",
+  primitiva: "choice",
+  alcance: "conversa",
+  ponto: "reunioes_detectar_oportunidade",
+  familia: "substitui",
+  aoDecidirNoPonto:
+    "O modelo de decisão identifica perguntas e objeções; a IA de linguagem assume quando houver dúvida.",
+  aoDecidir:
+    "Classifica falas claras da reunião; referências ambíguas e falhas continuam com a IA de linguagem.",
+  aoConfirmarDecidir:
+    "Permitir que o modelo de decisão classifique as falas acompanhadas e seu contexto recente. A IA de linguagem continua disponível como reserva.",
+  concordancia: {
+    antes: "análises em que os classificadores concordaram em",
+    depois: "reconhecer ou descartar uma oportunidade comercial.",
+  },
+  rotulo: "Identificar perguntas e objeções na reunião",
+  oQueFaz:
+    "Classifica as falas acompanhadas e o contexto recente, sem escrever ou enviar respostas ao cliente.",
+} as const satisfies TarefaDoJev;
+
 export const TAREFAS_DO_JEV: readonly TarefaDoJev[] = [
   TAREFA_DO_CLIMA,
   TAREFA_DA_MANIPULACAO,
@@ -423,6 +454,7 @@ export const TAREFAS_DO_JEV: readonly TarefaDoJev[] = [
   TAREFA_DA_CONFERENCIA_DE_CAMPO,
   TAREFA_DA_URGENCIA,
   TAREFA_DA_AFIRMACAO_DE_FATO,
+  TAREFA_DOS_INSIGHTS,
 ];
 
 /**
@@ -468,7 +500,8 @@ export const CONFERENCIA_DE_CAMPO = {
 export const PEDIDOS_DO_CLIENTE = {
   purpose: "jev_pedidos",
   rotulo: "Perceber pedidos do cliente",
-  porQue: "O Jev foi perguntado se esta mensagem traz um pedido que a regra de hoje não viu. Ele não bloqueia nem passa a conversa.",
+  porQue:
+    "O Jev foi perguntado se esta mensagem traz um pedido que a regra de hoje não viu. Ele não bloqueia nem passa a conversa.",
   porQueNaFalha: "O Jev não respondeu: valeu só a regra de hoje.",
 } as const;
 
@@ -517,7 +550,11 @@ export function estadoGravadoDaTarefa(config: ConfigDoJev, id: string): EstadoDa
 type TarefaNaRegra = Pick<TarefaDoJev, "alcance"> & { id: string; soObserva?: string };
 
 /** Itens 2 a 5 do cabeçalho, com o Jev ligado sob o aceite `aceito`. */
-function estadoSobOAceite(config: ConfigDoJev, tarefa: TarefaNaRegra, aceito: Alcance): EstadoDaTarefa {
+function estadoSobOAceite(
+  config: ConfigDoJev,
+  tarefa: TarefaNaRegra,
+  aceito: Alcance,
+): EstadoDaTarefa {
   if (ALCANCES.indexOf(tarefa.alcance) > ALCANCES.indexOf(aceito)) return "desligada";
   const gravado = estadoGravadoDaTarefa(config, tarefa.id);
   // Um `decidindo` que outra versão gravou (uma que deixe decidir, revertida)
@@ -544,7 +581,10 @@ export function estadoAoLigar(config: ConfigDoJev, tarefa: TarefaNaRegra): Estad
 
 /** Começou sozinha e ninguém escolheu nada ainda: é o selo "Novo" do cartão. */
 export function tarefaEhNova(config: ConfigDoJev, tarefa: TarefaNaRegra): boolean {
-  return estadoGravadoDaTarefa(config, tarefa.id) === undefined && estadoEfetivoDaTarefa(config, tarefa) !== "desligada";
+  return (
+    estadoGravadoDaTarefa(config, tarefa.id) === undefined &&
+    estadoEfetivoDaTarefa(config, tarefa) !== "desligada"
+  );
 }
 
 /**
@@ -576,9 +616,13 @@ export function roteadorCabeNaPergunta(intencoes: number): boolean {
  * Das linhas de `ai_routers` ativos lidas com `intencoes:ai_router_members(count)`
  * (o PostgREST devolve `[{ count }]`), alguma pode ser perguntada ao Jev?
  */
-export function algumRoteadorQuePergunta(roteadores: ReadonlyArray<{ intencoes?: unknown }>): boolean {
+export function algumRoteadorQuePergunta(
+  roteadores: ReadonlyArray<{ intencoes?: unknown }>,
+): boolean {
   return roteadores.some((r) => {
-    const [contagem] = Array.isArray(r.intencoes) ? (r.intencoes as Array<{ count?: unknown }>) : [];
+    const [contagem] = Array.isArray(r.intencoes)
+      ? (r.intencoes as Array<{ count?: unknown }>)
+      : [];
     return typeof contagem?.count === "number" && roteadorCabeNaPergunta(contagem.count);
   });
 }
@@ -592,7 +636,10 @@ export function algumRoteadorQuePergunta(roteadores: ReadonlyArray<{ intencoes?:
  * ponytail: vale "algum" roteador da organização, e o turno usa o do número; a
  * organização com um roteador bom e outro vazio vê a tarefa rodando.
  */
-export function tarefaSemRoteador(tarefa: Pick<TarefaDoJev, "id">, temRoteadorQuePergunta: boolean): boolean {
+export function tarefaSemRoteador(
+  tarefa: Pick<TarefaDoJev, "id">,
+  temRoteadorQuePergunta: boolean,
+): boolean {
   return tarefa.id === TAREFA_DO_ROTEADOR.id && !temRoteadorQuePergunta;
 }
 
@@ -660,7 +707,10 @@ export function algumFluxoQueClassifica(fluxos: ReadonlyArray<{ versao?: unknown
  * mandam respostas ao Jev seria a frase tranquilizadora falsa, numa tela de
  * transferência para fora do país.
  */
-export function tarefaSemFluxo(tarefa: Pick<TarefaDoJev, "id">, temFluxoQueClassifica: boolean): boolean {
+export function tarefaSemFluxo(
+  tarefa: Pick<TarefaDoJev, "id">,
+  temFluxoQueClassifica: boolean,
+): boolean {
   return tarefa.id === TAREFA_DO_FOLLOWUP.id && !temFluxoQueClassifica;
 }
 
@@ -681,6 +731,9 @@ export type SemAtendente = "externo" | "ninguem_no_ar";
  * cartão seria para sempre. As outras tarefas têm os seus motivos
  * (`tarefaSemCamada`, `tarefaSemRoteador`).
  */
-export function tarefaSemAtendente(tarefa: Pick<TarefaDoJev, "familia">, motivo: SemAtendente | null): SemAtendente | null {
+export function tarefaSemAtendente(
+  tarefa: Pick<TarefaDoJev, "familia">,
+  motivo: SemAtendente | null,
+): SemAtendente | null {
   return tarefa.familia === "cascata" ? motivo : null;
 }

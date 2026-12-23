@@ -67,6 +67,7 @@ import { agruparChecklistsPorCard } from "@/lib/tarefas/checklists-por-card";
 import { dataDaAbordagem } from "@/lib/prospecting/exportar";
 import { prazoDoCampoNoFuso } from "@/lib/tarefas/prazo-relativo";
 import { instanteDoBanco } from "@/lib/tempo/agora";
+import { estimarTempoTranscricao } from "@/lib/reunioes/insights/tempos";
 
 /**
  * O instante de referência, com MILISSEGUNDO de propósito: é o pedaço que
@@ -139,6 +140,20 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
           conversationId: IDS_DO_CASO.conversa,
         });
         return pendente !== null && mesmoInstante(pendente.quando);
+      },
+    },
+    {
+      nome: "estimarTempoTranscricao",
+      onde: "lib/reunioes/insights/tempos.ts:2",
+      entrada: "valor",
+      // Os dois carimbos são timestamptz. Exercitar cada posição com o valor
+      // cru preserva os milissegundos do driver e do cliente REST.
+      exercitar: (valorCru) => {
+        const instante = valorCru as string | Date | null | undefined;
+        return (
+          estimarTempoTranscricao(new Date(CHEGADA_MS - 590).toISOString(), instante) === 590 &&
+          estimarTempoTranscricao(instante, new Date(CHEGADA_MS + 590).toISOString()) === 590
+        );
       },
     },
     {
@@ -230,7 +245,8 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       // `due_at` (o dia civil do prazo de LGPD). O comentário da própria função
       // registra por que não se passa esse instante por formatador com fuso.
       entrada: "valor",
-      exercitar: (valorCru) => diaDoPrazo(valorCru as string | Date | null | undefined) === "2026-11-04",
+      exercitar: (valorCru) =>
+        diaDoPrazo(valorCru as string | Date | null | undefined) === "2026-11-04",
     },
     {
       nome: "camposAlterados",
@@ -349,8 +365,10 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       // bem formado. O dia civil é o de `CHEGADA` (2026-11-04), não outro.
       entrada: "valor",
       exercitar: (valorCru) =>
-        dataDaAbordagem({ data: {}, attempted_at: valorCru as string | Date }, "America/Sao_Paulo") ===
-        "2026-11-04",
+        dataDaAbordagem(
+          { data: {}, attempted_at: valorCru as string | Date },
+          "America/Sao_Paulo",
+        ) === "2026-11-04",
     },
     {
       nome: "quandoCombinado",
@@ -409,8 +427,7 @@ export function reguasDeData(pool: pg.Pool): ReguaDeData[] {
       // `null`, e a rajada andaria só com a coalescência ancorada de antes, sem
       // uma linha de erro: o modo de falha mudo que esta cerca existe para pegar.
       entrada: "valor",
-      exercitar: (valorCru) =>
-        emMs(valorCru as Date | string | null | undefined) === CHEGADA_MS,
+      exercitar: (valorCru) => emMs(valorCru as Date | string | null | undefined) === CHEGADA_MS,
     },
   ];
 }

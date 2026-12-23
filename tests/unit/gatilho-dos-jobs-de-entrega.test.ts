@@ -64,12 +64,16 @@ const DIR = join(process.cwd(), ".github/workflows");
  * que desliga um job de entrega fica visível em code review.
  */
 const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string }> = {
+  "reunioes-transcricao.yml::qa_visual": {
+    condicao: "always() && !cancelled() && startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia') && ((github.event_name == 'push' && needs.imagens.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.imagem_qa != ''))",
+    efeito: "Prova a imagem do mesmo commit no push. Dispatch repete só o QA remoto com imagem publicada cuja identidade de runtime é conferida antes do teste.",
+  },
   "reunioes-transcricao.yml::validar": {
-    condicao: "github.repository == 'dryingcore/DeskcommCRM'",
+    condicao: "github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == ''",
     efeito: "Valida tipos, adapter, isolamento e retenção antes de publicar a transcrição do fork; o upstream não publica imagens desta distribuição.",
   },
   "reunioes-transcricao.yml::imagens": {
-    condicao: "github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+    condicao: "github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
     efeito: "Publica app e serviço STT após validação; PR valida sem publicar. A tag do commit identifica a imagem que será testada localmente.",
   },
   // --- a cadeia que leva o conserto até a VPS ---------------------------------

@@ -137,7 +137,7 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
       sql(`select coalesce(string_agg(modulo || '/' || tabela, '|' order by modulo, tabela), '')
       from public.modulo_secoes_lgpd;`),
     ).toBe(
-      "cadencias/email_cadence_enrollments|cadencias/email_cadence_events|reunioes/reunioes|reunioes/reunioes_insights|reunioes/reunioes_insights_config|reunioes/reunioes_insights_documentos|reunioes/reunioes_insights_trabalhos|reunioes/reunioes_insights_trechos|reunioes/reunioes_mensagens|reunioes/reunioes_participantes|reunioes/reunioes_transcricao_trechos|reunioes/reunioes_transcricoes",
+      "cadencias/email_cadence_enrollments|cadencias/email_cadence_events|reunioes/reunioes|reunioes/reunioes_insights|reunioes/reunioes_insights_config|reunioes/reunioes_insights_contextos|reunioes/reunioes_insights_documentos|reunioes/reunioes_insights_trabalhos|reunioes/reunioes_insights_trechos|reunioes/reunioes_mensagens|reunioes/reunioes_participantes|reunioes/reunioes_transcricao_trechos|reunioes/reunioes_transcricoes",
     );
     expect(sql(`select count(*) from public.modulo_secoes_lgpd where modulo = 'honorarios';`)).toBe(
       "0",

@@ -7,6 +7,104 @@ import { lerCreds, loginComoDono } from "./helpers/login-admin";
 import { afirmarDonoDoServidor } from "./utils/precondicao";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
+test("insights: religar JEV sai de pausada após autorizar contexto e persiste ao recarregar", async ({
+  page,
+}, testInfo) => {
+  const cred = lerCreds();
+  await loginComoDono(page, cred);
+  const { url, serviceRole } = credenciaisSupabaseDeTeste();
+  if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname))
+    throw new Error("Exige banco descartável.");
+  const db = createClient(url, serviceRole, { auth: { persistSession: false } });
+  const seed = JSON.parse(readFileSync(".e2e-creds.json", "utf8")) as {
+    org_id: string;
+    users: Record<string, { id: string }>;
+  };
+  const anterior = await db.from("organizations").select("settings").eq("id", seed.org_id).single();
+  expect(anterior.error).toBeNull();
+  const settings = anterior.data!.settings as Record<string, unknown>;
+  const credencial = randomUUID();
+  try {
+    // Credencial sintética: este caso só configura, nunca chama um provedor.
+    const chave = await db.from("ai_provider_credentials").insert({
+      id: credencial,
+      organization_id: seed.org_id,
+      provider: "typesafe",
+      label: "Decisor sintético da prova visual",
+      is_active: true,
+      validated_at: new Date().toISOString(),
+      api_key_encrypted: "nao-usar-e2e",
+      api_key_iv: "nao-usar-e2e",
+      api_key_tag: "nao-usar-e2e",
+      api_key_last4: "e2e!",
+      base_url: "http://127.0.0.1:9",
+    });
+    expect(chave.error).toBeNull();
+    const configurado = await db
+      .from("organizations")
+      .update({
+        settings: {
+          ...settings,
+          jev: {
+            ligado: true,
+            aceite: { em: new Date().toISOString(), por: seed.users.dono!.id, alcance: "mensagem" },
+            tarefas: { reunioes_insights: { estado: "observando" } },
+          },
+        },
+      })
+      .eq("id", seed.org_id);
+    expect(configurado.error).toBeNull();
+    await page.goto("/app/ai/providers");
+    const tarefa = page.getByTestId("jev-tarefa-reunioes_insights");
+    await expect(tarefa.getByText("Pausada", { exact: true })).toBeVisible();
+    await expect(
+      tarefa.getByText("Falta autorizar o contexto da conversa. Religar abre a confirmação.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await tarefa.getByRole("button", { name: "Religar", exact: true }).click();
+    const dialogo = page.getByTestId("jev-confirmar-contexto");
+    const confirmar = dialogo.getByRole("button", { name: "Autorizar e religar", exact: true });
+    await expect(confirmar).toBeDisabled();
+    await dialogo.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(tarefa.getByText("Pausada", { exact: true })).toBeVisible();
+    const semAceite = await page.request.patch("/api/v1/ai/jev", {
+      data: { tarefa: "reunioes_insights", estado: "observando" },
+    });
+    expect(semAceite.status()).toBe(422);
+    await tarefa.getByRole("button", { name: "Religar", exact: true }).click();
+    await dialogo.getByRole("checkbox").check();
+    await page.screenshot({
+      path: testInfo.outputPath("jev-autorizar-contexto.png"),
+      animations: "disabled",
+    });
+    await confirmar.click();
+    await expect(tarefa.getByText("Só observa", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(tarefa.getByText("Só observa", { exact: true })).toBeVisible();
+    const gravado = await page.request.get("/api/v1/ai/jev");
+    const dados = (await gravado.json()).data;
+    expect(dados.config.aceite).toMatchObject({ alcance: "conversa", por: seed.users.dono!.id });
+    expect(dados.por_tarefa.find((t: { id: string }) => t.id === "reunioes_insights").estado).toBe(
+      "observando",
+    );
+    await tarefa.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: testInfo.outputPath("jev-insights-religado.png"),
+      animations: "disabled",
+    });
+  } finally {
+    const removida = await db
+      .from("ai_provider_credentials")
+      .delete()
+      .eq("organization_id", seed.org_id)
+      .eq("id", credencial);
+    expect(removida.error).toBeNull();
+    const restaurado = await db.from("organizations").update({ settings }).eq("id", seed.org_id);
+    expect(restaurado.error).toBeNull();
+  }
+});
+
 /** Banco fresco real; respostas sintéticas persistidas, sem custo cloud ou servidor de mídia. */
 test("insights: preparar contexto privado, conferir fontes e registrar feedback pela tela", async ({
   page,
@@ -27,6 +125,12 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     participante = randomUUID(),
     trabalho = randomUUID(),
     insight = randomUUID();
+  const agente = randomUUID(),
+    materialFaq = randomUUID(),
+    versaoFaq = randomUUID(),
+    faq = randomUUID();
+  const perguntaFaq = "Como funciona o suporte?",
+    respostaFaq = "Pelo chat, de segunda a sexta, das 9h às 18h.";
   const endpoint = `/api/v1/reunioes/${reuniao}/insights`;
   let sinais = 0;
   const sinalSchema = z.object({
@@ -206,6 +310,91 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       nome: "Lead de teste",
     });
     expect(p.error).toBeNull();
+    expect(
+      (
+        await db.from("ai_agents").insert({
+          id: agente,
+          organization_id: seed.org_id,
+          name: "Agente da prova de insights",
+          system_prompt: "Use o material cadastrado.",
+          is_active: true,
+        })
+      ).error,
+    ).toBeNull();
+    expect(
+      (
+        await db.from("ai_knowledge_sources").insert({
+          id: materialFaq,
+          organization_id: seed.org_id,
+          agent_id: agente,
+          name: "FAQ publicada do agente",
+          source_type: "faq",
+          status: "ready",
+          is_active: true,
+        })
+      ).error,
+    ).toBeNull();
+    expect(
+      (
+        await db.from("ai_knowledge_versions").insert({
+          id: versaoFaq,
+          organization_id: seed.org_id,
+          agent_id: agente,
+          knowledge_source_id: materialFaq,
+          version_number: 1,
+          status: "ready",
+          is_active: true,
+          embedding_model: "openai/text-embedding-3-small",
+        })
+      ).error,
+    ).toBeNull();
+    expect(
+      (await db.from("ai_agents").update({ active_kb_version_id: versaoFaq }).eq("id", agente))
+        .error,
+    ).toBeNull();
+    expect(
+      (
+        await db
+          .from("ai_knowledge_sources")
+          .update({ active_kb_version_id: versaoFaq })
+          .eq("id", materialFaq)
+      ).error,
+    ).toBeNull();
+    expect(
+      (
+        await db.from("ai_faq_items").insert({
+          id: faq,
+          organization_id: seed.org_id,
+          knowledge_source_id: materialFaq,
+          question: perguntaFaq,
+          answer: respostaFaq,
+          position: 0,
+        })
+      ).error,
+    ).toBeNull();
+    // Apenas a fixture desta prova habilita a opção; nenhuma chamada cloud é disparada.
+    await expect(dialog.getByLabel("Usar conhecimentos de um agente")).toBeVisible();
+    await dialog.getByLabel("Usar conhecimentos de um agente").check();
+    await expect(
+      dialog.getByRole("option", { name: "Agente da prova de insights", exact: true }),
+    ).toBeAttached({ timeout: 20000 });
+    await dialog.getByLabel("Agente de referência").selectOption(agente);
+    await dialog.getByLabel("Permitir respostas prontas do acervo").check();
+    await dialog.getByRole("button", { name: "Salvar configuração", exact: true }).click();
+    await expect
+      .poll(
+        async () => (await (await page.request.get(endpoint)).json()).data.configuracao.agente_id,
+      )
+      .toBe(agente);
+    await expect(
+      dialog.getByText("FAQ publicada do agente", { exact: false }).first(),
+    ).toBeVisible();
+    const acervoAntes = await db
+      .from("ai_knowledge_sources")
+      .select("id")
+      .eq("organization_id", seed.org_id)
+      .eq("name", "FAQ publicada do agente");
+    expect(acervoAntes.data).toHaveLength(1);
     await dialog.getByRole("button", { name: "Pausar insights", exact: true }).click();
     await expect
       .poll(
@@ -241,6 +430,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       chave: randomUUID(),
       modo: "manual",
       estado: "processando",
+      concessao: randomUUID(),
       etapa: "consultando",
     });
     expect(j.error).toBeNull();
@@ -289,8 +479,11 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(concluido.error).toBeNull();
     const cartao = dialog.getByRole("article", { name: "Insight: O que está incluído no preço?" });
     const novas = dialog.getByRole("button", { name: /^Ver novas sugestões/ });
-    await expect(cartao.or(novas)).toBeVisible({ timeout: 15000 });
-    if (await novas.isVisible()) await novas.click();
+    await expect(async () => {
+      if (!(await cartao.isVisible())) await novas.click({ timeout: 1500 });
+      await expect(cartao).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 15000 });
+    await cartao.scrollIntoViewIfNeeded();
     await expect(cartao).toBeVisible({ timeout: 15000 });
     await expect(cartao.getByText("Resposta sugerida", { exact: true })).toBeVisible();
     const tempos = cartao.locator('dl[aria-label="Tempos da análise"]');
@@ -299,7 +492,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     await expect(tempos).toContainText("Identificação1,2 s");
     await expect(tempos).toContainText("Busca800 ms");
     await expect(tempos).toContainText("Geração2,3 s");
-    await expect(tempos).toContainText("Total5,2 s");
+    await expect(tempos).toContainText("Total sem transcrição5,2 s");
     const retrato = (await (await page.request.get(endpoint)).json()).data;
     expect(retrato.insights.find((item: { id: string }) => item.id === insight)?.tempos).toEqual({
       fila_ms: 650,
@@ -329,8 +522,186 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       .eq("insight_id", insight);
     expect(feedback.error).toBeNull();
     expect(feedback.data?.[0]?.valor).toBe("incorreto");
+    const temposUnificados = {
+      fila_ms: 100,
+      analise_resposta_ms: 2200,
+      fontes_ms: 100,
+      processamento_ms: 2500,
+    };
+    expect(
+      (
+        await db
+          .from("reunioes_insights")
+          .update({ origem: "gerada", tempos_oportunidade: temposUnificados })
+          .eq("organization_id", seed.org_id)
+          .eq("id", insight)
+      ).error,
+    ).toBeNull();
+    await expect(tempos).toContainText("Análise e resposta2,2 s", { timeout: 20_000 });
+    await expect(tempos).not.toContainText("Identificação");
+    await expect(tempos).not.toContainText("Geração");
+    const retratoUnificado = (await (await page.request.get(endpoint)).json()).data;
+    expect(
+      retratoUnificado.insights.find((item: { id: string }) => item.id === insight)
+        ?.tempos_oportunidade,
+    ).toEqual(temposUnificados);
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("insights-analise-unificada.png"),
+    });
+    const insightPronto = randomUUID();
+    const sessaoFaq = randomUUID(),
+      trabalhoFaq = randomUUID();
+    expect(
+      (
+        await db.from("reunioes_transcricoes").insert({
+          id: sessaoFaq,
+          organization_id: seed.org_id,
+          reuniao_id: reuniao,
+          solicitante_id: seed.users.dono!.id,
+          provedor: "deepgram",
+          modelo: "nova-3",
+          idioma: "pt-BR",
+          regiao: "global",
+          estado: "concluida",
+        })
+      ).error,
+    ).toBeNull();
+    const agoraFaq = new Date().toISOString();
+    const trechoFaq = await db
+      .from("reunioes_transcricao_trechos")
+      .insert({
+        organization_id: seed.org_id,
+        reuniao_id: reuniao,
+        sessao_id: sessaoFaq,
+        participante_id: participante,
+        fluxo_id: randomUUID(),
+        inicio_em: new Date(Date.parse(agoraFaq) - 1590).toISOString(),
+        fim_em: new Date(Date.parse(agoraFaq) - 590).toISOString(),
+        recebido_em: agoraFaq,
+        texto: "Como que funciona o suporte de vocês?",
+      })
+      .select("id")
+      .single();
+    expect(trechoFaq.error).toBeNull();
+    expect(
+      (
+        await db.from("reunioes_insights_trabalhos").insert({
+          id: trabalhoFaq,
+          organization_id: seed.org_id,
+          reuniao_id: reuniao,
+          usuario_id: seed.users.dono!.id,
+          participante_id: participante,
+          trecho_id: trechoFaq.data!.id,
+          revisao: 1,
+          chave: randomUUID(),
+          modo: "manual",
+          estado: "concluido",
+        })
+      ).error,
+    ).toBeNull();
+    // O texto cru do cadastro e o exibido devem concordar. Esta prova valida a
+    // persistência/apresentação; a seleção é coberta nos unitários e invariantes.
+    const direta = await db
+      .from("ai_faq_items")
+      .select("question,answer")
+      .eq("organization_id", seed.org_id)
+      .eq("id", faq)
+      .single();
+    expect(direta.error).toBeNull();
+    expect(direta.data?.question).toBe(perguntaFaq);
+    expect(
+      (
+        await db.from("reunioes_insights").insert({
+          id: insightPronto,
+          organization_id: seed.org_id,
+          reuniao_id: reuniao,
+          trabalho_id: trabalhoFaq,
+          tipo: "pergunta",
+          pergunta: perguntaFaq,
+          citacao: "Como que funciona o suporte de vocês?",
+          origem: "pronta",
+          motivo_reserva: "baixa_confianca",
+          resposta: {
+            resposta: direta.data!.answer,
+            fundamento: "Resposta cadastrada: FAQ publicada do agente",
+            proxima_pergunta: "",
+            fontes_ids: [faq],
+            sustentada: true,
+          },
+          fontes: [
+            {
+              id: faq,
+              nome: "FAQ publicada do agente",
+              texto: `Pergunta: ${perguntaFaq}\nResposta: ${respostaFaq}`,
+              origem: "acervo",
+              fonte_id: materialFaq,
+              versao_id: versaoFaq,
+              faq_id: faq,
+            },
+          ],
+          tempos_oportunidade: {
+            fila_ms: 650,
+            jev_ms: 240,
+            correspondencia_ms: 350,
+            deteccao_ms: 2500,
+            busca_antecipada_ms: 700,
+            fontes_ms: 0,
+            contexto_ms: 30,
+            validacao_ms: 12,
+            persistencia_ms: 20,
+            processamento_ms: 2700,
+          },
+        })
+      ).error,
+    ).toBeNull();
+    const cartaoPronto = dialog.getByRole("article", {
+      name: `Insight: ${perguntaFaq}`,
+      exact: true,
+    });
+    await expect(async () => {
+      if (!(await cartaoPronto.isVisible())) await novas.click({ timeout: 1500 });
+      await expect(cartaoPronto).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 15000 });
+    await cartaoPronto.scrollIntoViewIfNeeded();
+    await expect(
+      cartaoPronto.getByText("Resposta pronta do acervo", { exact: true }),
+    ).toBeVisible();
+    await expect(cartaoPronto.getByText(respostaFaq, { exact: true })).toBeVisible();
+    await expect(cartaoPronto.locator("dl")).toContainText("GeraçãoDispensada");
+    await expect(cartaoPronto.locator("dl")).toHaveAttribute(
+      "title",
+      /confiança do classificador ficou abaixo do corte/,
+    );
+    await expect(cartaoPronto.locator("dl")).toContainText("Busca antecipada700 ms");
+    await expect(cartaoPronto.locator("dl")).toContainText("Correspondência350 ms");
+    await expect(cartaoPronto.locator("dl")).toContainText("Transcrição590 ms");
+    await expect(cartaoPronto.locator("dl")).toContainText("Total3,9 s");
+    const retratoComTranscricao = (await (await page.request.get(endpoint)).json()).data;
+    expect(
+      retratoComTranscricao.insights.find((item: { id: string }) => item.id === insightPronto)
+        ?.transcricao_ms,
+    ).toBe(590);
+    await expect
+      .poll(async () => {
+        const m = await db
+          .from("reunioes_insights_exibicoes")
+          .select("recebimento_ate_tela_ms,incerteza_ms")
+          .eq("organization_id", seed.org_id)
+          .eq("insight_id", insightPronto)
+          .eq("usuario_id", seed.users.dono!.id)
+          .maybeSingle();
+        expect(m.error).toBeNull();
+        return m.data?.recebimento_ate_tela_ms;
+      })
+      .toBeGreaterThan(0);
+    await expect(cartaoPronto.locator("dl")).toContainText("Até a tela");
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("insights-resposta-pronta.png"),
+    });
     await page.setViewportSize({ width: 390, height: 844 });
-    await cartao.scrollIntoViewIfNeeded();
+    await tempos.scrollIntoViewIfNeeded();
     const caixa = await dialog.boundingBox();
     expect(caixa!.width).toBeLessThanOrEqual(390);
     await expect(cartao.getByRole("button", { name: "Foi útil", exact: true })).toBeVisible();
@@ -339,6 +710,10 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(await tempos.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBe(
       11,
     );
+    const area = await dialog.locator('[aria-label="Insights da reunião"]').boundingBox();
+    const faixa = await tempos.boundingBox();
+    expect(faixa!.y).toBeGreaterThanOrEqual(area!.y);
+    expect(faixa!.y + faixa!.height).toBeLessThanOrEqual(area!.y + area!.height);
     await page.screenshot({
       animations: "disabled",
       path: testInfo.outputPath("insights-celular.png"),
@@ -407,6 +782,12 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     }
   } finally {
     await db.from("reunioes").delete().eq("organization_id", seed.org_id).eq("id", reuniao);
+    await db
+      .from("ai_knowledge_sources")
+      .delete()
+      .eq("organization_id", seed.org_id)
+      .eq("id", materialFaq);
+    await db.from("ai_agents").delete().eq("organization_id", seed.org_id).eq("id", agente);
     const limpeza = await db.from("platform_config").delete().in("chave", chavesVisuais);
     expect(limpeza.error).toBeNull();
   }
