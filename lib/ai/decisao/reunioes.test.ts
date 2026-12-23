@@ -48,7 +48,10 @@ describe("JEV identifica oportunidades sem gerar texto", () => {
     const r = resultado();
     r.respostas.tipo.probabilidades = {} as typeof r.respostas.tipo.probabilidades;
     m.decidir.mockResolvedValue(r);
-    expect(await classificarReuniao(pool, entrada)).toEqual({ decisao: null, motivo: "resposta_ilegivel" });
+    expect(await classificarReuniao(pool, entrada)).toEqual({
+      decisao: null,
+      motivo: "resposta_ilegivel",
+    });
     expect(m.query).not.toHaveBeenCalled();
   });
   it("desligado não manda a conversa ao fornecedor", async () => {

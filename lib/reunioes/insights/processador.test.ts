@@ -169,13 +169,35 @@ beforeEach(() => {
 describe("processamento durável de insights", () => {
   it("registra a versão da evidência também quando a IA elabora a resposta", async () => {
     m.config.mockResolvedValue({
-      configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true },
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        respostas_prontas: true,
+      },
       revisao: 1,
     });
-    m.acervo.mockResolvedValue({ ids: ["f"], assinatura: "v1", agente: null, materiais: [{ id: "f", nome: "Política", estado: "ready", versao_id: "indice-v1" }] });
-    m.base.mockResolvedValue({ trechos: [{ chunk_id: "fonte", knowledge_source_id: "f", source_name: "Política", content: "Entrega em três dias.", similarity: 0.9 }] });
+    m.acervo.mockResolvedValue({
+      ids: ["f"],
+      assinatura: "v1",
+      agente: null,
+      materiais: [{ id: "f", nome: "Política", estado: "ready", versao_id: "indice-v1" }],
+    });
+    m.base.mockResolvedValue({
+      trechos: [
+        {
+          chunk_id: "fonte",
+          knowledge_source_id: "f",
+          source_name: "Política",
+          content: "Entrega em três dias.",
+          similarity: 0.9,
+        },
+      ],
+    });
     await insightsReuniaoHandler.handle(evento);
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][10]).toBe("gerada");
     expect(JSON.parse(insert?.[1][8])[0]).toMatchObject({ fonte_id: "f", versao_id: "indice-v1" });
   });

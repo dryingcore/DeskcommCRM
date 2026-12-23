@@ -115,7 +115,15 @@ export async function classificarReuniao(
     return { decisao: null, motivo: "resposta_ilegivel" };
   }
   const selecionada = tipo.probabilidades[tipo.escolha];
-  if (typeof selecionada !== "number" || !Number.isFinite(selecionada) || selecionada < 0 || selecionada > 1 || !Number.isFinite(tipo.confianca) || tipo.confianca < 0 || tipo.confianca > 1) {
+  if (
+    typeof selecionada !== "number" ||
+    !Number.isFinite(selecionada) ||
+    selecionada < 0 ||
+    selecionada > 1 ||
+    !Number.isFinite(tipo.confianca) ||
+    tipo.confianca < 0 ||
+    tipo.confianca > 1
+  ) {
     registrarFalha(alvo, "resposta_ilegivel");
     return { decisao: null, motivo: "resposta_ilegivel" };
   }

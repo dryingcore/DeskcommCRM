@@ -22,7 +22,11 @@ describe("snapshot de FAQ com memória limitada", () => {
     expect(JSON.stringify(snapshot).length).toBeLessThan(1000);
   });
   it("não corta uma resposta e a apresenta como completa", () => {
-    expect(snapshotDaFaq({ ...item, answer: "x".repeat(LIMITE_RESPOSTA_PRONTA) }).resposta).toHaveLength(LIMITE_RESPOSTA_PRONTA);
-    expect(snapshotDaFaq({ ...item, answer: "x".repeat(LIMITE_RESPOSTA_PRONTA + 1) }).resposta).toBeUndefined();
+    expect(
+      snapshotDaFaq({ ...item, answer: "x".repeat(LIMITE_RESPOSTA_PRONTA) }).resposta,
+    ).toHaveLength(LIMITE_RESPOSTA_PRONTA);
+    expect(
+      snapshotDaFaq({ ...item, answer: "x".repeat(LIMITE_RESPOSTA_PRONTA + 1) }).resposta,
+    ).toBeUndefined();
   });
 });

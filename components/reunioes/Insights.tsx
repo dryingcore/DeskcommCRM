@@ -281,8 +281,9 @@ function TemposInsight({ insight }: { insight: Insight }) {
     fala_extensa: t("A fala exigiu mais contexto para ser analisada."),
     consulta_web: t("A IA de linguagem preparou a consulta web autorizada."),
     faq_sem_correspondencia: t("Não havia resposta pronta adequada; a IA elaborou a sugestão."),
-    faq_indisponivel:
-      t("A consulta de respostas prontas falhou; a IA usou as evidências disponíveis."),
+    faq_indisponivel: t(
+      "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.",
+    ),
     indisponivel: t("O classificador rápido estava indisponível; a IA de linguagem assumiu."),
     timeout: t("O classificador rápido estava indisponível; a IA de linguagem assumiu."),
     disjuntor_aberto: t("O classificador rápido estava indisponível; a IA de linguagem assumiu."),

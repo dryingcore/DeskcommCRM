@@ -196,7 +196,8 @@ async function fontesDaPergunta(
       texto: t.content,
       origem: "acervo" as const,
       fonte_id: t.knowledge_source_id ?? undefined,
-      versao_id: acervo?.materiais.find((f) => f.id === t.knowledge_source_id)?.versao_id ?? undefined,
+      versao_id:
+        acervo?.materiais.find((f) => f.id === t.knowledge_source_id)?.versao_id ?? undefined,
       similaridade: t.similarity,
     })),
     ...arquivos.map((t) => ({

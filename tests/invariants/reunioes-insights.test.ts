@@ -89,11 +89,13 @@ function negado(comando: string, code = "42501") {
 const fala = `insert into public.reunioes_transcricao_trechos(organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto) values('${a}','${ra}','${sa}','${pa}','${pa}',now(),now(),'Qual é o prazo de entrega?')`;
 describe("insights opcionais: banco, privacidade e atualização", () => {
   it("medição não pode apontar para insight de outra empresa", () => {
-    expect(sql(`${fala};
+    expect(
+      sql(`${fala};
       insert into auth.users(id) values('${id(92)}');
       insert into public.reunioes_insights(id,organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao)
         select '${id(93)}',organization_id,reuniao_id,id,'pergunta','Prazo?','Qual é o prazo?' from public.reunioes_insights_trabalhos where organization_id='${a}' limit 1;
-      ${negado(`insert into public.reunioes_insights_exibicoes(organization_id,reuniao_id,insight_id,usuario_id,recebimento_ate_tela_ms,incerteza_ms) values('${b}','${rb}','${id(93)}','${id(92)}',2000,20)`, "23503")}`)).toBe("ok");
+      ${negado(`insert into public.reunioes_insights_exibicoes(organization_id,reuniao_id,insight_id,usuario_id,recebimento_ate_tela_ms,incerteza_ms) values('${b}','${rb}','${id(93)}','${id(92)}',2000,20)`, "23503")}`),
+    ).toBe("ok");
   });
   it.each(["anon", "authenticated"])(
     "%s não lê nem grava contexto ou medições privadas",

@@ -7,7 +7,7 @@ if (!process.env.CI || !process.env.GITHUB_SHA)
 /** Prova a imagem publicada do mesmo commit; não constrói nem sobe ambiente no notebook. */
 export default defineConfig({
   ...base,
-  testDir: new URL("../tests/e2e", import.meta.url).pathname,
+  testDir: "../tests/e2e",
   globalTeardown: undefined,
   retries: 0,
   use: { ...base.use, baseURL: "http://localhost:3001" },
