@@ -30,7 +30,11 @@ export async function recuperarFaqs(
      where c.organization_id=$1 and c.id=any($2::uuid[]) and s.id=any($3::uuid[])
        and s.is_active and s.status='ready' and s.active_kb_version_id=c.kb_version_id and v.is_active and v.status='ready'
        and c.metadata->>'source_type'='faq' and f.question=c.metadata->>'pergunta' and f.answer=c.metadata->>'resposta'
-       and f.updated_at=(c.metadata->>'faq_atualizada_em')::timestamptz`,
+       and f.updated_at=(c.metadata->>'faq_atualizada_em')::timestamptz
+       and not exists(select 1 from public.ai_faq_items outra
+         join public.ai_knowledge_sources origem on origem.organization_id=outra.organization_id and origem.id=outra.knowledge_source_id
+         where outra.organization_id=$1 and origem.id=any($3::uuid[]) and origem.is_active and origem.status='ready'
+           and outra.question=f.question and outra.answer<>f.answer)`,
     [org, candidatos.map((c) => c.id), fontes],
   );
   const unicas = new Map<string, FaqRecuperada>();

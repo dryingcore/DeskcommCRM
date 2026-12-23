@@ -22,7 +22,7 @@ import { conferirResposta, falaUtil, lerJson, perguntaRepetida } from "./regras"
 import { pesquisar } from "./pesquisa";
 import { indexarDocumento } from "./documentos";
 import { lerAcervoInsights, travarAcervoInsights, type AcervoInsights } from "./acervo";
-import { prepararContexto } from "./contexto";
+import { prepararContexto, normalizarPergunta } from "./contexto";
 import { chaveDaBusca, lerCacheBusca, guardarCacheBusca } from "./cache-busca";
 import { classificarReuniao, estadoClassificacaoReuniao, registrarConcordanciaReuniao } from "@/lib/ai/decisao/reunioes";
 import { escolherRespostaPronta, recuperarFaqs, fonteDaFaq } from "./respostas-prontas";
@@ -325,6 +325,7 @@ async function processar(j: Trabalho): Promise<void> {
       return consulta;
     };
     let motivoReserva = "desligada";
+    let permitirPronta = estadoClassificacao === "desligada";
     let oportunidades: z.infer<typeof deteccaoSchema>["oportunidades"] | null = null;
     const detectar = async () => {
       const deteccao = await medir("deteccao_ms", () =>
@@ -368,6 +369,7 @@ async function processar(j: Trabalho): Promise<void> {
       if (preliminar.status === "rejected") consultaAntecipada.delete(texto);
       motivoReserva = veredito.status === "fulfilled" ? veredito.value.motivo : "indisponivel";
       const decisao = veredito.status === "fulfilled" ? veredito.value.decisao : null;
+      permitirPronta = !!decisao && decisao.confianca >= 0.95 && decisao.ambiguo <= 0.05 && decisao.multiplas <= 0.05;
       if (decisao?.utilizavel && cfg.web !== "desligada") motivoReserva = "consulta_web";
       if (decisao?.utilizavel && cfg.web === "desligada") {
         oportunidades =
@@ -458,15 +460,17 @@ async function processar(j: Trabalho): Promise<void> {
               acervo.ids,
             ).catch(() => { motivoReserva = "faq_indisponivel"; return []; })
           : [];
-      const novasReferencias = [...curto.contexto, { id: j.trecho_id, nome: "", texto }].reverse()
-        .flatMap((c) => c.id ? referenciasDaFala(c.texto, candidatas, c.id) : []).slice(0, 1);
+      const mencaoRecente = [...curto.contexto, { id: j.trecho_id, nome: "", texto }].reverse()
+        .find((c) => /\bplano\s+[a-z0-9]+\b/.test(normalizarPergunta(c.texto)));
+      const novasReferencias = mencaoRecente?.id ? referenciasDaFala(mencaoRecente.texto, candidatas, mencaoRecente.id) : [];
       // Uma mudança/correção sem referência inequívoca desfaz a anterior.
+      const contextoCorrigido = (!!mencaoRecente && !novasReferencias.length) || curto.contexto.some((c) => /\b(nao|sem|exceto|mas|corrigindo|alias|outro|trocar|mudou)\b/.test(normalizarPergunta(c.texto)));
       const referenciasAtuais = novasReferencias.length
         ? novasReferencias
-        : /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto)
+        : contextoCorrigido || /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto)
           ? []
           : referencias;
-      const pronta = cfg.respostas_prontas
+      const pronta = cfg.respostas_prontas && permitirPronta && oportunidades.length === 1 && !contextoCorrigido
         ? escolherRespostaPronta(
             texto,
             candidatas,
