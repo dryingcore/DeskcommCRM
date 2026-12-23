@@ -50,7 +50,15 @@ export function useInsights(base: string, aberto: boolean) {
   const leituraAtual = useRef(0);
   const escrevendo = useRef(false);
   const relogio = useRef<{ recebida: number; idaVolta: number; servidor: number } | null>(null);
-  const exibicoes = useRef({ base, ids: new Set<string>(), pendentes: [] as Array<{ insight_id: string; recebimento_ate_tela_ms: number; incerteza_ms: number }> });
+  const exibicoes = useRef({
+    base,
+    ids: new Set<string>(),
+    pendentes: [] as Array<{
+      insight_id: string;
+      recebimento_ate_tela_ms: number;
+      incerteza_ms: number;
+    }>,
+  });
   const timerExibicoes = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ler = useCallback(
     async (signal?: AbortSignal) => {
@@ -58,7 +66,13 @@ export function useInsights(base: string, aberto: boolean) {
       const iniciada = performance.now();
       const d = await chamar<RetratoInsights>(base, "/insights", undefined, signal);
       if (ordem === leituraAtual.current && !signal?.aborted) {
-        relogio.current = d.servidor_em ? { recebida: performance.now(), idaVolta: performance.now() - iniciada, servidor: Date.parse(d.servidor_em) } : null;
+        relogio.current = d.servidor_em
+          ? {
+              recebida: performance.now(),
+              idaVolta: performance.now() - iniciada,
+              servidor: Date.parse(d.servidor_em),
+            }
+          : null;
         ultimaLeitura.current = d;
         setRetrato({ base, dados: d });
         setErro(null);
@@ -66,27 +80,41 @@ export function useInsights(base: string, aberto: boolean) {
     },
     [base],
   );
-  const registrarExibicao = useCallback((insight: Insight) => {
-    if (!insight.texto_recebido_em || !relogio.current || document.visibilityState === "hidden") return;
-    if (exibicoes.current.base !== base) exibicoes.current = { base, ids: new Set(), pendentes: [] };
-    if (exibicoes.current.ids.has(insight.id)) return;
-    const clock = relogio.current;
-    const minimo = clock.servidor - Date.parse(insight.texto_recebido_em) + performance.now() - clock.recebida;
-    if (!Number.isFinite(minimo) || minimo < 0 || minimo > 86340000 || clock.idaVolta > 60000) return;
-    exibicoes.current.ids.add(insight.id);
-    exibicoes.current.pendentes.push({ insight_id: insight.id,
-      recebimento_ate_tela_ms: Math.round(minimo + clock.idaVolta / 2), incerteza_ms: Math.ceil(clock.idaVolta / 2) });
-    if (timerExibicoes.current) return;
-    timerExibicoes.current = setTimeout(() => {
+  const registrarExibicao = useCallback(
+    (insight: Insight) => {
+      if (!insight.texto_recebido_em || !relogio.current || document.visibilityState === "hidden")
+        return;
+      if (exibicoes.current.base !== base)
+        exibicoes.current = { base, ids: new Set(), pendentes: [] };
+      if (exibicoes.current.ids.has(insight.id)) return;
+      const clock = relogio.current;
+      const minimo =
+        clock.servidor - Date.parse(insight.texto_recebido_em) + performance.now() - clock.recebida;
+      if (!Number.isFinite(minimo) || minimo < 0 || minimo > 86340000 || clock.idaVolta > 60000)
+        return;
+      exibicoes.current.ids.add(insight.id);
+      exibicoes.current.pendentes.push({
+        insight_id: insight.id,
+        recebimento_ate_tela_ms: Math.round(minimo + clock.idaVolta / 2),
+        incerteza_ms: Math.ceil(clock.idaVolta / 2),
+      });
+      if (timerExibicoes.current) return;
+      timerExibicoes.current = setTimeout(() => {
+        timerExibicoes.current = null;
+        const medicoes = exibicoes.current.pendentes.splice(0, 50);
+        if (medicoes.length)
+          void chamar(base, "/insights", { acao: "medir_exibicoes", medicoes }).catch(() => {});
+      }, 200);
+    },
+    [base],
+  );
+  useEffect(
+    () => () => {
+      if (timerExibicoes.current) clearTimeout(timerExibicoes.current);
       timerExibicoes.current = null;
-      const medicoes = exibicoes.current.pendentes.splice(0, 50);
-      if (medicoes.length) void chamar(base, "/insights", { acao: "medir_exibicoes", medicoes }).catch(() => {});
-    }, 200);
-  }, [base]);
-  useEffect(() => () => {
-    if (timerExibicoes.current) clearTimeout(timerExibicoes.current);
-    timerExibicoes.current = null;
-  }, [base]);
+    },
+    [base],
+  );
   useEffect(() => {
     if (!aberto) return;
     let vivo = true,
@@ -181,7 +209,8 @@ export function useInsights(base: string, aberto: boolean) {
     recarregar: () => executar(async () => {}),
   };
 }
-export type EstadoInsights = Omit<ReturnType<typeof useInsights>, "registrarExibicao"> & Partial<Pick<ReturnType<typeof useInsights>, "registrarExibicao">>;
+export type EstadoInsights = Omit<ReturnType<typeof useInsights>, "registrarExibicao"> &
+  Partial<Pick<ReturnType<typeof useInsights>, "registrarExibicao">>;
 export function PrepararInsights({
   base,
   historico = false,
@@ -225,8 +254,10 @@ const ERROS_CONFIGURACAO = new Set([
   "provedor_desconhecido",
 ]);
 const ERROS: Record<string, string> = {
-  acervo_alterado: "O acervo mudou durante a análise. Confira os materiais e analise o trecho novamente.",
-  acervo_indisponivel: "O conhecimento do agente está indisponível. Confira o agente e seus materiais.",
+  acervo_alterado:
+    "O acervo mudou durante a análise. Confira os materiais e analise o trecho novamente.",
+  acervo_indisponivel:
+    "O conhecimento do agente está indisponível. Confira o agente e seus materiais.",
   acervo_limite: "Confira o agente e selecione até vinte materiais no total.",
   ia_sem_credencial: "Conecte uma chave de IA para as tarefas da reunião e tente novamente.",
   modelo_nao_habilitado: "O modelo escolhido não está habilitado. Revise a IA da reunião.",
@@ -263,20 +294,28 @@ function TemposInsight({ insight }: { insight: Insight }) {
   return (
     <dl
       aria-label={t("Tempos da análise")}
-      title={insight.tempos_oportunidade ? t("Tempos desta oportunidade. Etapas paralelas se sobrepõem; o total mede o relógio, sem somar essas durações.") : t(
-        "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.",
-      )}
+      title={
+        insight.tempos_oportunidade
+          ? t(
+              "Tempos desta oportunidade. Etapas paralelas se sobrepõem; o total mede o relógio, sem somar essas durações.",
+            )
+          : t(
+              "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.",
+            )
+      }
       className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground tabular-nums"
     >
       {metricas.map(([rotulo, valor]) => (
         <div key={rotulo} className="flex gap-1 whitespace-nowrap">
           <dt>{rotulo}</dt>
           <dd className={rotulo === t("Total") ? "font-medium" : undefined}>
-            {rotulo === t("Geração") && insight.origem === "pronta" ? t("Dispensada") : valido(valor)
-              ? valor < 1000
-                ? `${Math.round(valor)} ms`
-                : `${(valor / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
-              : "—"}
+            {rotulo === t("Geração") && insight.origem === "pronta"
+              ? t("Dispensada")
+              : valido(valor)
+                ? valor < 1000
+                  ? `${Math.round(valor)} ms`
+                  : `${(valor / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
+                : "—"}
           </dd>
         </div>
       ))}
@@ -298,7 +337,12 @@ function Cartao({
   const [copiado, setCopiado] = useState(false);
   const elemento = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!estado.registrarExibicao || !elemento.current || typeof IntersectionObserver === "undefined") return;
+    if (
+      !estado.registrarExibicao ||
+      !elemento.current ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
     const observar = new IntersectionObserver((entradas) => {
       if (entradas.some((e) => e.isIntersecting)) {
         requestAnimationFrame(() => estado.registrarExibicao?.(insight));
@@ -351,7 +395,11 @@ function Cartao({
           </time>
         </p>
       </div>
-      {insight.origem && <p className="text-[11px] text-muted-foreground">{insight.origem === "pronta" ? t("Resposta pronta do acervo") : t("Gerada pela IA")}</p>}
+      {insight.origem && (
+        <p className="text-[11px] text-muted-foreground">
+          {insight.origem === "pronta" ? t("Resposta pronta do acervo") : t("Gerada pela IA")}
+        </p>
+      )}
       <h3 className="font-semibold [overflow-wrap:anywhere]">{insight.pergunta}</h3>
       <blockquote className="border-l-2 border-border pl-3 text-sm leading-relaxed [overflow-wrap:anywhere] text-muted-foreground">
         {insight.citacao}
@@ -844,30 +892,76 @@ export function PainelInsights({
                       </details>
                     )}
                     <fieldset className="space-y-3 rounded-md border p-3 text-sm">
-                      <legend className="px-1 font-medium">{t("Conhecimento para os insights")}</legend>
+                      <legend className="px-1 font-medium">
+                        {t("Conhecimento para os insights")}
+                      </legend>
                       <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={cfg.usar_acervo_agente} onChange={(e) => mudar({ usar_acervo_agente: e.target.checked })} />
+                        <input
+                          type="checkbox"
+                          checked={cfg.usar_acervo_agente}
+                          onChange={(e) => mudar({ usar_acervo_agente: e.target.checked })}
+                        />
                         {t("Usar conhecimentos de um agente")}
                       </label>
-                      {cfg.usar_acervo_agente && <div className="space-y-2">
-                        <Label htmlFor="insights-agente">{t("Agente de referência")}</Label>
-                        <select id="insights-agente" className="h-9 w-full rounded-md border bg-background px-2" value={cfg.agente_id ?? ""} onChange={(e) => mudar({ agente_id: e.target.value || null })}>
-                          <option value="">{t("Selecione um agente")}</option>
-                          {(dados.agentes ?? []).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-                        </select>
-                        <p className="text-xs text-muted-foreground">{t("Usa os materiais publicados do agente, sem copiar documentos. As mudanças no acervo serão consideradas nas próximas análises.")}</p>
-                        {cfg.agente_id === dados.configuracao.agente_id && <ul className="space-y-1 text-xs text-muted-foreground">
-                          {(dados.acervo_agente ?? []).map((f) => <li key={f.id}>{f.nome} · {f.estado === "ready" ? t("Pronto") : t("Material em preparação ou indisponível")}</li>)}
-                          {!dados.acervo_agente?.length && <li>{t("Nenhum material publicado disponível para este agente.")}</li>}
-                        </ul>}
-                        <Link href="/app/ai/knowledge" className="text-xs underline">{t("Revisar conhecimento dos agentes")}</Link>
-                      </div>}
+                      {cfg.usar_acervo_agente && (
+                        <div className="space-y-2">
+                          <Label htmlFor="insights-agente">{t("Agente de referência")}</Label>
+                          <select
+                            id="insights-agente"
+                            className="h-9 w-full rounded-md border bg-background px-2"
+                            value={cfg.agente_id ?? ""}
+                            onChange={(e) => mudar({ agente_id: e.target.value || null })}
+                          >
+                            <option value="">{t("Selecione um agente")}</option>
+                            {(dados.agentes ?? []).map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.nome}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-xs text-muted-foreground">
+                            {t(
+                              "Usa os materiais publicados do agente, sem copiar documentos. As mudanças no acervo serão consideradas nas próximas análises.",
+                            )}
+                          </p>
+                          {cfg.agente_id === dados.configuracao.agente_id && (
+                            <ul className="space-y-1 text-xs text-muted-foreground">
+                              {(dados.acervo_agente ?? []).map((f) => (
+                                <li key={f.id}>
+                                  {f.nome} ·{" "}
+                                  {f.estado === "ready"
+                                    ? t("Pronto")
+                                    : t("Material em preparação ou indisponível")}
+                                </li>
+                              ))}
+                              {!dados.acervo_agente?.length && (
+                                <li>
+                                  {t("Nenhum material publicado disponível para este agente.")}
+                                </li>
+                              )}
+                            </ul>
+                          )}
+                          <Link href="/app/ai/knowledge" className="text-xs underline">
+                            {t("Revisar conhecimento dos agentes")}
+                          </Link>
+                        </div>
+                      )}
                       <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={cfg.respostas_prontas} onChange={(e) => mudar({ respostas_prontas: e.target.checked })} />
+                        <input
+                          type="checkbox"
+                          checked={cfg.respostas_prontas}
+                          onChange={(e) => mudar({ respostas_prontas: e.target.checked })}
+                        />
                         {t("Permitir respostas prontas do acervo")}
                       </label>
-                      <p className="text-xs text-muted-foreground">{t("Usa uma resposta completa de perguntas e respostas quando ela for adequada. Nos demais casos, a IA elabora a sugestão com as fontes.")}</p>
-                      <Link href="/app/ai/providers?reunioes=1" className="text-xs underline">{t("Configurar classificação com JEV")}</Link>
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          "Usa uma resposta completa de perguntas e respostas quando ela for adequada. Nos demais casos, a IA elabora a sugestão com as fontes.",
+                        )}
+                      </p>
+                      <Link href="/app/ai/providers?reunioes=1" className="text-xs underline">
+                        {t("Configurar classificação com JEV")}
+                      </Link>
                     </fieldset>
                     <fieldset className="max-h-40 space-y-2 overflow-y-auto border-t pt-4">
                       <legend className="mb-2 font-medium">{t("Materiais da empresa")}</legend>

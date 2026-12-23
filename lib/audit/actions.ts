@@ -37,6 +37,7 @@ export const AUDIT_ACTIONS = [
   "reunioes.documento_adicionado",
   "reunioes.insights_pesquisa_configurada",
   "reunioes.insights_gerados",
+  "reunioes.insights_exibidos",
   "reunioes.stt_configurado",
   "reunioes.stt_testado",
   "reunioes.transcricao_iniciada",

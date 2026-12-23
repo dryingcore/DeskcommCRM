@@ -72,12 +72,17 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
         `select (select count(*) from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2)>=300 or (select count(*) from public.reunioes_insights where organization_id=$1 and reuniao_id=$2 and pergunta is not null)>=$3 as atingido`,
         [a.orgId, a.reuniaoId, c.configuracao.limite_por_reuniao],
       ),
-      podeEncerrar(r, a) ? query<{ id: string; nome: string }>(
-        "select id,name as nome from public.ai_agents where organization_id=$1 and is_active and archived_at is null order by name limit 200", [a.orgId],
-      ) : Promise.resolve([]),
+      podeEncerrar(r, a)
+        ? query<{ id: string; nome: string }>(
+            "select id,name as nome from public.ai_agents where organization_id=$1 and is_active and archived_at is null order by name limit 200",
+            [a.orgId],
+          )
+        : Promise.resolve([]),
     ]);
-  const acervo = c.configuracao.usar_acervo_agente && podeEncerrar(r, a)
-    ? await lerAcervoInsights(a.orgId, c.configuracao).catch(() => null) : null;
+  const acervo =
+    c.configuracao.usar_acervo_agente && podeEncerrar(r, a)
+      ? await lerAcervoInsights(a.orgId, c.configuracao).catch(() => null)
+      : null;
   return {
     ...c,
     pode_configurar: podeEncerrar(r, a),
@@ -103,8 +108,15 @@ export async function configurarInsights(
   if (configuracao.sites.some((s) => !urlPublica(s)))
     throw new ErroReuniao("validation_error", "Use endereços HTTPS públicos sem credenciais.", 422);
   if (configuracao.usar_acervo_agente) {
-    try { await lerAcervoInsights(a.orgId, configuracao); }
-    catch { throw new ErroReuniao("validation_error", "Confira o agente e selecione até vinte materiais no total.", 422); }
+    try {
+      await lerAcervoInsights(a.orgId, configuracao);
+    } catch {
+      throw new ErroReuniao(
+        "validation_error",
+        "Confira o agente e selecione até vinte materiais no total.",
+        422,
+      );
+    }
   }
   const db = await getRequestPool().connect();
   try {
@@ -165,17 +177,32 @@ export async function configurarInsights(
   return { ok: true };
 }
 /** Telemetria informada pelo browser, nunca usada para autorização, orçamento ou cobrança. */
-export async function medirExibicoes(a: AcessoReuniao, medicoes: Array<{
-  insight_id: string; recebimento_ate_tela_ms: number; incerteza_ms: number;
-}>) {
+export async function medirExibicoes(
+  a: AcessoReuniao,
+  medicoes: Array<{
+    insight_id: string;
+    recebimento_ate_tela_ms: number;
+    incerteza_ms: number;
+  }>,
+) {
   await acessoInsights(a);
-  await query(`insert into public.reunioes_insights_exibicoes(organization_id,reuniao_id,insight_id,usuario_id,recebimento_ate_tela_ms,incerteza_ms)
+  await query(
+    `insert into public.reunioes_insights_exibicoes(organization_id,reuniao_id,insight_id,usuario_id,recebimento_ate_tela_ms,incerteza_ms)
     select $1,$2,i.id,$3,m.recebimento_ate_tela_ms,m.incerteza_ms
     from jsonb_to_recordset($4::jsonb) m(insight_id uuid,recebimento_ate_tela_ms integer,incerteza_ms integer)
     join public.reunioes_insights i on i.organization_id=$1 and i.reuniao_id=$2 and i.id=m.insight_id and i.pergunta is not null
-    on conflict(insight_id,usuario_id) do nothing`, [a.orgId, a.reuniaoId, a.usuarioId, JSON.stringify(medicoes)]);
-  void audit({ action: "reunioes.insights_exibidos", organizationId: a.orgId, actorUserId: a.usuarioId,
-    resourceType: "reunioes", resourceId: a.reuniaoId, requestId: a.requestId, metadata: { total: medicoes.length } });
+    on conflict(insight_id,usuario_id) do nothing`,
+    [a.orgId, a.reuniaoId, a.usuarioId, JSON.stringify(medicoes)],
+  );
+  void audit({
+    action: "reunioes.insights_exibidos",
+    organizationId: a.orgId,
+    actorUserId: a.usuarioId,
+    resourceType: "reunioes",
+    resourceId: a.reuniaoId,
+    requestId: a.requestId,
+    metadata: { total: medicoes.length },
+  });
   return { ok: true };
 }
 export async function solicitarInsight(a: AcessoReuniao, trecho: string, chave: string) {

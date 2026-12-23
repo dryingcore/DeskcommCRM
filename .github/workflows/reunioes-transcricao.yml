@@ -18,12 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: ./.github/actions/preparar-node
         timeout-minutes: 5
       - name: Formatação dos arquivos alterados
         if: startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia')
         run: |
+          git fetch --no-tags --depth=1 origin a27ce0f0de77c12f4b01850f9ee8f2d2edb92c49
           git diff --name-only --diff-filter=ACMR a27ce0f0de77c12f4b01850f9ee8f2d2edb92c49 HEAD -- '*.ts' '*.tsx' '*.json' '*.md' '*.yml' > /tmp/insights-formatar.txt
           if [ -s /tmp/insights-formatar.txt ]; then
             xargs -d '\n' pnpm exec prettier --write < /tmp/insights-formatar.txt
@@ -60,6 +61,64 @@ jobs:
         env:
           LOCAL_ENV_FILE: /dev/null
         run: docker compose --env-file /dev/null -f docker-compose.local.yml -f docker-compose.transcricao.yml config --quiet
+  qa_visual:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia')
+    needs: imagens
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar-node
+        timeout-minutes: 5
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.117.0
+      - name: Banco descartável no runner remoto
+        run: |
+          mv supabase/migrations /tmp/insights-migrations
+          supabase start -x studio,postgres-meta
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+          create schema if not exists extensions;
+          create extension if not exists "uuid-ossp" with schema extensions;
+          create extension if not exists pgcrypto with schema extensions;
+          create extension if not exists vector with schema public;
+          create extension if not exists citext with schema public;
+          create extension if not exists pg_trgm with schema public;
+          SQL
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -q -f supabase/baseline.sql
+          docker restart $(docker ps -q --filter name=supabase_realtime)
+      - name: Preparar ambiente e navegador de teste
+        run: |
+          pnpm e2e:env
+          cp .env.e2e .env.local
+          grep -vE '^[[:space:]]*(#|$)' .env.e2e >> "$GITHUB_ENV"
+          pnpm exec tsx scripts/seed-e2e-credentials.ts
+          pnpm exec playwright install --with-deps chromium
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Provar os insights na imagem publicada
+        env:
+          CI: 'true'
+        run: pnpm exec playwright test --config .github/playwright-insights.config.ts tests/e2e/reunioes-insights.spec.ts --workers=1 --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: insights-prova-visual
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+      - name: Limpar o ambiente descartável do runner
+        if: always()
+        run: |
+          docker rm -f insights-qa-app || true
+          supabase stop --no-backup || true
   imagens:
     if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar

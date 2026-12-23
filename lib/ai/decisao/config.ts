@@ -40,7 +40,10 @@ export type EstadoDaTarefa = (typeof ESTADOS_DA_TAREFA)[number];
  * CHECK de `jev_observacoes.estado` (migration 0421), cobrado por
  * `tests/invariants/jev-observacoes.test.ts` ("o CHECK de `estado` aceita…").
  */
-export const ESTADOS_QUE_PERGUNTAM = ["observando", "decidindo"] as const satisfies readonly EstadoDaTarefa[];
+export const ESTADOS_QUE_PERGUNTAM = [
+  "observando",
+  "decidindo",
+] as const satisfies readonly EstadoDaTarefa[];
 export type EstadoQuePergunta = (typeof ESTADOS_QUE_PERGUNTAM)[number];
 
 /**
@@ -160,7 +163,9 @@ export type ResultadoDeGravarConfig =
   | { ok: true; config: ConfigDoJev }
   | { ok: false; motivo: "leitura_falhou" | "config_invalida" | "escrita_recusada" };
 
-export type MudancaDaConfig = Partial<Pick<ConfigDoJev, "ligado" | "modo" | "modo_roteador" | "origem" | "aceite">> & {
+export type MudancaDaConfig = Partial<
+  Pick<ConfigDoJev, "ligado" | "modo" | "modo_roteador" | "origem" | "aceite">
+> & {
   /** `null` volta ao padrão (o Jev); `undefined` não mexe. */
   modelo?: string | null;
   /** Só as tarefas que mudam; as outras ficam como estão. */
@@ -198,13 +203,15 @@ export function mesclar(
 ): unknown {
   const { tarefas: tarefasPedidas, modelo: modeloPedido, ...resto } = mudanca;
   const pedidas: Partial<Record<IdDaTarefa, EstadoDaTarefa>> = { ...tarefasPedidas };
-  if (pedidas.clima === undefined && mudanca.modo !== undefined) pedidas.clima = ESTADO_DO_MODO[mudanca.modo];
+  if (pedidas.clima === undefined && mudanca.modo !== undefined)
+    pedidas.clima = ESTADO_DO_MODO[mudanca.modo];
   const clima = pedidas.clima;
 
   const tarefas: Partial<Record<IdDaTarefa, TarefaGravada>> = { ...atual.tarefas };
   for (const id of idDaTarefaSchema.options) {
     const estado = pedidas[id];
-    if (estado !== undefined) tarefas[id] = { estado, alterado_em: carimbo.em, alterado_por: carimbo.por };
+    if (estado !== undefined)
+      tarefas[id] = { estado, alterado_em: carimbo.em, alterado_por: carimbo.por };
   }
 
   const proxima: Record<string, unknown> = {
@@ -232,7 +239,8 @@ export function mesclar(
  */
 function tarefasDeOutraVersao(settings: Record<string, unknown>): Record<string, unknown> {
   const jev = settings.jev;
-  const tarefas = jev !== null && typeof jev === "object" ? (jev as Record<string, unknown>).tarefas : undefined;
+  const tarefas =
+    jev !== null && typeof jev === "object" ? (jev as Record<string, unknown>).tarefas : undefined;
   if (tarefas === null || typeof tarefas !== "object" || Array.isArray(tarefas)) return {};
   const conhecidas: readonly string[] = idDaTarefaSchema.options;
   return Object.fromEntries(Object.entries(tarefas).filter(([id]) => !conhecidas.includes(id)));

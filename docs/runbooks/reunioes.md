@@ -107,4 +107,16 @@ Ao parar ou reconfigurar, trabalhos anteriores perdem autorização. A transcri�
 
 Validação real exige chamada com STT cloud, modelo e embeddings conectados. Testes com resultados simulados validam comportamento e fronteiras, sem provar qualidade, latência ou cobrança de uma conta cloud real.
 
+### Conhecimento do agente, JEV e respostas prontas
+
+Em **Configurar insights → Conhecimento para os insights**, ative **Usar conhecimentos de um agente** e escolha o agente. A reunião consulta seus materiais publicados, junto dos materiais selecionados manualmente e anexos exclusivos. O total é limitado a vinte materiais da empresa; as mudanças de publicação serão verificadas na próxima análise. Confira os estados mostrados e use **Revisar conhecimento dos agentes** para preparar materiais indisponíveis.
+
+**Permitir respostas prontas do acervo** é uma escolha separada, desligada nas configurações antigas. Ela permite aproveitar uma resposta completa de FAQ com fonte vigente e adequada ao assunto. Não transforma automaticamente parágrafos de documentos em respostas prontas. Uma FAQ indexada antes desse recurso precisa ser preparada novamente para fornecer a identidade e a resposta completa da versão indexada. Enquanto isso, continua disponível como evidência para elaboração pela IA.
+
+**Configurar classificação com JEV** leva à tarefa de identificar perguntas e objeções da reunião. O administrador deve autorizar o alcance de conversa e escolher observar ou decidir; a tarefa não começa a enviar contexto por apenas haver uma chave cadastrada. Observando, a IA de linguagem continua classificando. Decidindo, o JEV classifica falas claras, com prazo curto; ambiguidade, baixa confiança ou falha voltam à IA de linguagem. O modelo vinculado à geração continua sendo o escolhido pela empresa.
+
+Os cartões indicam **Resposta pronta do acervo** ou **Gerada pela IA**; no primeiro caso, a etapa de geração aparece como **Dispensada**. Cartões antigos continuam com seus tempos originais. As etapas paralelas podem se sobrepor e não devem ser somadas para obter o total. O intervalo do texto final recebido até a tela é uma medição separada, com incerteza de rede, e não inclui automaticamente o tempo de transcrição do áudio.
+
+Se uma resposta pronta estiver inadequada, marque **Incorreto**. A mesma FAQ deixa de ser elegível para reutilização na janela de análise daquela reunião; o acervo de outras reuniões não é alterado automaticamente. Se o material mudar durante a análise, o painel pede conferir os materiais e analisar novamente.
+
 No acompanhamento, as sugestões ficam separadas dos formulários. **Analisar última fala do lead** usa a última fala concluída dos participantes escolhidos, sem procurar num seletor. **Analisar uma fala anterior** preserva a seleção manual. A falha mostrada é a do trabalho mais recente; uma análise concluída não mantém avisos de falhas antigas. Modelos e pesquisa cloud continuam sendo configurados pela gestão, sem iniciar testes pagos automaticamente.

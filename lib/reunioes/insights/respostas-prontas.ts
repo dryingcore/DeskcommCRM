@@ -37,7 +37,8 @@ export async function recuperarFaqs(
   for (const f of linhas) {
     const similaridade = candidatos.find((c) => c.id === f.chunk_id)?.similaridade ?? 0;
     const anterior = unicas.get(f.faq_id);
-    if (!anterior || similaridade > anterior.similaridade) unicas.set(f.faq_id, { ...f, similaridade });
+    if (!anterior || similaridade > anterior.similaridade)
+      unicas.set(f.faq_id, { ...f, similaridade });
   }
   return [...unicas.values()].sort((a, b) => b.similaridade - a.similaridade);
 }
@@ -50,9 +51,19 @@ export function escolherRespostaPronta(
   referencias: string[] = [],
 ): FaqRecuperada | null {
   const [melhor, segunda] = candidatas;
-  if (!melhor || !melhor.resposta?.trim() || melhor.resposta.length > 1800 || incorretas.includes(melhor.faq_id)) return null;
+  if (
+    !melhor ||
+    !melhor.resposta?.trim() ||
+    melhor.resposta.length > 1800 ||
+    incorretas.includes(melhor.faq_id)
+  )
+    return null;
   const exata = normalizarPergunta(fala) === normalizarPergunta(melhor.pergunta);
-  if (!exata && (melhor.similaridade < 0.92 || (segunda && melhor.similaridade - segunda.similaridade < 0.08))) return null;
+  if (
+    !exata &&
+    (melhor.similaridade < 0.92 || (segunda && melhor.similaridade - segunda.similaridade < 0.08))
+  )
+    return null;
   // Sem reescrita automática de dinheiro, prazo, condição, negação ou contexto.
   if (!exata) {
     const pergunta = normalizarPergunta(melhor.pergunta);
@@ -72,7 +83,12 @@ export function escolherRespostaPronta(
 
 export function fonteDaFaq(faq: FaqRecuperada): FonteInsight {
   return {
-    id: faq.chunk_id, nome: faq.nome, texto: `Pergunta: ${faq.pergunta}\nResposta: ${faq.resposta}`,
-    origem: "acervo", fonte_id: faq.fonte_id, versao_id: faq.versao_id, faq_id: faq.faq_id,
+    id: faq.chunk_id,
+    nome: faq.nome,
+    texto: `Pergunta: ${faq.pergunta}\nResposta: ${faq.resposta}`,
+    origem: "acervo",
+    fonte_id: faq.fonte_id,
+    versao_id: faq.versao_id,
+    faq_id: faq.faq_id,
   };
 }

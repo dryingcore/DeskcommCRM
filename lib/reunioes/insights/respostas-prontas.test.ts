@@ -3,16 +3,42 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn() }));
 import { escolherRespostaPronta, type FaqRecuperada } from "./respostas-prontas";
 
-const faq: FaqRecuperada = { chunk_id: "c", fonte_id: "f", versao_id: "v", faq_id: "i", nome: "Entrega", pergunta: "Qual o prazo de entrega?", resposta: "De três a cinco dias úteis.", similaridade: 0.96 };
+const faq: FaqRecuperada = {
+  chunk_id: "c",
+  fonte_id: "f",
+  versao_id: "v",
+  faq_id: "i",
+  nome: "Entrega",
+  pergunta: "Qual o prazo de entrega?",
+  resposta: "De três a cinco dias úteis.",
+  similaridade: 0.96,
+};
 describe("FAQ elegível para resposta direta", () => {
   it("preserva a resposta completa para uma pergunta cadastrada", () => {
-    expect(escolherRespostaPronta("Qual o prazo de entrega?", [faq], [])?.resposta).toBe(faq.resposta);
+    expect(escolherRespostaPronta("Qual o prazo de entrega?", [faq], [])?.resposta).toBe(
+      faq.resposta,
+    );
   });
-  it.each([0.4, 0.72, 0.91])("não usa o limiar de recuperação %s como autorização", (similaridade) => {
-    expect(escolherRespostaPronta("Qual prazo vocês dão para entrega?", [{ ...faq, similaridade }], [])).toBeNull();
-  });
+  it.each([0.4, 0.72, 0.91])(
+    "não usa o limiar de recuperação %s como autorização",
+    (similaridade) => {
+      expect(
+        escolherRespostaPronta(
+          "Qual prazo vocês dão para entrega?",
+          [{ ...faq, similaridade }],
+          [],
+        ),
+      ).toBeNull();
+    },
+  );
   it("duas candidatas próximas exigem elaboração", () => {
-    expect(escolherRespostaPronta("Qual prazo vocês dão para entrega?", [faq, { ...faq, faq_id: "outra", similaridade: 0.95 }], [])).toBeNull();
+    expect(
+      escolherRespostaPronta(
+        "Qual prazo vocês dão para entrega?",
+        [faq, { ...faq, faq_id: "outra", similaridade: 0.95 }],
+        [],
+      ),
+    ).toBeNull();
   });
   it("feedback incorreto impede repetir a mesma FAQ", () => {
     expect(escolherRespostaPronta(faq.pergunta, [faq], [faq.faq_id])).toBeNull();

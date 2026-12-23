@@ -3,7 +3,10 @@ import { prepararContexto } from "./contexto";
 
 describe("contexto curto sem perda silenciosa", () => {
   it("mantém interlocutor e ordem temporal, priorizando as últimas trocas", () => {
-    const contexto = Array.from({ length: 12 }, (_, i) => ({ nome: `Pessoa ${i}`, texto: `Fala ${i}` }));
+    const contexto = Array.from({ length: 12 }, (_, i) => ({
+      nome: `Pessoa ${i}`,
+      texto: `Fala ${i}`,
+    }));
     const r = prepararContexto("Achei caro", contexto);
     expect(r.contexto).toEqual(contexto.slice(-8));
     expect(r.cabe).toBe(true);

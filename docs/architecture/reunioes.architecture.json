@@ -128,7 +128,7 @@
       "col": 4,
       "type": "backend",
       "label": "Processador de insights",
-      "sublabel": "duas análises e indexação separada; etapas e tempos por reunião"
+      "sublabel": "classificação e busca paralelas; FAQ completa ou geração; duas análises e indexação separada"
     },
     {
       "id": "insights-contexto",
@@ -136,7 +136,23 @@
       "col": 5,
       "type": "database",
       "label": "Contexto autorizado",
-      "sublabel": "RAG da empresa e trechos exclusivos da reunião"
+      "sublabel": "acervo publicado do agente, fontes selecionadas, anexos e referências verificáveis"
+    },
+    {
+      "id": "insights-jev",
+      "lane": "externo",
+      "col": 6,
+      "type": "external",
+      "label": "Decisão JEV opcional",
+      "sublabel": "aceite de conversa, confiança e prazo; LLM como reserva"
+    },
+    {
+      "id": "insights-faq",
+      "lane": "banco",
+      "col": 5,
+      "type": "database",
+      "label": "FAQ completa e vigente",
+      "sublabel": "identidade e versão indexada; adequação ao assunto e feedback incorreto"
     },
     {
       "id": "insights-cloud",
@@ -152,7 +168,7 @@
       "col": 7,
       "type": "frontend",
       "label": "Painel Insights",
-      "sublabel": "resposta em destaque; tempos do trabalho junto à pergunta, fontes, próximo passo e feedback privados; ajustes separados"
+      "sublabel": "origem pronta/gerada, tempos da oportunidade, exibição com incerteza, fontes e feedback privados"
     },
     {
       "id": "insights-privacidade",
@@ -315,6 +331,30 @@
       "from": "insights-fila",
       "to": "insights-cloud",
       "label": "chamadas com limite e prazo"
+    },
+    {
+      "id": "insights-jev-entrada",
+      "from": "insights-fila",
+      "to": "insights-jev",
+      "label": "fala e contexto limitados em paralelo à busca"
+    },
+    {
+      "id": "insights-jev-saida",
+      "from": "insights-jev",
+      "to": "insights-fila",
+      "label": "tipo, confiança e sinais de ambiguidade"
+    },
+    {
+      "id": "insights-faq-entrada",
+      "from": "insights-contexto",
+      "to": "insights-faq",
+      "label": "candidatas autorizadas da versão ativa"
+    },
+    {
+      "id": "insights-faq-saida",
+      "from": "insights-faq",
+      "to": "insights-fila",
+      "label": "resposta completa ou evidência para elaboração"
     },
     {
       "id": "e24",

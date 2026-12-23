@@ -22,9 +22,13 @@ import { pesquisar } from "./pesquisa";
 import { indexarDocumento } from "./documentos";
 import { lerAcervoInsights, travarAcervoInsights, type AcervoInsights } from "./acervo";
 import { prepararContexto } from "./contexto";
-import { classificarReuniao, estadoClassificacaoReuniao } from "@/lib/ai/decisao/reunioes";
+import { classificarReuniao, estadoClassificacaoReuniao, registrarConcordanciaReuniao } from "@/lib/ai/decisao/reunioes";
 import { escolherRespostaPronta, recuperarFaqs, fonteDaFaq } from "./respostas-prontas";
-import { lerReferenciasAssunto, referenciasDaFala, guardarReferenciasAssunto } from "./contexto-assunto";
+import {
+  lerReferenciasAssunto,
+  referenciasDaFala,
+  guardarReferenciasAssunto,
+} from "./contexto-assunto";
 import { transacaoContato } from "./contato";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 
@@ -87,12 +91,14 @@ async function fontesDaPergunta(
     ponto: "embedding_consultar",
     abortSignal: signal,
   });
-  const fontesAtivas = acervo ? acervo.ids.map((id) => ({ id })) : cfg.fontes_ids.length
-    ? await query<{ id: string }>(
-        "select id from public.ai_knowledge_sources where organization_id=$1 and id=any($2::uuid[]) and is_active",
-        [j.organization_id, cfg.fontes_ids],
-      )
-    : [];
+  const fontesAtivas = acervo
+    ? acervo.ids.map((id) => ({ id }))
+    : cfg.fontes_ids.length
+      ? await query<{ id: string }>(
+          "select id from public.ai_knowledge_sources where organization_id=$1 and id=any($2::uuid[]) and is_active",
+          [j.organization_id, cfg.fontes_ids],
+        )
+      : [];
   const base = await buscarConhecimento(
     createAdminClient(),
     {
@@ -250,9 +256,17 @@ async function processar(j: Trabalho): Promise<void> {
     );
     const llm = llmEdgeConfigFromEnv(env),
       pool = getRequestPool();
-    const acervo = cfg.usar_acervo_agente || cfg.respostas_prontas
-      ? await medir("acervo_ms", () => lerAcervoInsights(j.organization_id, cfg)) : undefined;
-    const escopoAssunto = { org: j.organization_id, reuniao: j.reuniao_id, participante: j.participante_id, revisao: j.revisao };
+    const estadoClassificacao = await estadoClassificacaoReuniao(pool, j.organization_id);
+    const acervo =
+      cfg.usar_acervo_agente || cfg.respostas_prontas || estadoClassificacao !== "desligada"
+        ? await medir("acervo_ms", () => lerAcervoInsights(j.organization_id, cfg, j.reuniao_id))
+        : undefined;
+    const escopoAssunto = {
+      org: j.organization_id,
+      reuniao: j.reuniao_id,
+      participante: j.participante_id,
+      revisao: j.revisao,
+    };
     const referencias = acervo ? await lerReferenciasAssunto(escopoAssunto, acervo) : [];
     const curto = prepararContexto(texto, contexto.slice().reverse(), referencias);
     const consultaAntecipada = new Map<string, Promise<FonteInsight[]>>();
@@ -266,58 +280,69 @@ async function processar(j: Trabalho): Promise<void> {
     };
     let motivoReserva = "desligada";
     let oportunidades: z.infer<typeof deteccaoSchema>["oportunidades"] | null = null;
+    const detectar = async () => {
+      const deteccao = await medir("deteccao_ms", () =>
+        runModelCall(pool, llm, {
+          tenantId: j.organization_id,
+          purpose: "reunioes_detectar_oportunidade",
+          abortSignal: abort.signal,
+          maxOutputTokens: 1400,
+          temperature: 0,
+          system: PROMPT_SEGURANCA +
+            ' Classifique somente a fala do lead. O contexto contém também falas da equipe e serve para entender referências e respostas, sem gerar oportunidades a partir da fala da equipe. Identifique somente perguntas, objeções e dúvidas comerciais do lead. Não classifique cumprimentos, confirmações ou narração sem dúvida. Não repita perguntas anteriores. A citação deve ser um trecho literal da fala. Consulta web deve ser genérica, sem nomes de pessoas, empresas clientes, telefone, email ou detalhes confidenciais. Formato: {"oportunidades":[{"tipo":"pergunta|objecao|duvida","pergunta":"...","citacao":"...","pesquisar_web":false,"consulta_web":""}]}. Sem oportunidade: {"oportunidades":[]}. Até três oportunidades.',
+          messages: [{ role: "user", content: JSON.stringify({
+            objetivo: cfg.objetivo, fala: texto,
+            contexto: contexto.slice().reverse().map((c) => ({ nome: c.nome, texto: c.texto.slice(0, 1000) })),
+            referencias: curto.referencias,
+            anteriores: anteriores.filter((a) => !a.incorreta).map((a) => ({ pergunta: a.pergunta })),
+          }) }],
+        }),
+      );
+      return lerJson(deteccao.result.text, deteccaoSchema).oportunidades;
+    };
+    let reservaAntecipada: ReturnType<typeof detectar> | undefined;
     await etapa("identificando");
-    const estadoClassificacao = await estadoClassificacaoReuniao(pool, j.organization_id);
     if (curto.cabe && estadoClassificacao !== "desligada") {
+      if (estadoClassificacao === "observando") reservaAntecipada = detectar();
       const [veredito, preliminar] = await Promise.allSettled([
-        medir("jev_ms", () => classificarReuniao(pool, {
-          organizationId: j.organization_id, fala: texto, contexto: curto.contexto, referencias: curto.referencias,
-        })),
-        // Não faz busca especulativa se nenhum material foi autorizado.
-        acervo || cfg.fontes_ids.length ? medir("busca_antecipada_ms", () => buscar(texto)) : Promise.resolve([]),
+        medir("jev_ms", () =>
+          classificarReuniao(pool, {
+            organizationId: j.organization_id,
+            trabalhoId: j.id,
+            fala: texto,
+            contexto: curto.contexto,
+            referencias: curto.referencias,
+          }),
+        ),
+        // O resolvedor verifica os anexos e as fontes autorizadas antes de embedar.
+        medir("busca_antecipada_ms", () => buscar(texto)),
+        reservaAntecipada ?? Promise.resolve(null),
       ]);
       // A busca antecipada é um ganho opcional: falhar aqui não elimina o classificador de reserva.
       if (preliminar.status === "rejected") consultaAntecipada.delete(texto);
       motivoReserva = veredito.status === "fulfilled" ? veredito.value.motivo : "indisponivel";
       const decisao = veredito.status === "fulfilled" ? veredito.value.decisao : null;
       if (decisao?.utilizavel && cfg.web === "desligada") {
-        oportunidades = decisao.tipo === "nenhuma" ? [] : [{
-          tipo: decisao.tipo, pergunta: texto, citacao: texto, pesquisar_web: false, consulta_web: "",
-        }];
+        oportunidades =
+          decisao.tipo === "nenhuma"
+            ? []
+            : [
+                {
+                  tipo: decisao.tipo,
+                  pergunta: texto,
+                  citacao: texto,
+                  pesquisar_web: false,
+                  consulta_web: "",
+                },
+              ];
         // O contrato da citação não pode ser estourado pelo caminho rápido.
         if (texto.length > 500) oportunidades = null;
       }
     } else motivoReserva = curto.cabe ? "desligada" : "contexto_excedido";
     if (oportunidades === null) {
-    const deteccao = await medir("deteccao_ms", () =>
-      runModelCall(pool, llm, {
-        tenantId: j.organization_id,
-        purpose: "reunioes_detectar_oportunidade",
-        abortSignal: abort.signal,
-        maxOutputTokens: 1400,
-        temperature: 0,
-        system:
-          PROMPT_SEGURANCA +
-          ' Classifique somente a fala do lead. O contexto contém também falas da equipe e serve para entender referências e respostas, sem gerar oportunidades a partir da fala da equipe. Identifique somente perguntas, objeções e dúvidas comerciais do lead. Não classifique cumprimentos, confirmações ou narração sem dúvida. Não repita perguntas anteriores. A citação deve ser um trecho literal da fala. Consulta web deve ser genérica, sem nomes de pessoas, empresas clientes, telefone, email ou detalhes confidenciais. Formato: {"oportunidades":[{"tipo":"pergunta|objecao|duvida","pergunta":"...","citacao":"...","pesquisar_web":false,"consulta_web":""}]}. Sem oportunidade: {"oportunidades":[]}. Até três oportunidades.',
-        messages: [
-          {
-            role: "user",
-            content: JSON.stringify({
-              objetivo: cfg.objetivo,
-              fala: texto,
-              contexto: contexto
-                .slice()
-                .reverse()
-                .map((c) => ({ nome: c.nome, texto: c.texto.slice(0, 1000) })),
-              anteriores: anteriores
-                .filter((a) => !a.incorreta)
-                .map((a) => ({ pergunta: a.pergunta })),
-            }),
-          },
-        ],
-      }),
-    );
-    oportunidades = lerJson(deteccao.result.text, deteccaoSchema).oportunidades;
+      oportunidades = await (reservaAntecipada ?? detectar());
+      if (estadoClassificacao !== "desligada" && curto.cabe)
+        await registrarConcordanciaReuniao(pool, j.organization_id, j.id, oportunidades.length === 0 ? "nenhuma" : oportunidades.length === 1 ? oportunidades[0]!.tipo : "multipla");
     }
     // Ao atingir o teto do classificador ou cortar a fala, não há prova de
     // cobertura completa. Os próximos pedidos continuam disponíveis.
@@ -375,30 +400,49 @@ async function processar(j: Trabalho): Promise<void> {
         sustentada: false,
       });
       let chamada: string | null = null;
-      let origem: "pronta" | "gerada" = "gerada";
-      const candidatas = cfg.respostas_prontas && acervo ? await recuperarFaqs(
-        j.organization_id,
-        fontes.filter((f) => f.origem === "acervo").map((f) => ({ id: f.id, similaridade: f.similaridade ?? 0 })),
-        acervo.ids,
-      ) : [];
+      let origem: "pronta" | "gerada" | null = null;
+      const candidatas =
+        cfg.respostas_prontas && acervo
+          ? await recuperarFaqs(
+              j.organization_id,
+              fontes
+                .filter((f) => f.origem === "acervo")
+                .map((f) => ({ id: f.id, similaridade: f.similaridade ?? 0 })),
+              acervo.ids,
+            )
+          : [];
       const novasReferencias = referenciasDaFala(
-        [...curto.contexto.map((c) => c.texto), texto].join(" "), candidatas, j.trecho_id,
+        [...curto.contexto.map((c) => c.texto), texto].join(" "),
+        candidatas,
+        j.trecho_id,
       );
       // Uma mudança/correção sem referência inequívoca desfaz a anterior.
-      const referenciasAtuais = novasReferencias.length ? novasReferencias : /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto) ? [] : referencias;
-      const pronta = cfg.respostas_prontas ? escolherRespostaPronta(
-        o.pergunta, candidatas, anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
-        referenciasAtuais.map((r) => r.nome),
-      ) : null;
+      const referenciasAtuais = novasReferencias.length
+        ? novasReferencias
+        : /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto)
+          ? []
+          : referencias;
+      const pronta = cfg.respostas_prontas
+        ? escolherRespostaPronta(
+            o.pergunta,
+            candidatas,
+            anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
+            referenciasAtuais.map((r) => r.nome),
+          )
+        : null;
       if (pronta) {
         origem = "pronta";
         const fonte = fonteDaFaq(pronta);
         fontes.splice(0, fontes.length, fonte);
         resposta = respostaInsightSchema.parse({
-          resposta: pronta.resposta, fundamento: `Resposta cadastrada: ${pronta.nome}`,
-          proxima_pergunta: "", fontes_ids: [fonte.id], sustentada: true,
+          resposta: pronta.resposta,
+          fundamento: `Resposta cadastrada: ${pronta.nome}`,
+          proxima_pergunta: "",
+          fontes_ids: [fonte.id],
+          sustentada: true,
         });
       } else if (fontes.length) {
+        origem = "gerada";
         await etapa("respondendo");
         const geracao = await medir("geracao_ms", () =>
           runModelCall(pool, llm, {
@@ -433,32 +477,31 @@ async function processar(j: Trabalho): Promise<void> {
         return;
       }
       await etapa("validando");
-      const salvo = await transacaoContato(
-        j.organization_id,
-        j.reuniao_id,
-        async (db) => {
-          if (acervo && !(await travarAcervoInsights(db, j.organization_id, cfg, acervo)))
+      const salvo = await transacaoContato(j.organization_id, j.reuniao_id, async (db) => {
+        if (acervo && !(await travarAcervoInsights(db, j.organization_id, cfg, acervo)))
+          throw Object.assign(new Error("acervo_alterado"), { name: "acervo_alterado" });
+        if (pronta) {
+          const atual = await db.query(
+            `select id from public.ai_faq_items where organization_id=$1 and id=$2 and knowledge_source_id=$3 and question=$4 and answer=$5 for share`,
+            [j.organization_id, pronta.faq_id, pronta.fonte_id, pronta.pergunta, pronta.resposta],
+          );
+          if (!atual.rowCount)
             throw Object.assign(new Error("acervo_alterado"), { name: "acervo_alterado" });
-          if (acervo) await guardarReferenciasAssunto(db, escopoAssunto, referenciasAtuais);
-          if (pronta) {
-            const atual = await db.query(
-              `select id from public.ai_faq_items where organization_id=$1 and id=$2 and knowledge_source_id=$3 and question=$4 and answer=$5 for share`,
-              [j.organization_id, pronta.faq_id, pronta.fonte_id, pronta.pergunta, pronta.resposta],
-            );
-            if (!atual.rowCount) throw Object.assign(new Error("acervo_alterado"), { name: "acervo_alterado" });
-          }
-          const temposOportunidade: Record<string, number> = {
-            fila_ms: tempos.fila_ms ?? 0,
-            processamento_ms: Math.round(performance.now() - inicio),
-            oportunidade_ms: Math.round(performance.now() - inicioOportunidade),
-            jev_ms: tempos.jev_ms ?? 0,
-            deteccao_ms: tempos.deteccao_ms ?? 0,
-            fontes_ms: (tempos.fontes_ms ?? 0) - (temposAntes.fontes_ms ?? 0),
-          };
-          if (origem === "gerada" && chamada) temposOportunidade.geracao_ms = (tempos.geracao_ms ?? 0) - (temposAntes.geracao_ms ?? 0);
-          return (
-            await db.query(
-              `insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes,chamada_id,origem,tempos_oportunidade,motivo_reserva)
+        }
+        const temposOportunidade: Record<string, number> = {
+          fila_ms: tempos.fila_ms ?? 0,
+          processamento_ms: Math.round(performance.now() - inicio),
+          oportunidade_ms: Math.round(performance.now() - inicioOportunidade),
+          fontes_ms: (tempos.fontes_ms ?? 0) - (temposAntes.fontes_ms ?? 0),
+        };
+        if (tempos.jev_ms !== undefined) temposOportunidade.jev_ms = tempos.jev_ms;
+        if (tempos.deteccao_ms !== undefined) temposOportunidade.deteccao_ms = tempos.deteccao_ms;
+        if (tempos.busca_antecipada_ms !== undefined) temposOportunidade.busca_antecipada_ms = tempos.busca_antecipada_ms;
+        if (origem === "gerada" && chamada)
+          temposOportunidade.geracao_ms = (tempos.geracao_ms ?? 0) - (temposAntes.geracao_ms ?? 0);
+        const gravados = (
+          await db.query(
+            `insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes,chamada_id,origem,tempos_oportunidade,motivo_reserva)
         select $1,$2,j.id,$5,$6,$7,$8,$9,$10,$11,$12,$13 from public.reunioes_insights_trabalhos j
         join public.reunioes_insights_config c on c.organization_id=j.organization_id and c.reuniao_id=j.reuniao_id and c.revisao=j.revisao
         join public.reunioes r on r.organization_id=j.organization_id and r.id=j.reuniao_id
@@ -467,25 +510,26 @@ async function processar(j: Trabalho): Promise<void> {
         and ${ACESSO_ATUAL}
         and not exists(select 1 from public.contacts ct where ct.organization_id=r.organization_id and ct.id=r.contato_id and ct.is_anonymized)
         on conflict(trabalho_id,pergunta) do nothing returning id`,
-              [
-                j.organization_id,
-                j.reuniao_id,
-                j.id,
-                j.concessao,
-                o.tipo,
-                o.pergunta,
-                o.citacao,
-                JSON.stringify(conferida.resposta),
-                JSON.stringify(conferida.fontes),
-                chamada,
-                origem,
-                JSON.stringify(temposOportunidade),
-                motivoReserva,
-              ],
-            )
-          ).rows;
-        },
-      );
+            [
+              j.organization_id,
+              j.reuniao_id,
+              j.id,
+              j.concessao,
+              o.tipo,
+              o.pergunta,
+              o.citacao,
+              JSON.stringify(conferida.resposta),
+              JSON.stringify(conferida.fontes),
+              chamada,
+              origem,
+              JSON.stringify(temposOportunidade),
+              motivoReserva,
+            ],
+          )
+        ).rows;
+        if (gravados.length && acervo) await guardarReferenciasAssunto(db, escopoAssunto, referenciasAtuais);
+        return gravados;
+      });
       gerados += salvo.length;
       anteriores.push({ pergunta: o.pergunta, incorreta: false });
     }

@@ -1,6 +1,10 @@
 /** Preparação pura: o orçamento é conservador (bytes UTF-8), não chars/4. */
 export const ORCAMENTO_CONTEXTO_TOKENS = 1500;
-export interface FalaContexto { nome: string; texto: string; id?: string }
+export interface FalaContexto {
+  nome: string;
+  texto: string;
+  id?: string;
+}
 export interface ReferenciaAssunto {
   nome: string;
   fonte_id: string;
@@ -28,6 +32,10 @@ export function prepararContexto(
 }
 
 export function normalizarPergunta(texto: string): string {
-  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ").trim();
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }

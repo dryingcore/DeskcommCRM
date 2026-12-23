@@ -18,7 +18,11 @@ export const configuracaoInsightsSchema = z
   .strict()
   .superRefine((d, ctx) => {
     if (d.usar_acervo_agente && !d.agente_id)
-      ctx.addIssue({ code: "custom", message: "Escolha o agente cujo conhecimento será utilizado.", path: ["agente_id"] });
+      ctx.addIssue({
+        code: "custom",
+        message: "Escolha o agente cujo conhecimento será utilizado.",
+        path: ["agente_id"],
+      });
     if (d.automatico && d.acompanhamento === "selecionados" && !d.participantes_ids.length)
       ctx.addIssue({
         code: "custom",
@@ -65,10 +69,23 @@ export const acaoInsightsSchema = z.discriminatedUnion("acao", [
     })
     .strict(),
   z.object({ acao: z.literal("remover_documento"), documento_id: z.uuid() }).strict(),
-  z.object({ acao: z.literal("medir_exibicoes"), medicoes: z.array(z.object({
-    insight_id: z.uuid(), recebimento_ate_tela_ms: z.number().int().min(0).max(86400000),
-    incerteza_ms: z.number().int().min(0).max(60000),
-  }).strict()).min(1).max(50) }).strict(),
+  z
+    .object({
+      acao: z.literal("medir_exibicoes"),
+      medicoes: z
+        .array(
+          z
+            .object({
+              insight_id: z.uuid(),
+              recebimento_ate_tela_ms: z.number().int().min(0).max(86400000),
+              incerteza_ms: z.number().int().min(0).max(60000),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(50),
+    })
+    .strict(),
 ]);
 export const deteccaoSchema = z
   .object({

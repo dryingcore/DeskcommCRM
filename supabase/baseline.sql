@@ -99163,11 +99163,11 @@ grant execute on function public.fn_reunioes_preparar_insights_rapidos() to serv
 do $patch$
 declare corpo text;
 begin
-  select pg_get_functiondef(to_regprocedure('public.fn_reunioes_preparar_insights()')) into corpo;
+  select prosrc into corpo from pg_proc where oid=to_regprocedure('public.fn_reunioes_preparar_insights()');
   if corpo is not null and position('perform public.fn_reunioes_preparar_insights_rapidos()' in corpo)=0 then
     corpo:=regexp_replace(corpo,'[Ee][Nn][Dd][[:space:]]*;?[[:space:]]*$','perform public.fn_reunioes_preparar_insights_rapidos(); end;');
     if position('perform public.fn_reunioes_preparar_insights_rapidos()' in corpo)=0 then raise exception 'Preparação de insights não pôde ser estendida'; end if;
-    execute corpo;
+    execute format('create or replace function public.%I() returns void language plpgsql security definer set search_path=public,pg_temp as %L','fn_reunioes_preparar_insights',corpo);
   end if;
   perform public.fn_reunioes_preparar_insights_rapidos();
 end $patch$;
