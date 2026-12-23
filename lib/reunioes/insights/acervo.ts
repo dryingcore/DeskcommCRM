@@ -11,6 +11,9 @@ export interface MaterialInsights {
   estado: string;
   versao_id: string | null;
   atualizada_em: string;
+  versao_estado?: string | null;
+  versao_ativa?: boolean | null;
+  modelo?: string | null;
 }
 export interface AcervoInsights {
   ids: string[];
@@ -43,8 +46,9 @@ export async function lerAcervoInsights(
     throw Object.assign(new Error("acervo_limite"), { name: "acervo_limite" });
   const materiais = selecionadas.length
     ? await query<MaterialInsights>(
-        `select id,name as nome,status as estado,active_kb_version_id as versao_id,updated_at::text as atualizada_em
-     from public.ai_knowledge_sources where organization_id=$1 and id=any($2::uuid[]) and is_active order by id`,
+        `select s.id,s.name as nome,s.status as estado,s.active_kb_version_id as versao_id,s.updated_at::text as atualizada_em,v.status as versao_estado,v.is_active as versao_ativa,v.embedding_model as modelo
+     from public.ai_knowledge_sources s left join public.ai_knowledge_versions v on v.organization_id=s.organization_id and v.id=s.active_kb_version_id
+     where s.organization_id=$1 and s.id=any($2::uuid[]) and s.is_active order by s.id`,
         [org, selecionadas],
       )
     : [];
@@ -53,7 +57,7 @@ export async function lerAcervoInsights(
     [org, reuniao],
   ) : [];
   return {
-    ids: materiais.filter((f) => f.estado === "ready" && f.versao_id).map((f) => f.id),
+    ids: materiais.filter((f) => f.estado === "ready" && f.versao_id && f.versao_ativa !== false && (!f.versao_estado || f.versao_estado === "ready")).map((f) => f.id),
     assinatura: JSON.stringify({ agente, selecionadas, materiais, documentos }),
     materiais,
     agente,
@@ -77,11 +81,22 @@ export async function travarAcervoInsights(
     if (JSON.stringify(rows[0]) !== JSON.stringify(antes.agente)) return false;
   }
   const { rows } = await db.query<MaterialInsights>(
-    `select id,name as nome,status as estado,active_kb_version_id as versao_id,updated_at::text as atualizada_em
-     from public.ai_knowledge_sources where organization_id=$1 and id=any($2::uuid[]) and is_active order by id for share`,
+    `select s.id,s.name as nome,s.status as estado,s.active_kb_version_id as versao_id,s.updated_at::text as atualizada_em,v.status as versao_estado,v.is_active as versao_ativa,v.embedding_model as modelo
+     from public.ai_knowledge_sources s left join public.ai_knowledge_versions v on v.organization_id=s.organization_id and v.id=s.active_kb_version_id
+     where s.organization_id=$1 and s.id=any($2::uuid[]) and s.is_active order by s.id for share of s`,
     [org, antes.materiais.map((f) => f.id)],
   );
   if (JSON.stringify(rows) !== JSON.stringify(antes.materiais)) return false;
+  const versoesIds = [...new Set(antes.materiais.map((m) => m.versao_id).filter((v): v is string => !!v))];
+  if (versoesIds.length) {
+    const { rows: versoes } = await db.query<{ id: string; status: string; is_active: boolean; embedding_model: string | null }>(
+      "select id,status,is_active,embedding_model from public.ai_knowledge_versions where organization_id=$1 and id=any($2::uuid[]) for share", [org, versoesIds]);
+    if (versoes.length !== versoesIds.length || antes.materiais.some((m) => {
+      if (!m.versao_id) return false;
+      const v = versoes.find((v) => v.id === m.versao_id);
+      return !v || v.status !== m.versao_estado || v.is_active !== m.versao_ativa || v.embedding_model !== m.modelo;
+    })) return false;
+  }
   if (antes.reuniao_id) {
     const { rows: documentos } = await db.query(
       "select id,estado,atualizada_em::text as atualizada_em from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and conteudo is not null order by id for share",

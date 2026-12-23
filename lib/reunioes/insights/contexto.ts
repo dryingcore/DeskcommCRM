@@ -16,8 +16,8 @@ export function prepararContexto(
   contexto: FalaContexto[],
   referencias: ReferenciaAssunto[] = [],
 ) {
-  // Um token não custa mais que os bytes de entrada: prefere reserva a truncar
-  // uma negação/condição e declarar a fala inteira compreendida.
+  // Limite conservador de transporte; a contagem efetiva de tokens vem do
+  // provedor. Prefere reserva a truncar uma negação/condição.
   const custo = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
   const atuais = referencias.slice(-5);
   const recente: FalaContexto[] = [];
