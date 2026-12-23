@@ -1,6 +1,11 @@
 name: Reuniões — transcrição cloud do fork
 on:
   workflow_dispatch:
+    inputs:
+      imagem_qa:
+        description: 'Opcional: commit da imagem publicada para repetir só o QA; código de runtime deve ser idêntico'
+        type: string
+        default: ''
   push:
     branches: [custom, feat/reunioes-transcricao-cloud, fix/reunioes-controles-navegadores, 'sync/reunioes-upstream-*', 'feat/reunioes-insights*']
   pull_request:
@@ -9,7 +14,7 @@ permissions:
   contents: read
 jobs:
   validar:
-    if: github.repository == 'dryingcore/DeskcommCRM'
+    if: github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == ''
     concurrency:
       group: ${{ github.workflow }}-stt-validar-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -66,7 +71,7 @@ jobs:
           LOCAL_ENV_FILE: /dev/null
         run: docker compose --env-file /dev/null -f docker-compose.local.yml -f docker-compose.transcricao.yml config --quiet
   qa_visual:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia')
+    if: always() && !cancelled() && startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia') && ((github.event_name == 'push' && needs.imagens.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.imagem_qa != ''))
     needs: imagens
     concurrency:
       group: ${{ github.workflow }}-insights-qa-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
@@ -76,8 +81,23 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      INSIGHTS_QA_IMAGE_SHA: ${{ inputs.imagem_qa || github.sha }}
     steps:
       - uses: actions/checkout@v4
+      - name: Conferir procedência da imagem reutilizada
+        run: |
+          [[ "$INSIGHTS_QA_IMAGE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          if [ "$INSIGHTS_QA_IMAGE_SHA" != "$GITHUB_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$INSIGHTS_QA_IMAGE_SHA"
+            git diff --name-only "$INSIGHTS_QA_IMAGE_SHA" "$GITHUB_SHA" > /tmp/insights-diferencas.txt
+            while IFS= read -r arquivo; do
+              case "$arquivo" in
+                .github/playwright-insights.config.ts|.github/workflows/reunioes-transcricao.yml|tests/*|docs/*|.changes/*) ;;
+                *) echo "A imagem não contém a revisão do runtime: $arquivo" >&2; exit 1 ;;
+              esac
+            done < /tmp/insights-diferencas.txt
+          fi
       - name: Reservar as portas do banco descartável no runner remoto
         run: |
           portas=$(grep -oE '^[[:space:]]*(shadow_)?port[[:space:]]*=[[:space:]]*[0-9]+' supabase/config.toml | grep -oE '[0-9]+$' | sort -un | paste -sd, -)
@@ -134,7 +154,7 @@ jobs:
           docker rm -f insights-qa-app || true
           supabase stop --no-backup || true
   imagens:
-    if: github.repository == 'dryingcore/DeskcommCRM' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar
     concurrency:
       group: ${{ github.workflow }}-stt-imagens-${{ matrix.imagem }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
