@@ -63,6 +63,10 @@ export function escolherRespostaPronta(
     incorretas.includes(melhor.faq_id)
   )
     return null;
+  // A normalização lexical remove símbolos que mudam preços e condições.
+  // Uma correspondência de palavras nunca autoriza trocar moeda ou percentual.
+  const simbolos = (texto: string) => (texto.match(/\p{Sc}|[%+<>=−×÷-]/gu) ?? []).join(" ");
+  if (simbolos(fala) !== simbolos(melhor.pergunta)) return null;
   const exata = normalizarPergunta(fala) === normalizarPergunta(melhor.pergunta);
   if (
     exata &&

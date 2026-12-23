@@ -81,4 +81,14 @@ describe("FAQ elegível para resposta direta", () => {
     expect(escolherRespostaPronta("Entrega em 2 dias", [faq], [])).toBeNull();
     expect(escolherRespostaPronta("Mas não quero entrega", [faq], [])).toBeNull();
   });
+  it.each([
+    ["O preço é $ 10?", "O preço é € 10?"],
+    ["O desconto é 10%?", "O desconto é 10?"],
+    ["O saldo é -10?", "O saldo é 10?"],
+    ["O prazo é > 10 dias?", "O prazo é < 10 dias?"],
+  ])("preserva os símbolos de %s ao comparar com %s", (pergunta, fala) => {
+    const candidata = { ...faq, pergunta, similaridade: 0.999 };
+    expect(escolherRespostaPronta(fala, [candidata], [])).toBeNull();
+    expect(escolherRespostaPronta(pergunta, [candidata], [])?.faq_id).toBe(faq.faq_id);
+  });
 });
