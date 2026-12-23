@@ -599,6 +599,7 @@ describe("conferência semântica antes da identificação de reserva", () => {
     expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual(["reunioes_detectar_oportunidade", "reunioes_sugerir_resposta"]);
     const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
     expect(insert?.[1][10]).toBe("gerada");
+    expect(insert?.[1][12]).toBe("faq_condicao_incompativel");
   });
 
   it("falha na conferência mantém o caminho de reserva completo", async () => {

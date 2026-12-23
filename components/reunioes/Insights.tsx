@@ -284,6 +284,11 @@ function TemposInsight({ insight }: { insight: Insight }) {
     fala_extensa: t("A fala exigiu mais contexto para ser analisada."),
     consulta_web: t("A IA de linguagem preparou a consulta web autorizada."),
     faq_sem_correspondencia: t("Não havia resposta pronta adequada; a IA elaborou a sugestão."),
+    faq_semantica_incerta: t("Não foi possível confirmar a resposta pronta para esta pergunta; a IA elaborou a sugestão."),
+    faq_conflitante: t("Há respostas prontas conflitantes; a IA consultou os materiais para elaborar a sugestão."),
+    faq_condicao_incompativel: t("A resposta pronta não atende às condições da pergunta; a IA elaborou a sugestão."),
+    faq_incompleta: t("A resposta pronta está incompleta; a IA elaborou a sugestão."),
+    faq_marcada_incorreta: t("A resposta pronta foi marcada incorreta nesta reunião; a IA elaborou a sugestão."),
     faq_indisponivel: t(
       "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.",
     ),

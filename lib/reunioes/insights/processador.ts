@@ -462,6 +462,7 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
           contexto:contexto.slice().reverse(), referencias:curto.referencias,
           candidatas:candidatasAntecipadas, bloqueadas:faqsIncorretas.map(f => f.faq_id), signal:abort.signal,
         })).catch(() => ({faq:null,tipo:undefined,motivo:"faq_indisponivel"}));
+        motivoReserva = selecao.motivo;
         if (selecao.faq && selecao.tipo) {
           faqConfirmada = selecao.faq;
           permitirPronta = true;

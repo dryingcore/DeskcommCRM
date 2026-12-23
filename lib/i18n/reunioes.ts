@@ -99,6 +99,11 @@ export const TEXTOS_REUNIOES = {
   Publicação: { es: "Publicación", en: "Publication" },
   "Até a tela": { es: "Hasta la pantalla", en: "To screen" },
   JEV: { es: "JEV", en: "JEV" },
+  "Não foi possível confirmar a resposta pronta para esta pergunta; a IA elaborou a sugestão.": { es: "No se pudo confirmar la respuesta preparada para esta pregunta; la IA elaboró la sugerencia.", en: "The prepared answer could not be confirmed for this question; AI drafted the suggestion." },
+  "Há respostas prontas conflitantes; a IA consultou os materiais para elaborar a sugestão.": { es: "Hay respuestas preparadas contradictorias; la IA consultó los materiales para elaborar la sugerencia.", en: "Prepared answers conflict; AI consulted the materials to draft the suggestion." },
+  "A resposta pronta não atende às condições da pergunta; a IA elaborou a sugestão.": { es: "La respuesta preparada no cumple las condiciones de la pregunta; la IA elaboró la sugerencia.", en: "The prepared answer does not meet the question’s conditions; AI drafted the suggestion." },
+  "A resposta pronta está incompleta; a IA elaborou a sugestão.": { es: "La respuesta preparada está incompleta; la IA elaboró la sugerencia.", en: "The prepared answer is incomplete; AI drafted the suggestion." },
+  "A resposta pronta foi marcada incorreta nesta reunião; a IA elaborou a sugestão.": { es: "La respuesta preparada se marcó como incorrecta en esta reunión; la IA elaboró la sugerencia.", en: "The prepared answer was marked incorrect in this meeting; AI drafted the suggestion." },
   Correspondência: { es: "Correspondencia", en: "Matching" },
   Dispensada: { es: "Omitida", en: "Skipped" },
   "Resposta pronta do acervo": {
