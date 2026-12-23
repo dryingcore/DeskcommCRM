@@ -15,10 +15,11 @@ export function resumo(numeros) {
 /** Replay de eventos discretos. Não chama provedores nem representa um worker novo. */
 export function simular(jobs, {
   capacidade = 1, fatorServico = 1, comprimirChegadas = 1,
-  sobreporIdentificacao = false, dispensarUltimaGeracao = false, tetoMs = Infinity,
+  sobreporIdentificacao = false, dispensarUltimaGeracao = false, oportunidadesParalelas = false, tetoMs = Infinity,
 } = {}) {
   assert(Number.isInteger(capacidade) && capacidade > 0 && capacidade <= 4);
   assert(fatorServico > 0 && comprimirChegadas >= 1);
+  assert(!(capacidade > 1 && oportunidadesParalelas), 'Esta bancada não combina hipóteses que multiplicam chamadas além de duas.');
   const vagas = Array.from({ length: capacidade }, () => 0);
   const filas = [], latencias = [], detalhes = [];
   let anteriorObservado = 0, perdidos = 0, trabalhoMs = 0;
@@ -37,8 +38,22 @@ export function simular(jobs, {
     const economiaGeracao = dispensarUltimaGeracao && j.n === ultimoComSaida.n
       && j.outputs.length === 1 && j.outputs[0].origin === 'gerada'
       ? (j.outputs[0].generation_ms ?? 0) : 0;
+    let economiaOportunidades = 0;
+    let offsets = j.outputs.map((o) => o.offset_ms);
+    if (oportunidadesParalelas && j.outputs.length > 1) {
+      assert(j.outputs.every((o) => Number.isFinite(o.opportunity_ms) && o.opportunity_ms > 0));
+      const prefixo = Math.max(0, j.outputs[0].offset_ms - j.outputs[0].opportunity_ms);
+      const duasVagas = [0, 0];
+      const novos = j.outputs.map((o) => {
+        const via = duasVagas.indexOf(Math.min(...duasVagas));
+        duasVagas[via] += o.opportunity_ms;
+        return prefixo + duasVagas[via];
+      });
+      economiaOportunidades = Math.max(0, Math.max(...offsets) - Math.max(...novos));
+      offsets = novos;
+    }
     const economia = economiaSobreposicao + economiaGeracao;
-    const duracaoSemTeto = Math.max(0, origemDuracao - economia) * fatorServico;
+    const duracaoSemTeto = Math.max(0, origemDuracao - economia - economiaOportunidades) * fatorServico;
     const duracao = Math.min(duracaoSemTeto, tetoMs);
     const chegada = primeiro + (j.arrival_ms - primeiro) / comprimirChegadas;
     const slot = vagas.indexOf(Math.min(...vagas));
@@ -48,8 +63,8 @@ export function simular(jobs, {
     filas.push(fila);
     trabalhoMs += duracao;
     const saidas = [];
-    for (const o of j.outputs) {
-      const offset = Math.max(0, o.offset_ms - economia) * fatorServico;
+    for (const [indice, o] of j.outputs.entries()) {
+      const offset = Math.max(0, offsets[indice] - economia) * fatorServico;
       if (offset > duracao + 1) { perdidos++; continue; }
       const total = fila + offset;
       latencias.push(total);

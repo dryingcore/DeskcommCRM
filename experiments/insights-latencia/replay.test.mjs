@@ -31,3 +31,16 @@ test('o teto de sobreposição preserva o caminho crítico', () => {
 test('amostra vazia é ausência de dado, não zero', () => {
   assert.equal(resumo([]).media, null);
 });
+test('duas oportunidades independentes compartilham o prefixo, preservando ambos os cards', () => {
+  const job = { n: 1, arrival_ms: 0, start_ms: 700, end_ms: 6800, timing: {}, outputs: [
+    { offset_ms: 3000, opportunity_ms: 2000, origin: 'gerada' },
+    { offset_ms: 6000, opportunity_ms: 3000, origin: 'gerada' },
+  ] };
+  const s = simular([job], { oportunidadesParalelas: true });
+  assert.equal(s.cards.n, 2);
+  assert.equal(s.detalhes[0].saidas[0].total_ms, 3700);
+  assert.equal(s.detalhes[0].saidas[1].total_ms, 4700);
+});
+test('combinar duas análises com duas oportunidades exige outro controle de concorrência', () => {
+  assert.throws(() => simular(jobs, { capacidade: 2, oportunidadesParalelas: true }));
+});
