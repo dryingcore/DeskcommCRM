@@ -1,16 +1,18 @@
 export const TEXTOS_REUNIOES = {
-  "A IA de linguagem confirmou a intenção porque a confiança do classificador ficou abaixo do corte.": {
-    es: "La IA de lenguaje confirmó la intención porque la confianza del clasificador quedó por debajo del umbral.",
-    en: "Language AI confirmed the intent because classifier confidence was below the threshold.",
-  },
+  "A IA de linguagem confirmou a intenção porque a confiança do classificador ficou abaixo do corte.":
+    {
+      es: "La IA de lenguaje confirmó la intención porque la confianza del clasificador quedó por debajo del umbral.",
+      en: "Language AI confirmed the intent because classifier confidence was below the threshold.",
+    },
   "A IA de linguagem confirmou o contexto porque o classificador sinalizou ambiguidade.": {
     es: "La IA de lenguaje confirmó el contexto porque el clasificador indicó ambigüedad.",
     en: "Language AI confirmed context because the classifier flagged ambiguity.",
   },
-  "A IA de linguagem separou os pedidos porque o classificador sinalizou mais de uma oportunidade.": {
-    es: "La IA de lenguaje separó las solicitudes porque el clasificador indicó más de una oportunidad.",
-    en: "Language AI separated the requests because the classifier flagged multiple opportunities.",
-  },
+  "A IA de linguagem separou os pedidos porque o classificador sinalizou mais de uma oportunidade.":
+    {
+      es: "La IA de lenguaje separó las solicitudes porque el clasificador indicó más de una oportunidad.",
+      en: "Language AI separated the requests because the classifier flagged multiple opportunities.",
+    },
   "Para ativar esta tarefa, autorize o uso do contexto da conversa no cartão do Jev.": {
     es: "Para activar esta tarea, autoriza el uso del contexto de la conversación en la tarjeta de Jev.",
     en: "To activate this task, authorize conversation context in the Jev card.",
@@ -20,18 +22,24 @@ export const TEXTOS_REUNIOES = {
     en: "Conversation context needs authorization. Resume opens the confirmation.",
   },
   "Autorizar contexto da conversa?": {
-    es: "¿Autorizar el contexto de la conversación?", en: "Authorize conversation context?",
+    es: "¿Autorizar el contexto de la conversación?",
+    en: "Authorize conversation context?",
   },
-  "Esta autorização permite que tarefas com contexto enviem trechos da conversa ao fornecedor e pela rota configurados neste cartão. Nos insights, isso inclui falas recentes e referências do assunto. CPF, telefone e e-mail são removidos antes do envio.": {
-    es: "Esta autorización permite que las tareas con contexto envíen fragmentos de la conversación al proveedor y por la ruta configurados en esta tarjeta. En los insights, incluye intervenciones recientes y referencias del tema. El CPF, el teléfono y el correo se eliminan antes del envío.",
-    en: "This authorization allows tasks using context to send conversation excerpts to the provider through the route configured in this card. For insights, this includes recent speech and topic references. Brazilian tax IDs, phone numbers and email addresses are removed before sending.",
-  },
+  "Esta autorização permite que tarefas com contexto enviem trechos da conversa ao fornecedor e pela rota configurados neste cartão. Nos insights, isso inclui falas recentes e referências do assunto. CPF, telefone e e-mail são removidos antes do envio.":
+    {
+      es: "Esta autorización permite que las tareas con contexto envíen fragmentos de la conversación al proveedor y por la ruta configurados en esta tarjeta. En los insights, incluye intervenciones recientes y referencias del tema. El CPF, el teléfono y el correo se eliminan antes del envío.",
+      en: "This authorization allows tasks using context to send conversation excerpts to the provider through the route configured in this card. For insights, this includes recent speech and topic references. Brazilian tax IDs, phone numbers and email addresses are removed before sending.",
+    },
   "Rota: OpenRouter.": { es: "Ruta: OpenRouter.", en: "Route: OpenRouter." },
-  "Rota: TypeSafe AI diretamente.": { es: "Ruta: TypeSafe AI directamente.", en: "Route: TypeSafe AI directly." },
-  "A tarefa volta em observação. Para os insights, a IA de linguagem continua identificando perguntas e objeções até você escolher deixar o Jev decidir.": {
-    es: "La tarea vuelve en observación. Para los insights, la IA de lenguaje sigue identificando preguntas y objeciones hasta que elijas dejar que Jev decida.",
-    en: "The task resumes in observation mode. For insights, language AI keeps identifying questions and objections until you choose to let Jev decide.",
+  "Rota: TypeSafe AI diretamente.": {
+    es: "Ruta: TypeSafe AI directamente.",
+    en: "Route: TypeSafe AI directly.",
   },
+  "A tarefa volta em observação. Para os insights, a IA de linguagem continua identificando perguntas e objeções até você escolher deixar o Jev decidir.":
+    {
+      es: "La tarea vuelve en observación. Para los insights, la IA de lenguaje sigue identificando preguntas y objeciones hasta que elijas dejar que Jev decida.",
+      en: "The task resumes in observation mode. For insights, language AI keeps identifying questions and objections until you choose to let Jev decide.",
+    },
   "Autorizo, em nome da empresa, o envio do contexto da conversa ao fornecedor configurado.": {
     es: "Autorizo, en nombre de la empresa, el envío del contexto de la conversación al proveedor configurado.",
     en: "On behalf of the company, I authorize sending conversation context to the configured provider.",

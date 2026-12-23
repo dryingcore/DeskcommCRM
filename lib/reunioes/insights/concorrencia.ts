@@ -52,12 +52,14 @@ export async function tomarTrabalhoInsights<
     let independente = pedido.independente;
     let trechoEsperado = pedido.trechoEsperado;
     if (prepararSnapshot) {
-      const fresh = (await db.query<T>(
-        `select * from public.reunioes_insights_trabalhos
+      const fresh = (
+        await db.query<T>(
+          `select * from public.reunioes_insights_trabalhos
          where organization_id=$1 and reuniao_id=$2 and id=$3
            and estado='aguardando' and prazo_em>clock_timestamp() for update`,
-        [pedido.organizationId, pedido.reuniaoId, pedido.trabalhoId],
-      )).rows[0];
+          [pedido.organizationId, pedido.reuniaoId, pedido.trabalhoId],
+        )
+      ).rows[0];
       if (!fresh) {
         await db.query("commit");
         return null;
@@ -89,8 +91,7 @@ export async function tomarTrabalhoInsights<
   } catch (erro) {
     await db.query("rollback");
     // Concorrência e lock ocupado são adiamento, não falha da pergunta.
-    if (erro && typeof erro === "object" && "code" in erro && erro.code === "55P03")
-      return null;
+    if (erro && typeof erro === "object" && "code" in erro && erro.code === "55P03") return null;
     throw erro;
   } finally {
     db.release();

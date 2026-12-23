@@ -26,7 +26,9 @@ describe("concessões distribuídas de insights", () => {
     }));
     expect(await tomarTrabalhoInsights(pedido)).toEqual(atual);
     const claim = m.tx.mock.calls.find(([sql]) => String(sql).includes("returning j.*"));
-    expect(claim?.[0]).toContain("independente=coalesce(($5::boolean and trecho_id=$6::bigint),false)");
+    expect(claim?.[0]).toContain(
+      "independente=coalesce(($5::boolean and trecho_id=$6::bigint),false)",
+    );
     expect(claim?.[1]).toEqual(["org", "sala", "trabalho", expect.any(String), true, "42"]);
     expect(m.release).toHaveBeenCalledOnce();
   });
@@ -80,7 +82,10 @@ describe("concessões distribuídas de insights", () => {
   });
   it("finally só encerra a própria concessão ainda em processamento", async () => {
     await liberarConcessaoInsights({
-      organization_id: "org", reuniao_id: "sala", id: "trabalho", concessao: "token",
+      organization_id: "org",
+      reuniao_id: "sala",
+      id: "trabalho",
+      concessao: "token",
     });
     expect(m.query).toHaveBeenCalledWith(
       expect.stringContaining("and estado='processando' and concessao=$4"),

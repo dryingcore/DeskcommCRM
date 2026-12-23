@@ -44,9 +44,15 @@ export async function lerReferenciasAssunto(
     : [];
 }
 
-const DESCRICOES_DE_PLANO = new Set("que esta esse essa isso mais outro mensal anual para caro barato atual mesmo anterior melhor pior ideal".split(" "));
+const DESCRICOES_DE_PLANO = new Set(
+  "que esta esse essa isso mais outro mensal anual para caro barato atual mesmo anterior melhor pior ideal".split(
+    " ",
+  ),
+);
 export function temMencaoDePlano(texto: string): boolean {
-  const nome = [...normalizarPergunta(texto).matchAll(/\bplano\s+([a-z0-9_-]{2,40})\b/g)].at(-1)?.[1];
+  const nome = [...normalizarPergunta(texto).matchAll(/\bplano\s+([a-z0-9_-]{2,40})\b/g)].at(
+    -1,
+  )?.[1];
   return !!nome && !DESCRICOES_DE_PLANO.has(nome);
 }
 
@@ -83,6 +89,14 @@ export async function guardarReferenciasAssunto(
         or (excluded.ancora_fim_em is not null and excluded.ancora_id is not null and (
           public.reunioes_insights_contextos.ancora_fim_em is null
           or (public.reunioes_insights_contextos.ancora_fim_em,public.reunioes_insights_contextos.ancora_id)<=(excluded.ancora_fim_em,excluded.ancora_id)))))`,
-    [e.org, e.reuniao, e.participante, e.revisao, JSON.stringify(referencias.slice(-5)), e.ancora_id ?? null, e.ancora_fim_em ?? null],
+    [
+      e.org,
+      e.reuniao,
+      e.participante,
+      e.revisao,
+      JSON.stringify(referencias.slice(-5)),
+      e.ancora_id ?? null,
+      e.ancora_fim_em ?? null,
+    ],
   );
 }

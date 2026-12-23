@@ -47,12 +47,6 @@ jobs:
         run: pnpm exec eslint lib/reunioes components/reunioes workers/reunioes-transcricao
         env:
           NODE_OPTIONS: --max-old-space-size=512
-      - name: Tipos
-        # Mesmo orçamento do typecheck canônico em ci.yml; o projeto completo
-        # passou de 8 GB. Este limite é exclusivo do runner remoto.
-        run: pnpm typecheck --extendedDiagnostics
-        env:
-          NODE_OPTIONS: --max-old-space-size=12288
       - name: Regressões de reuniões e credenciais
         run: pnpm exec vitest run lib/reunioes components/reunioes lib/ai/decisao lib/ai/knowledge tests/unit/pontos-de-ia-decisao-rapida.test.ts tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts tests/unit/i18n --maxWorkers=2 --no-file-parallelism
       - name: Integração do worker, baseline e governança do CI
@@ -64,6 +58,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pnpm test:db tests/invariants/reunioes-insights-recorte.test.ts tests/invariants/reunioes-insights-concorrencia.test.ts tests/invariants/reunioes-insights.test.ts tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/reunioes-atualizacao-fork.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
+      - name: Tipos
+        # Mesmo orçamento do typecheck canônico em ci.yml; o projeto completo
+        # passou de 8 GB. Este limite é exclusivo do runner remoto.
+        run: pnpm typecheck --extendedDiagnostics
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
       # A suíte completa do kit permanece nas partes 9/10 do ci.yml.
       # Aqui validamos o overlay novo e a imagem publicada, sem repetir toda a suíte.
       - name: Modelo Compose da transcrição

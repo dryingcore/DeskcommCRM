@@ -38,7 +38,10 @@ describe("snapshot de fala ancorado no trecho", () => {
       },
     });
     expect(query).toHaveBeenCalledExactlyOnceWith(CONSULTA_RECORTE_INSIGHTS, [
-      "org", "reuniao", "participante", "20",
+      "org",
+      "reuniao",
+      "participante",
+      "20",
     ]);
   });
 
@@ -56,13 +59,22 @@ describe("snapshot de fala ancorado no trecho", () => {
 
   it("um pedido manual não consome outros trechos automáticos", async () => {
     const { db } = banco([linha]);
-    const recorte = await carregarRecorteInsights(db, { ...entrada, modo: "manual", texto: "Pergunta selecionada" });
+    const recorte = await carregarRecorteInsights(db, {
+      ...entrada,
+      modo: "manual",
+      texto: "Pergunta selecionada",
+    });
     expect(recorte?.fala).toBe("Pergunta selecionada");
     expect(recorte?.cobertos).toEqual([]);
   });
 
-  it.each([{ rows: [] }, { rows: [{ ...linha, texto: null }] }])("uma âncora ausente ou redigida não ressuscita texto manual", async ({ rows }) => {
-    const { db } = banco(rows);
-    expect(await carregarRecorteInsights(db, { ...entrada, modo: "manual", texto: "Texto anterior" })).toBeNull();
-  });
+  it.each([{ rows: [] }, { rows: [{ ...linha, texto: null }] }])(
+    "uma âncora ausente ou redigida não ressuscita texto manual",
+    async ({ rows }) => {
+      const { db } = banco(rows);
+      expect(
+        await carregarRecorteInsights(db, { ...entrada, modo: "manual", texto: "Texto anterior" }),
+      ).toBeNull();
+    },
+  );
 });

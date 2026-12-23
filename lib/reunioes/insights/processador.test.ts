@@ -119,17 +119,44 @@ const oportunidade = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.llm.mockReset();
-  m.recorte.mockImplementation(async (_db: unknown, entrada: Parameters<typeof carregarRecorteInsights>[1]): Promise<RecorteInsights> => ({
-    fala: entrada.texto ?? oportunidade.citacao,
-    contexto: [],
-    cobertos: entrada.modo === "automatico" ? [entrada.trechoId] : [],
-    ancora: { id: entrada.trechoId, inicio_em: "2026-12-23T17:00:00.000Z", fim_em: "2026-12-23T17:00:01.000Z" },
-  }));
-  m.tomar.mockImplementation(async (_pedido: unknown, preparar: (db: Pick<pg.PoolClient, "query">, trabalho: Record<string, unknown>) => Promise<{ snapshot: RecorteInsights | null; independente: boolean }>) => {
-    const fresh = await m.one("select * from public.reunioes_insights_trabalhos");
-    const preparado = await preparar({ query: m.tx } as unknown as Pick<pg.PoolClient, "query">, fresh);
-    return { ...fresh, ...preparado, estado: "processando", concessao: "concessao", vaga_processamento: 0, fila_ms: 700 };
-  });
+  m.recorte.mockImplementation(
+    async (
+      _db: unknown,
+      entrada: Parameters<typeof carregarRecorteInsights>[1],
+    ): Promise<RecorteInsights> => ({
+      fala: entrada.texto ?? oportunidade.citacao,
+      contexto: [],
+      cobertos: entrada.modo === "automatico" ? [entrada.trechoId] : [],
+      ancora: {
+        id: entrada.trechoId,
+        inicio_em: "2026-12-23T17:00:00.000Z",
+        fim_em: "2026-12-23T17:00:01.000Z",
+      },
+    }),
+  );
+  m.tomar.mockImplementation(
+    async (
+      _pedido: unknown,
+      preparar: (
+        db: Pick<pg.PoolClient, "query">,
+        trabalho: Record<string, unknown>,
+      ) => Promise<{ snapshot: RecorteInsights | null; independente: boolean }>,
+    ) => {
+      const fresh = await m.one("select * from public.reunioes_insights_trabalhos");
+      const preparado = await preparar(
+        { query: m.tx } as unknown as Pick<pg.PoolClient, "query">,
+        fresh,
+      );
+      return {
+        ...fresh,
+        ...preparado,
+        estado: "processando",
+        concessao: "concessao",
+        vaga_processamento: 0,
+        fila_ms: 700,
+      };
+    },
+  );
   m.liberar.mockResolvedValue(undefined);
   m.semantica.mockResolvedValue({ faq: null, motivo: "faq_sem_correspondencia" });
   m.lerRefs.mockResolvedValue([]);
@@ -261,17 +288,22 @@ describe("processamento durável de insights", () => {
       revisao: 1,
     });
     const candidata = {
-        chunk_id: "fonte",
-        fonte_id: "f",
-        versao_id: "v",
-        faq_id: "faq",
-        nome: "Entrega",
-        pergunta: oportunidade.citacao,
-        resposta: "De três a cinco dias úteis.",
-        similaridade: 0.99,
-      };
+      chunk_id: "fonte",
+      fonte_id: "f",
+      versao_id: "v",
+      faq_id: "faq",
+      nome: "Entrega",
+      pergunta: oportunidade.citacao,
+      resposta: "De três a cinco dias úteis.",
+      similaridade: 0.99,
+    };
     m.faqs.mockResolvedValue([candidata]);
-    m.semantica.mockResolvedValue({ faq: candidata, tipo: "pergunta", motivo: "faq_semantica_confirmada", latenciaMs: 500 });
+    m.semantica.mockResolvedValue({
+      faq: candidata,
+      tipo: "pergunta",
+      motivo: "faq_semantica_confirmada",
+      latenciaMs: 500,
+    });
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).not.toHaveBeenCalled();
     const insert = m.query.mock.calls.find((c) =>
@@ -361,16 +393,56 @@ describe("processamento durável de insights", () => {
       const r = await anterior(sql);
       return sql.startsWith("select *") ? { ...r, texto: fala } : r;
     });
-    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        respostas_prontas: true,
+      },
+      revisao: 1,
+    });
     m.estadoJev.mockResolvedValue("decidindo");
-    m.jev.mockResolvedValue({ motivo: "baixa_confianca", decisao: { tipo: "pergunta", utilizavel: false, confianca: 0.92, ambiguo: 0.01, multiplas: 0.01 } });
-    m.llm.mockReset().mockResolvedValue({ result: { text: JSON.stringify({ oportunidades: [{ ...oportunidade, pergunta: "Como funciona o suporte?", citacao: fala }] }) } });
-    m.faqsLiterais.mockResolvedValue([{ chunk_id: "fonte", fonte_id: "f", versao_id: "v", faq_id: "faq", nome: "Suporte", pergunta: "Como funciona o suporte?", resposta: "De segunda a sexta, das 8h às 18h.", similaridade: 0 }]);
+    m.jev.mockResolvedValue({
+      motivo: "baixa_confianca",
+      decisao: {
+        tipo: "pergunta",
+        utilizavel: false,
+        confianca: 0.92,
+        ambiguo: 0.01,
+        multiplas: 0.01,
+      },
+    });
+    m.llm
+      .mockReset()
+      .mockResolvedValue({
+        result: {
+          text: JSON.stringify({
+            oportunidades: [
+              { ...oportunidade, pergunta: "Como funciona o suporte?", citacao: fala },
+            ],
+          }),
+        },
+      });
+    m.faqsLiterais.mockResolvedValue([
+      {
+        chunk_id: "fonte",
+        fonte_id: "f",
+        versao_id: "v",
+        faq_id: "faq",
+        nome: "Suporte",
+        pergunta: "Como funciona o suporte?",
+        resposta: "De segunda a sexta, das 8h às 18h.",
+        similaridade: 0,
+      },
+    ]);
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).toHaveBeenCalledTimes(1);
     expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_detectar_oportunidade");
     expect(m.embed).toHaveBeenCalledTimes(1);
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][10]).toBe("pronta");
     expect(JSON.parse(insert?.[1][11]).geracao_ms).toBeUndefined();
     expect(JSON.parse(insert?.[1][7]).resposta).toBe("De segunda a sexta, das 8h às 18h.");
@@ -548,13 +620,36 @@ describe("processamento durável de insights", () => {
 
 describe("conferência semântica antes da identificação de reserva", () => {
   const faq = {
-    chunk_id: "fonte", fonte_id: "f", versao_id: "v", faq_id: "faq", nome: "Entrega",
-    pergunta: oportunidade.pergunta, resposta: "De três a cinco dias úteis.", similaridade: 0.86,
+    chunk_id: "fonte",
+    fonte_id: "f",
+    versao_id: "v",
+    faq_id: "faq",
+    nome: "Entrega",
+    pergunta: oportunidade.pergunta,
+    resposta: "De três a cinco dias úteis.",
+    similaridade: 0.86,
   };
   function preparar() {
-    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        respostas_prontas: true,
+      },
+      revisao: 1,
+    });
     m.estadoJev.mockResolvedValue("decidindo");
-    m.jev.mockResolvedValue({ motivo: "baixa_confianca", decisao: { tipo: "pergunta", utilizavel: false, confianca: 0.92, ambiguo: 0.01, multiplas: 0.01 } });
+    m.jev.mockResolvedValue({
+      motivo: "baixa_confianca",
+      decisao: {
+        tipo: "pergunta",
+        utilizavel: false,
+        confianca: 0.92,
+        ambiguo: 0.01,
+        multiplas: 0.01,
+      },
+    });
     m.faqs.mockResolvedValue([faq]);
     m.faqsLiterais.mockResolvedValue([faq]);
   }
@@ -562,13 +657,28 @@ describe("conferência semântica antes da identificação de reserva", () => {
   it("uma paráfrase confirmada publica a FAQ inteira sem identificar nem gerar pelo Luna", async () => {
     preparar();
     const fala = "Em quantos dias meu pedido chega?";
-    m.recorte.mockResolvedValue({ fala, contexto: [], cobertos: [], ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" } });
-    m.semantica.mockResolvedValue({ faq, tipo: "pergunta", motivo: "faq_semantica_confirmada", latenciaMs: 500 });
+    m.recorte.mockResolvedValue({
+      fala,
+      contexto: [],
+      cobertos: [],
+      ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" },
+    });
+    m.semantica.mockResolvedValue({
+      faq,
+      tipo: "pergunta",
+      motivo: "faq_semantica_confirmada",
+      latenciaMs: 500,
+    });
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).not.toHaveBeenCalled();
-    expect(m.semantica).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.objectContaining({ fala, candidatas: [faq], trabalhoId: ids.trabalho }));
+    expect(m.semantica).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Object),
+      expect.objectContaining({ fala, candidatas: [faq], trabalhoId: ids.trabalho }),
+    );
     expect(m.embed).toHaveBeenCalledTimes(1);
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][5]).toBe(faq.pergunta);
     expect(insert?.[1][6]).toBe(fala);
     expect(insert?.[1][10]).toBe("pronta");
@@ -582,12 +692,27 @@ describe("conferência semântica antes da identificação de reserva", () => {
   it("negação de outro assunto só libera a FAQ após a conferência do contexto", async () => {
     preparar();
     const contexto = [{ id: "0", nome: "Lead", texto: "Não preciso importar meus dados." }];
-    m.recorte.mockResolvedValue({ fala: oportunidade.citacao, contexto, cobertos: [], ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" } });
-    m.semantica.mockResolvedValue({ faq, tipo: "pergunta", motivo: "faq_semantica_confirmada", latenciaMs: 500 });
+    m.recorte.mockResolvedValue({
+      fala: oportunidade.citacao,
+      contexto,
+      cobertos: [],
+      ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" },
+    });
+    m.semantica.mockResolvedValue({
+      faq,
+      tipo: "pergunta",
+      motivo: "faq_semantica_confirmada",
+      latenciaMs: 500,
+    });
     await insightsReuniaoHandler.handle(evento);
-    expect(m.semantica).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ contexto }));
+    expect(m.semantica).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ contexto }),
+    );
     expect(m.llm).not.toHaveBeenCalled();
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][10]).toBe("pronta");
   });
 
@@ -596,8 +721,13 @@ describe("conferência semântica antes da identificação de reserva", () => {
     m.semantica.mockResolvedValue({ faq: null, motivo: "faq_condicao_incompativel" });
     await insightsReuniaoHandler.handle(evento);
     expect(m.semantica).toHaveBeenCalledTimes(1);
-    expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual(["reunioes_detectar_oportunidade", "reunioes_sugerir_resposta"]);
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual([
+      "reunioes_detectar_oportunidade",
+      "reunioes_sugerir_resposta",
+    ]);
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][10]).toBe("gerada");
     expect(insert?.[1][12]).toBe("faq_condicao_incompativel");
   });
@@ -607,7 +737,9 @@ describe("conferência semântica antes da identificação de reserva", () => {
     m.semantica.mockRejectedValue(new Error("Falha sintética de conferência"));
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).toHaveBeenCalledTimes(2);
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][10]).toBe("gerada");
     expect(m.liberar).toHaveBeenCalledTimes(1);
   });
@@ -626,13 +758,22 @@ describe("conferência semântica antes da identificação de reserva", () => {
     const normal = m.query.getMockImplementation()!;
     m.query.mockImplementation(async (sql: string, params: unknown[]) =>
       sql.includes("select i.pergunta,i.citacao,i.criada_em,")
-        ? [{ pergunta: faq.pergunta, citacao: oportunidade.citacao, faq_ids: [faq.faq_id], criada_em: new Date().toISOString() }]
+        ? [
+            {
+              pergunta: faq.pergunta,
+              citacao: oportunidade.citacao,
+              faq_ids: [faq.faq_id],
+              criada_em: new Date().toISOString(),
+            },
+          ]
         : normal(sql, params),
     );
     await insightsReuniaoHandler.handle(evento);
     expect(m.semantica).toHaveBeenCalledTimes(1);
     expect(m.llm).not.toHaveBeenCalled();
-    expect(m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights("))).toBe(false);
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(false);
     expect(m.audit).not.toHaveBeenCalled();
   });
 });
@@ -641,59 +782,168 @@ describe("latência sem perder autorização ou fundamento", () => {
   it("um cartão de suporte não regrava referências de plano herdadas com uma âncora nova", async () => {
     const fala = "Como funciona o suporte?";
     const referencia = { nome: "profissional", fonte_id: "f", versao_id: "v", trecho_id: "0" };
-    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        respostas_prontas: true,
+      },
+      revisao: 1,
+    });
     m.lerRefs.mockResolvedValue([referencia]);
     m.referenciasDaFala.mockReturnValue([referencia]);
-    m.recorte.mockResolvedValue({ fala, contexto: [{ id: "0", nome: "Lead", texto: "Quero o Plano Profissional." }], cobertos: [], ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" } });
-    m.llm.mockReset().mockResolvedValueOnce({ result: { text: JSON.stringify({ oportunidades: [{ ...oportunidade, pergunta: fala, citacao: fala }] }) } }).mockResolvedValue({ result: { text: JSON.stringify({ resposta: "De segunda a sexta, das 8h às 18h.", fundamento: "Material de suporte", proxima_pergunta: "", fontes_ids: ["fonte"], sustentada: true }) } });
+    m.recorte.mockResolvedValue({
+      fala,
+      contexto: [{ id: "0", nome: "Lead", texto: "Quero o Plano Profissional." }],
+      cobertos: [],
+      ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" },
+    });
+    m.llm
+      .mockReset()
+      .mockResolvedValueOnce({
+        result: {
+          text: JSON.stringify({
+            oportunidades: [{ ...oportunidade, pergunta: fala, citacao: fala }],
+          }),
+        },
+      })
+      .mockResolvedValue({
+        result: {
+          text: JSON.stringify({
+            resposta: "De segunda a sexta, das 8h às 18h.",
+            fundamento: "Material de suporte",
+            proxima_pergunta: "",
+            fontes_ids: ["fonte"],
+            sustentada: true,
+          }),
+        },
+      });
     await insightsReuniaoHandler.handle(evento);
-    expect(m.lerRefs).toHaveBeenCalledWith(expect.objectContaining({ ancora_id: "1" }), expect.any(Object));
-    expect(m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights("))).toBe(true);
+    expect(m.lerRefs).toHaveBeenCalledWith(
+      expect.objectContaining({ ancora_id: "1" }),
+      expect.any(Object),
+    );
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(true);
     expect(m.guardarRefs).not.toHaveBeenCalled();
   });
 
   it("o contador na publicação respeita o teto preenchido por outra análise durante a chamada cloud", async () => {
-    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], limite_por_reuniao: 2 }, revisao: 1 });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        limite_por_reuniao: 2,
+      },
+      revisao: 1,
+    });
     const normal = m.query.getMockImplementation()!;
     m.query.mockImplementation(async (sql: string, params: unknown[]) =>
       sql.includes("select i.pergunta,i.citacao,i.criada_em,")
-        ? [{ pergunta: "Suporte?", citacao: "Suporte?", faq_ids: [], criada_em: new Date().toISOString() }, { pergunta: "Implantação?", citacao: "Implantação?", faq_ids: [], criada_em: new Date().toISOString() }]
+        ? [
+            {
+              pergunta: "Suporte?",
+              citacao: "Suporte?",
+              faq_ids: [],
+              criada_em: new Date().toISOString(),
+            },
+            {
+              pergunta: "Implantação?",
+              citacao: "Implantação?",
+              faq_ids: [],
+              criada_em: new Date().toISOString(),
+            },
+          ]
         : normal(sql, params),
     );
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).toHaveBeenCalledTimes(2);
-    const publicacao = m.query.mock.calls.find((c) => c[0].includes("select i.pergunta,i.citacao,i.criada_em,"));
+    const publicacao = m.query.mock.calls.find((c) =>
+      c[0].includes("select i.pergunta,i.citacao,i.criada_em,"),
+    );
     expect(publicacao?.[1]).toEqual(["org-a", ids.reuniao]);
-    expect(m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights("))).toBe(false);
+    expect(
+      m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights(")),
+    ).toBe(false);
     expect(m.audit).not.toHaveBeenCalled();
   });
 
   it("perguntas de preço sobre planos distintos não são colapsadas pela deduplicação final", async () => {
     const fala = "Quanto custa o Plano Profissional?";
-    m.recorte.mockResolvedValue({ fala, contexto: [], cobertos: [], ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" } });
-    m.llm.mockReset().mockResolvedValueOnce({ result: { text: JSON.stringify({ oportunidades: [{ ...oportunidade, pergunta: fala, citacao: fala }] }) } }).mockResolvedValue({ result: { text: JSON.stringify({ resposta: "O Plano Profissional custa R$ 299 por mês.", fundamento: "Tabela de planos", proxima_pergunta: "", fontes_ids: ["fonte"], sustentada: true }) } });
+    m.recorte.mockResolvedValue({
+      fala,
+      contexto: [],
+      cobertos: [],
+      ancora: { id: "1", inicio_em: "2026-12-23T17:00:00Z", fim_em: "2026-12-23T17:00:01Z" },
+    });
+    m.llm
+      .mockReset()
+      .mockResolvedValueOnce({
+        result: {
+          text: JSON.stringify({
+            oportunidades: [{ ...oportunidade, pergunta: fala, citacao: fala }],
+          }),
+        },
+      })
+      .mockResolvedValue({
+        result: {
+          text: JSON.stringify({
+            resposta: "O Plano Profissional custa R$ 299 por mês.",
+            fundamento: "Tabela de planos",
+            proxima_pergunta: "",
+            fontes_ids: ["fonte"],
+            sustentada: true,
+          }),
+        },
+      });
     const normal = m.query.getMockImplementation()!;
     m.query.mockImplementation(async (sql: string, params: unknown[]) =>
       sql.includes("select i.pergunta,i.citacao,i.criada_em,")
-        ? [{ pergunta: "Quanto custa o Plano Empresa?", citacao: "Quanto custa o Plano Empresa?", faq_ids: [], criada_em: new Date().toISOString() }]
+        ? [
+            {
+              pergunta: "Quanto custa o Plano Empresa?",
+              citacao: "Quanto custa o Plano Empresa?",
+              faq_ids: [],
+              criada_em: new Date().toISOString(),
+            },
+          ]
         : normal(sql, params),
     );
     await insightsReuniaoHandler.handle(evento);
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][5]).toBe(fala);
     expect(insert?.[1][10]).toBe("gerada");
   });
 
   it("o snapshot é carregado no claim e a concessão sempre é liberada", async () => {
     await insightsReuniaoHandler.handle(evento);
-    expect(m.tomar).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      organizationId: "org-a", reuniaoId: ids.reuniao, trabalhoId: ids.trabalho,
-      trechoEsperado: "1", independente: false,
-    }), expect.any(Function));
-    expect(m.recorte).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.objectContaining({
-      organizationId: "org-a", reuniaoId: ids.reuniao, participanteId: "lead", trechoId: "1",
-    }));
-    expect(m.liberar).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: ids.trabalho, concessao: "concessao" }));
+    expect(m.tomar).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        organizationId: "org-a",
+        reuniaoId: ids.reuniao,
+        trabalhoId: ids.trabalho,
+        trechoEsperado: "1",
+        independente: false,
+      }),
+      expect.any(Function),
+    );
+    expect(m.recorte).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Object),
+      expect.objectContaining({
+        organizationId: "org-a",
+        reuniaoId: ids.reuniao,
+        participanteId: "lead",
+        trechoId: "1",
+      }),
+    );
+    expect(m.liberar).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: ids.trabalho, concessao: "concessao" }),
+    );
   });
 
   it("claim ocupado adia sem chamar modelo nem liberar a concessão de outro trabalho", async () => {
@@ -715,33 +965,64 @@ describe("latência sem perder autorização ou fundamento", () => {
   });
 
   it("fila de sete segundos usa somente a pergunta ancorada, sem reler a janela móvel", async () => {
-    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, automatico: true, fontes_ids: ["f"] }, revisao: 1 });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        automatico: true,
+        fontes_ids: ["f"],
+      },
+      revisao: 1,
+    });
     m.recorte.mockResolvedValue({
       fala: oportunidade.citacao,
       contexto: [{ id: "0", nome: "Lead", texto: "Quero conhecer o produto." }],
       cobertos: ["1"],
-      ancora: { id: "1", inicio_em: "2026-12-23T17:00:00.000Z", fim_em: "2026-12-23T17:00:01.000Z" },
+      ancora: {
+        id: "1",
+        inicio_em: "2026-12-23T17:00:00.000Z",
+        fim_em: "2026-12-23T17:00:01.000Z",
+      },
     });
     const normal = m.one.getMockImplementation()!;
     m.one.mockImplementation(async (sql: string) => {
       const row = await normal(sql);
-      return sql.startsWith("select *") ? { ...row, modo: "automatico", criada_em: new Date(Date.now() - 7000).toISOString() } : row;
+      return sql.startsWith("select *")
+        ? { ...row, modo: "automatico", criada_em: new Date(Date.now() - 7000).toISOString() }
+        : row;
     });
     await insightsReuniaoHandler.handle(evento);
     const entrada = JSON.parse(m.llm.mock.calls[0]![2].messages[0].content);
     expect(entrada.fala).toBe(oportunidade.citacao);
     expect(entrada.contexto).toEqual([{ nome: "Lead", texto: "Quero conhecer o produto." }]);
-    expect(m.query.mock.calls.some((c) => c[0].includes("interval '15 seconds'") || c[0].includes("with ancora as"))).toBe(false);
+    expect(
+      m.query.mock.calls.some(
+        (c) => c[0].includes("interval '15 seconds'") || c[0].includes("with ancora as"),
+      ),
+    ).toBe(false);
     const fim = m.query.mock.calls.find((c) => c[0].includes("with encerrado as"));
     expect(fim?.[1][9]).toEqual(["1"]);
   });
 
   it("a identificação de reserva começa enquanto a busca antecipada ainda aguarda", async () => {
-    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: false }, revisao: 1 });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        respostas_prontas: false,
+      },
+      revisao: 1,
+    });
     m.estadoJev.mockResolvedValue("decidindo");
     m.jev.mockResolvedValue({ decisao: null, motivo: "baixa_confianca" });
     let liberar!: (valor: unknown) => void;
-    m.embed.mockImplementation(() => new Promise((resolve) => { liberar = resolve; }));
+    m.embed.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          liberar = resolve;
+        }),
+    );
     const andamento = insightsReuniaoHandler.handle(evento);
     try {
       await vi.waitFor(() => expect(m.llm).toHaveBeenCalledTimes(1));

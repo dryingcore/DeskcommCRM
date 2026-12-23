@@ -28,7 +28,14 @@ import {
   estadoClassificacaoReuniao,
   registrarConcordanciaReuniao,
 } from "@/lib/ai/decisao/reunioes";
-import { escolherRespostaPronta, escolherRespostaLiteral, perguntasLexicalmenteIguais, recuperarFaqs, recuperarFaqsParaCorrespondencia, fonteDaFaq } from "./respostas-prontas";
+import {
+  escolherRespostaPronta,
+  escolherRespostaLiteral,
+  perguntasLexicalmenteIguais,
+  recuperarFaqs,
+  recuperarFaqsParaCorrespondencia,
+  fonteDaFaq,
+} from "./respostas-prontas";
 import {
   lerReferenciasAssunto,
   referenciasDaFala,
@@ -38,7 +45,11 @@ import {
 import { transacaoContato } from "./contato";
 import { carregarRecorteInsights, type RecorteInsights } from "./recorte";
 import { tomarTrabalhoInsights, liberarConcessaoInsights } from "./concorrencia";
-import { selecionarFaqSemantica, avaliarContextoDaFaq, perguntaIndependenteParaFila } from "./correspondencia-semantica";
+import {
+  selecionarFaqSemantica,
+  avaliarContextoDaFaq,
+  perguntaIndependenteParaFila,
+} from "./correspondencia-semantica";
 import type { FaqRecuperada } from "./respostas-prontas";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 
@@ -356,7 +367,10 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         consulta = fontesDaPergunta(j, cfg, consultaComAssunto, abort.signal, acervo, curto);
         consultaAntecipada.set(pergunta, consulta);
         pendentes.add(consulta);
-        void consulta.then(() => pendentes.delete(consulta!), () => pendentes.delete(consulta!));
+        void consulta.then(
+          () => pendentes.delete(consulta!),
+          () => pendentes.delete(consulta!),
+        );
       }
       return consulta;
     };
@@ -418,7 +432,10 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
           contexto: curto.contexto,
           referencias: curto.referencias,
         }),
-      ).then(value => ({ status: "fulfilled" as const, value }), reason => ({ status: "rejected" as const, reason }));
+      ).then(
+        (value) => ({ status: "fulfilled" as const, value }),
+        (reason) => ({ status: "rejected" as const, reason }),
+      );
       motivoReserva = veredito.status === "fulfilled" ? veredito.value.motivo : "indisponivel";
       const decisao = veredito.status === "fulfilled" ? veredito.value.decisao : null;
       permitirPronta =
@@ -451,23 +468,51 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
     let semanticaTentada = false;
     // A conferência semântica já confirma o tipo e a resposta completa. Uma
     // paráfrase aceita dispensa tanto identificação quanto geração pelo Luna.
-    if (cfg.respostas_prontas && acervo && curto.cabe && estadoClassificacao === "decidindo" && cfg.web === "desligada" && texto.length <= 500 && oportunidades?.length !== 0) {
+    if (
+      cfg.respostas_prontas &&
+      acervo &&
+      curto.cabe &&
+      estadoClassificacao === "decidindo" &&
+      cfg.web === "desligada" &&
+      texto.length <= 500 &&
+      oportunidades?.length !== 0
+    ) {
       const fontesAntecipadas = await buscar(texto).catch(() => []);
-      const candidatasAntecipadas = await recuperarFaqs(j.organization_id,
-        fontesAntecipadas.filter(f => f.origem === "acervo").map(f => ({id:f.id,similaridade:f.similaridade ?? 0})), acervo.ids).catch(() => []);
+      const candidatasAntecipadas = await recuperarFaqs(
+        j.organization_id,
+        fontesAntecipadas
+          .filter((f) => f.origem === "acervo")
+          .map((f) => ({ id: f.id, similaridade: f.similaridade ?? 0 })),
+        acervo.ids,
+      ).catch(() => []);
       if (candidatasAntecipadas.length) {
         semanticaTentada = true;
-        const selecao = await medir("correspondencia_ms", () => selecionarFaqSemantica(pool, {
-          organizationId: j.organization_id, trabalhoId:j.id, fala:texto,
-          contexto:contexto.slice().reverse(), referencias:curto.referencias,
-          candidatas:candidatasAntecipadas, bloqueadas:faqsIncorretas.map(f => f.faq_id), signal:abort.signal,
-        })).catch(() => ({faq:null,tipo:undefined,motivo:"faq_indisponivel"}));
+        const selecao = await medir("correspondencia_ms", () =>
+          selecionarFaqSemantica(pool, {
+            organizationId: j.organization_id,
+            trabalhoId: j.id,
+            fala: texto,
+            contexto: contexto.slice().reverse(),
+            referencias: curto.referencias,
+            candidatas: candidatasAntecipadas,
+            bloqueadas: faqsIncorretas.map((f) => f.faq_id),
+            signal: abort.signal,
+          }),
+        ).catch(() => ({ faq: null, tipo: undefined, motivo: "faq_indisponivel" }));
         motivoReserva = selecao.motivo;
         if (selecao.faq && selecao.tipo) {
           faqConfirmada = selecao.faq;
           permitirPronta = true;
           motivoReserva = selecao.motivo;
-          oportunidades = [{tipo:selecao.tipo,pergunta:selecao.faq.pergunta,citacao:texto,pesquisar_web:false,consulta_web:""}];
+          oportunidades = [
+            {
+              tipo: selecao.tipo,
+              pergunta: selecao.faq.pergunta,
+              citacao: texto,
+              pesquisar_web: false,
+              consulta_web: "",
+            },
+          ];
           consultaAntecipada.set(selecao.faq.pergunta, Promise.resolve(fontesAntecipadas));
         }
       }
@@ -488,7 +533,10 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         );
     }
     // A reescrita meramente gramatical não exige outro embedding nem outra busca.
-    if (oportunidades.length === 1 && perguntasLexicalmenteIguais(texto, oportunidades[0]!.pergunta)) {
+    if (
+      oportunidades.length === 1 &&
+      perguntasLexicalmenteIguais(texto, oportunidades[0]!.pergunta)
+    ) {
       const antecipada = consultaAntecipada.get(texto);
       if (antecipada) consultaAntecipada.set(oportunidades[0]!.pergunta, antecipada);
     }
@@ -513,7 +561,7 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
       }
       if (
         perguntaIndependenteParaFila(o.pergunta) &&
-        anteriores.some(a => !a.incorreta && perguntasLexicalmenteIguais(a.pergunta, o.pergunta))
+        anteriores.some((a) => !a.incorreta && perguntasLexicalmenteIguais(a.pergunta, o.pergunta))
       )
         continue;
       await etapa("consultando");
@@ -547,9 +595,16 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
       });
       let chamada: string | null = null;
       let origem: "pronta" | "gerada" | null = null;
-      const literais = cfg.respostas_prontas && acervo && curto.cabe && oportunidades.length === 1 && (confirmadaPelaIa || permitirPronta)
-        ? await medir("fontes_ms", () => recuperarFaqsParaCorrespondencia(j.organization_id, acervo.ids)).catch(() => [])
-        : [];
+      const literais =
+        cfg.respostas_prontas &&
+        acervo &&
+        curto.cabe &&
+        oportunidades.length === 1 &&
+        (confirmadaPelaIa || permitirPronta)
+          ? await medir("fontes_ms", () =>
+              recuperarFaqsParaCorrespondencia(j.organization_id, acervo.ids),
+            ).catch(() => [])
+          : [];
       const candidatas =
         cfg.respostas_prontas && acervo
           ? await recuperarFaqs(
@@ -567,10 +622,19 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         .reverse()
         .find((c) => temMencaoDePlano(c.texto));
       const novasReferencias = mencaoRecente?.id
-        ? referenciasDaFala(mencaoRecente.texto, literais.length ? literais : candidatas, mencaoRecente.id)
+        ? referenciasDaFala(
+            mencaoRecente.texto,
+            literais.length ? literais : candidatas,
+            mencaoRecente.id,
+          )
         : [];
       // Uma mudança/correção sem referência inequívoca desfaz a anterior.
-      const avaliacaoContexto = avaliarContextoDaFaq(texto, curto.contexto, literais.length ? literais : candidatas, referencias);
+      const avaliacaoContexto = avaliarContextoDaFaq(
+        texto,
+        curto.contexto,
+        literais.length ? literais : candidatas,
+        referencias,
+      );
       const contextoCorrigido = avaliacaoContexto.referenciaInvalida;
       const exigeConferenciaContexto = avaliacaoContexto.contextoModificador;
       const referenciasAtuais = novasReferencias.length
@@ -583,7 +647,14 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         ...anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
       ];
       let pronta: ReturnType<typeof escolherRespostaPronta> = faqConfirmada;
-      if (!pronta && !semanticaTentada && cfg.respostas_prontas && oportunidades.length === 1 && !contextoCorrigido && !exigeConferenciaContexto) {
+      if (
+        !pronta &&
+        !semanticaTentada &&
+        cfg.respostas_prontas &&
+        oportunidades.length === 1 &&
+        !contextoCorrigido &&
+        !exigeConferenciaContexto
+      ) {
         const nomes = referenciasAtuais.map((r) => r.nome);
         if (confirmadaPelaIa || permitirPronta)
           pronta = escolherRespostaLiteral(texto, literais, bloqueadas, nomes);
@@ -664,7 +735,8 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
           contexto_ms: tempos.contexto_ms!,
           validacao_ms: validacaoMs,
         };
-        if (tempos.correspondencia_ms !== undefined) temposOportunidade.correspondencia_ms = tempos.correspondencia_ms;
+        if (tempos.correspondencia_ms !== undefined)
+          temposOportunidade.correspondencia_ms = tempos.correspondencia_ms;
         if (tempos.jev_ms !== undefined) temposOportunidade.jev_ms = tempos.jev_ms;
         if (tempos.deteccao_ms !== undefined) temposOportunidade.deteccao_ms = tempos.deteccao_ms;
         if (tempos.busca_antecipada_ms !== undefined)
@@ -673,15 +745,32 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
           temposOportunidade.geracao_ms = (tempos.geracao_ms ?? 0) - (temposAntes.geracao_ms ?? 0);
         // O mutex da reunião serializa apenas a publicação. Revalidar teto e
         // duplicidade aqui fecha a corrida entre duas chamadas cloud independentes.
-        const publicados = await db.query<{pergunta:string;citacao:string;faq_ids:string[];criada_em:string;incorreta:boolean}>(
+        const publicados = await db.query<{
+          pergunta: string;
+          citacao: string;
+          faq_ids: string[];
+          criada_em: string;
+          incorreta: boolean;
+        }>(
           `select i.pergunta,i.citacao,i.criada_em,
             exists(select 1 from public.reunioes_insights_feedback f where f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.valor='incorreto') as incorreta,
             array(select f->>'faq_id' from jsonb_array_elements(coalesce(fontes,'[]'::jsonb)) f where f ? 'faq_id') as faq_ids
             from public.reunioes_insights i where organization_id=$1 and reuniao_id=$2 and pergunta is not null`,
-          [j.organization_id,j.reuniao_id]);
+          [j.organization_id, j.reuniao_id],
+        );
         if (publicados.rows.length >= cfg.limite_por_reuniao) return [];
-        if (publicados.rows.some(i => new Date(i.criada_em).getTime() > Date.now()-300000 &&
-          (!i.incorreta && perguntasLexicalmenteIguais(i.pergunta, o.pergunta)) && (pronta ? i.faq_ids.includes(pronta.faq_id) : perguntaIndependenteParaFila(o.pergunta)))) return [];
+        if (
+          publicados.rows.some(
+            (i) =>
+              new Date(i.criada_em).getTime() > Date.now() - 300000 &&
+              !i.incorreta &&
+              perguntasLexicalmenteIguais(i.pergunta, o.pergunta) &&
+              (pronta
+                ? i.faq_ids.includes(pronta.faq_id)
+                : perguntaIndependenteParaFila(o.pergunta)),
+          )
+        )
+          return [];
         const gravados = (
           await db.query(
             `insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes,chamada_id,origem,tempos_oportunidade,motivo_reserva)
@@ -712,7 +801,8 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         ).rows;
         // Um cartão de suporte não promove uma referência de plano herdada
         // com a âncora mais nova e não vence a evidência de outra análise.
-        const atualizaAssunto = mencaoRecente?.id === snapshot.ancora.id ||
+        const atualizaAssunto =
+          mencaoRecente?.id === snapshot.ancora.id ||
           /\b(outro plano|trocar .*plano|corrigindo .*plano)\b/.test(normalizarPergunta(texto));
         if (gravados.length && acervo && atualizaAssunto)
           await guardarReferenciasAssunto(db, escopoAssunto, referenciasAtuais);
@@ -824,16 +914,26 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
     );
     return resultado("ok");
   }
-  const tomado = await tomarTrabalhoInsights<Trabalho, RecorteInsights | null>({
-    organizationId:j.organization_id,reuniaoId:j.reuniao_id,trabalhoId:j.id,
-    independente:false,trechoEsperado:j.trecho_id,
-  }, async (db, fresh) => {
-    const snapshot = await carregarRecorteInsights(db, {
-      organizationId:fresh.organization_id,reuniaoId:fresh.reuniao_id,
-      participanteId:fresh.participante_id,trechoId:fresh.trecho_id,modo:fresh.modo,texto:fresh.texto,
-    });
-    return {snapshot,independente:!!snapshot && perguntaIndependenteParaFila(snapshot.fala)};
-  });
+  const tomado = await tomarTrabalhoInsights<Trabalho, RecorteInsights | null>(
+    {
+      organizationId: j.organization_id,
+      reuniaoId: j.reuniao_id,
+      trabalhoId: j.id,
+      independente: false,
+      trechoEsperado: j.trecho_id,
+    },
+    async (db, fresh) => {
+      const snapshot = await carregarRecorteInsights(db, {
+        organizationId: fresh.organization_id,
+        reuniaoId: fresh.reuniao_id,
+        participanteId: fresh.participante_id,
+        trechoId: fresh.trecho_id,
+        modo: fresh.modo,
+        texto: fresh.texto,
+      });
+      return { snapshot, independente: !!snapshot && perguntaIndependenteParaFila(snapshot.fala) };
+    },
+  );
   if (!tomado) return { ...resultado("retry"), retry_at: new Date(Date.now() + 500).toISOString() };
   try {
     await processar(tomado, tomado.snapshot ?? null);
