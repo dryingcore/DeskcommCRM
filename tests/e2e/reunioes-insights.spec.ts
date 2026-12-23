@@ -435,8 +435,11 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(concluido.error).toBeNull();
     const cartao = dialog.getByRole("article", { name: "Insight: O que está incluído no preço?" });
     const novas = dialog.getByRole("button", { name: /^Ver novas sugestões/ });
-    await expect(cartao.or(novas)).toBeVisible({ timeout: 15000 });
-    if (await novas.isVisible()) await novas.click();
+    await expect(async () => {
+      if (!(await cartao.isVisible())) await novas.click({ timeout: 1500 });
+      await expect(cartao).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 15000 });
+    await cartao.scrollIntoViewIfNeeded();
     await expect(cartao).toBeVisible({ timeout: 15000 });
     await expect(cartao.getByText("Resposta sugerida", { exact: true })).toBeVisible();
     const tempos = cartao.locator('dl[aria-label="Tempos da análise"]');
@@ -504,7 +507,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
         fluxo_id: randomUUID(),
         inicio_em: agoraFaq,
         fim_em: agoraFaq,
-        texto: perguntaFaq,
+        texto: "Como que funciona o suporte de vocês?",
       })
       .select("id")
       .single();
@@ -544,8 +547,9 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
           trabalho_id: trabalhoFaq,
           tipo: "pergunta",
           pergunta: perguntaFaq,
-          citacao: perguntaFaq,
+          citacao: "Como que funciona o suporte de vocês?",
           origem: "pronta",
+          motivo_reserva: "baixa_confianca",
           resposta: {
             resposta: direta.data!.answer,
             fundamento: "Resposta cadastrada: FAQ publicada do agente",
@@ -567,12 +571,13 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
           tempos_oportunidade: {
             fila_ms: 650,
             jev_ms: 240,
+            deteccao_ms: 2500,
             busca_antecipada_ms: 700,
             fontes_ms: 0,
             contexto_ms: 30,
             validacao_ms: 12,
             persistencia_ms: 20,
-            processamento_ms: 900,
+            processamento_ms: 2700,
           },
         })
       ).error,
@@ -581,13 +586,17 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       name: `Insight: ${perguntaFaq}`,
       exact: true,
     });
-    await expect(cartaoPronto.or(novas)).toBeVisible({ timeout: 15000 });
-    if (await novas.isVisible()) await novas.click();
+    await expect(async () => {
+      if (!(await cartaoPronto.isVisible())) await novas.click({ timeout: 1500 });
+      await expect(cartaoPronto).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 15000 });
+    await cartaoPronto.scrollIntoViewIfNeeded();
     await expect(
       cartaoPronto.getByText("Resposta pronta do acervo", { exact: true }),
     ).toBeVisible();
     await expect(cartaoPronto.getByText(respostaFaq, { exact: true })).toBeVisible();
     await expect(cartaoPronto.locator("dl")).toContainText("GeraçãoDispensada");
+    await expect(cartaoPronto.locator("dl")).toHaveAttribute("title", /confiança do classificador ficou abaixo do corte/);
     await expect(cartaoPronto.locator("dl")).toContainText("Busca antecipada700 ms");
     await expect
       .poll(async () => {

@@ -14,6 +14,36 @@ export interface FaqRecuperada {
   similaridade: number;
 }
 
+const APOIO_LITERAL = new Set("a o as os um uma de da do das dos que voces voce seu sua seus suas meu minha meus minhas nosso nossa nossos nossas achei acho esta estao eh".split(" "));
+const simbolosDaPergunta = (texto: string) => (texto.match(/\p{Sc}|[%+<>=−×÷-]/gu) ?? []).join(" ");
+const normalizarLiteral = (texto: string) => normalizarPergunta(texto.normalize("NFC").replace(/(^|\s)é(?=\s|[?.!,;:]|$)/giu, "$1"));
+
+/** Equivalência de palavras, sem inferir sinônimos nem ignorar qualificadores. */
+export function perguntasLexicalmenteIguais(a: string, b: string): boolean {
+  const termos = (texto: string) => normalizarLiteral(texto).split(" ").filter((p) => !APOIO_LITERAL.has(p));
+  const primeira = termos(a);
+  return primeira.length > 0 && simbolosDaPergunta(a) === simbolosDaPergunta(b) && JSON.stringify(primeira) === JSON.stringify(termos(b));
+}
+
+/** A classificação e a correspondência da FAQ são verificações independentes. */
+export function escolherRespostaLiteral(fala: string, candidatas: FaqRecuperada[], incorretas: string[], referencias: string[] = []): FaqRecuperada | null {
+  const entrada = normalizarPergunta(fala);
+  const nomes = referencias.map(normalizarPergunta).filter(Boolean);
+  const semNomeConhecido = (texto: string) => normalizarLiteral(texto).split(" ").filter((p) => !nomes.includes(p)).join(" ");
+  const iguais = candidatas.filter((f) => {
+    if (simbolosDaPergunta(fala) !== simbolosDaPergunta(f.pergunta)) return false;
+    if (entrada === normalizarPergunta(f.pergunta)) return true;
+    if (/\b(nao|sem|exceto|mas|corrigindo|alias|ou)\b/.test(entrada)) return false;
+    const usaPlano = /\b(plano|preco|caro|custo|valor|mensal|desconto|pagar)\b/.test(entrada);
+    if (usaPlano && !perguntasLexicalmenteIguais(fala, f.pergunta) && !nomes.some((n) => normalizarPergunta(f.pergunta).includes(n))) return false;
+    return perguntasLexicalmenteIguais(semNomeConhecido(fala), semNomeConhecido(f.pergunta));
+  });
+  if (!iguais.length || new Set(iguais.map((f) => f.resposta)).size !== 1) return null;
+  const melhor = iguais[0]!;
+  if (!melhor.resposta.trim() || melhor.resposta.length > LIMITE_RESPOSTA_PRONTA || iguais.some((f) => incorretas.includes(f.faq_id))) return null;
+  return melhor;
+}
+
 /** O snapshot indexado deve continuar igual ao cadastro antes do uso direto. */
 export async function recuperarFaqs(
   org: string,
@@ -48,6 +78,24 @@ export async function recuperarFaqs(
   return [...unicas.values()].sort((a, b) => b.similaridade - a.similaridade);
 }
 
+/** Conjunto completo e limitado: uma colisão lexical fora do top-K também bloqueia. */
+export async function recuperarFaqsParaCorrespondencia(org: string, fontes: string[]): Promise<FaqRecuperada[]> {
+  if (!fontes.length) return [];
+  const ids = await query<{ id: string }>(
+    `select c.id from public.ai_chunks c
+     join public.ai_knowledge_sources s on s.organization_id=c.organization_id and s.id=c.knowledge_source_id
+     join public.ai_knowledge_versions v on v.organization_id=c.organization_id and v.id=c.kb_version_id
+     where c.organization_id=$1 and s.id=any($2::uuid[]) and s.is_active and s.status='ready'
+       and s.active_kb_version_id=c.kb_version_id and v.is_active and v.status='ready'
+       and c.metadata->>'source_type'='faq' order by c.id limit 501`,
+    [org, fontes],
+  );
+  if (!ids.length || ids.length > 500) return [];
+  // Não há score vetorial nesta consulta. O seletor literal não usa similaridade.
+  const atuais = await recuperarFaqs(org, ids.map(({ id }) => ({ id, similaridade: 0 })), fontes);
+  return atuais.length === ids.length ? atuais : [];
+}
+
 /** Critério conservador e versionado; similaridade de busca não é confiança. */
 export function escolherRespostaPronta(
   fala: string,
@@ -65,8 +113,7 @@ export function escolherRespostaPronta(
     return null;
   // A normalização lexical remove símbolos que mudam preços e condições.
   // Uma correspondência de palavras nunca autoriza trocar moeda ou percentual.
-  const simbolos = (texto: string) => (texto.match(/\p{Sc}|[%+<>=−×÷-]/gu) ?? []).join(" ");
-  if (simbolos(fala) !== simbolos(melhor.pergunta)) return null;
+  if (simbolosDaPergunta(fala) !== simbolosDaPergunta(melhor.pergunta)) return null;
   const exata = normalizarPergunta(fala) === normalizarPergunta(melhor.pergunta);
   if (
     exata &&

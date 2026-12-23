@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   acervo: vi.fn(),
   travar: vi.fn(),
   faqs: vi.fn(),
+  faqsLiterais: vi.fn(),
 }));
 vi.mock("./cache-busca", () => ({
   chaveDaBusca: () => "teste",
@@ -32,8 +33,10 @@ vi.mock("./acervo", () => ({ lerAcervoInsights: m.acervo, travarAcervoInsights: 
 vi.mock("./respostas-prontas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./respostas-prontas")>()),
   recuperarFaqs: m.faqs,
+  recuperarFaqsParaCorrespondencia: m.faqsLiterais,
 }));
-vi.mock("./contexto-assunto", () => ({
+vi.mock("./contexto-assunto", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./contexto-assunto")>()),
   lerReferenciasAssunto: async () => [],
   referenciasDaFala: () => [],
   guardarReferenciasAssunto: async () => {},
@@ -103,6 +106,7 @@ beforeEach(() => {
   m.acervo.mockResolvedValue({ ids: ["f"], materiais: [], assinatura: "v1", agente: null });
   m.travar.mockResolvedValue(true);
   m.faqs.mockResolvedValue([]);
+  m.faqsLiterais.mockResolvedValue([]);
   m.config.mockResolvedValue({
     configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"] },
     revisao: 1,
@@ -242,7 +246,7 @@ describe("processamento durável de insights", () => {
     expect(insert?.[1][10]).toBe("pronta");
     expect(JSON.parse(insert?.[1][7]).resposta).toBe("De três a cinco dias úteis.");
   });
-  it("ambiguidade no JEV mantém a elaboração pela IA mesmo com uma FAQ literal recuperada", async () => {
+  it("após a IA confirmar uma pergunta, a FAQ literal dispensa a geração mesmo com JEV incerto", async () => {
     m.estadoJev.mockResolvedValue("decidindo");
     m.jev.mockResolvedValue({
       motivo: "incerta",
@@ -263,7 +267,7 @@ describe("processamento durável de insights", () => {
       },
       revisao: 1,
     });
-    m.faqs.mockResolvedValue([
+    m.faqsLiterais.mockResolvedValue([
       {
         chunk_id: "fonte",
         fonte_id: "f",
@@ -276,12 +280,14 @@ describe("processamento durável de insights", () => {
       },
     ]);
     await insightsReuniaoHandler.handle(evento);
-    expect(m.llm).toHaveBeenCalledTimes(2);
+    expect(m.llm).toHaveBeenCalledTimes(1);
     const insert = m.query.mock.calls.find((c) =>
       c[0].includes("insert into public.reunioes_insights("),
     );
-    expect(insert?.[1][10]).toBe("gerada");
+    expect(insert?.[1][10]).toBe("pronta");
     expect(insert?.[1][12]).toBe("incerta");
+    expect(JSON.parse(insert?.[1][11]).geracao_ms).toBeUndefined();
+    expect(m.embed).toHaveBeenCalledTimes(1);
   });
   it("FAQ adequada evita geração, preservando a fonte e os tempos da oportunidade", async () => {
     m.config.mockResolvedValue({
@@ -313,6 +319,27 @@ describe("processamento durável de insights", () => {
     expect(insert?.[1][10]).toBe("pronta");
     expect(JSON.parse(insert?.[1][7]).resposta).toBe("De três a cinco dias úteis.");
     expect(JSON.parse(insert?.[1][11]).geracao_ms).toBeUndefined();
+  });
+  it("JEV abaixo do corte não impede FAQ lexical após a IA confirmar; reutiliza a busca gramaticalmente igual", async () => {
+    const fala = "Como que funciona o suporte de vocês?";
+    const anterior = m.one.getMockImplementation()!;
+    m.one.mockImplementation(async (sql: string) => {
+      const r = await anterior(sql);
+      return sql.startsWith("select *") ? { ...r, texto: fala } : r;
+    });
+    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
+    m.estadoJev.mockResolvedValue("decidindo");
+    m.jev.mockResolvedValue({ motivo: "baixa_confianca", decisao: { tipo: "pergunta", utilizavel: false, confianca: 0.92, ambiguo: 0.01, multiplas: 0.01 } });
+    m.llm.mockReset().mockResolvedValue({ result: { text: JSON.stringify({ oportunidades: [{ ...oportunidade, pergunta: "Como funciona o suporte?", citacao: fala }] }) } });
+    m.faqsLiterais.mockResolvedValue([{ chunk_id: "fonte", fonte_id: "f", versao_id: "v", faq_id: "faq", nome: "Suporte", pergunta: "Como funciona o suporte?", resposta: "De segunda a sexta, das 8h às 18h.", similaridade: 0 }]);
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_detectar_oportunidade");
+    expect(m.embed).toHaveBeenCalledTimes(1);
+    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    expect(insert?.[1][10]).toBe("pronta");
+    expect(JSON.parse(insert?.[1][11]).geracao_ms).toBeUndefined();
+    expect(JSON.parse(insert?.[1][7]).resposta).toBe("De segunda a sexta, das 8h às 18h.");
   });
   it("JEV resolve fala clara e a busca começa enquanto ele ainda classifica", async () => {
     m.estadoJev.mockResolvedValue("decidindo");

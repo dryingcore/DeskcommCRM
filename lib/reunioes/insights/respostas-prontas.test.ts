@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn() }));
-import { escolherRespostaPronta, type FaqRecuperada } from "./respostas-prontas";
+import { escolherRespostaPronta, escolherRespostaLiteral, perguntasLexicalmenteIguais, recuperarFaqsParaCorrespondencia, type FaqRecuperada } from "./respostas-prontas";
+import { query } from "@/lib/db";
 import { CENARIOS_INSIGHTS } from "@/tests/fixtures/reunioes-insights-cenarios";
 
 const faq: FaqRecuperada = {
@@ -15,6 +16,31 @@ const faq: FaqRecuperada = {
   similaridade: 0.96,
 };
 describe("FAQ elegível para resposta direta", () => {
+  it("remove somente palavras de apoio sem depender do score vetorial", () => {
+    const suporte = { ...faq, pergunta: "Como funciona o suporte?", similaridade: 0.42 };
+    expect(escolherRespostaLiteral("Como que funciona o suporte de vocês?", [suporte], [])).toBe(suporte);
+    expect(perguntasLexicalmenteIguais("Como que funciona o suporte de vocês?", suporte.pergunta)).toBe(true);
+  });
+  it.each(["Como funciona o suporte VIP?", "Como funciona o suporte 24 horas?", "Não quero suporte", "Como funciona o suporte sem telefone?"])("qualificador continua exigindo elaboração: %s", (fala) => {
+    expect(escolherRespostaLiteral(fala, [{ ...faq, pergunta: "Como funciona o suporte?" }], [])).toBeNull();
+  });
+  it("objeção sem nome só corresponde quando há referência conhecida ao plano da FAQ", () => {
+    const plano = { ...faq, pergunta: "Achei o Plano Profissional caro." };
+    expect(escolherRespostaLiteral("Achei o plano caro", [plano], [])).toBeNull();
+    expect(escolherRespostaLiteral("Achei o plano caro", [plano], [], ["profissional"])).toBe(plano);
+    expect(escolherRespostaLiteral("Achei o plano caro", [plano], [], ["empresa"])).toBeNull();
+  });
+  it("colisões lexicais, feedback incorreto e mudança de moeda bloqueiam a cópia", () => {
+    const suporte = { ...faq, pergunta: "Como funciona o suporte?" };
+    expect(escolherRespostaLiteral(suporte.pergunta, [suporte, { ...suporte, faq_id: "outro", pergunta: "Como que funciona o suporte de vocês?", resposta: "Outra condição" }], [])).toBeNull();
+    expect(escolherRespostaLiteral(suporte.pergunta, [suporte], [suporte.faq_id])).toBeNull();
+    expect(escolherRespostaLiteral("O preço é € 10?", [{ ...faq, pergunta: "O preço é $ 10?" }], [])).toBeNull();
+    expect(perguntasLexicalmenteIguais("Trocar do plano Pro para Básico", "Trocar do plano Básico para Pro")).toBe(false);
+  });
+  it("mais de 500 trechos não vira uma amostra declarada como conjunto completo", async () => {
+    vi.mocked(query).mockResolvedValueOnce(Array.from({ length: 501 }, (_, n) => ({ id: String(n) })));
+    expect(await recuperarFaqsParaCorrespondencia("org", ["fonte"])).toEqual([]);
+  });
   it.each(CENARIOS_INSIGHTS)("cenário $id: $fala", (c) => {
     expect(
       Boolean(

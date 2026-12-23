@@ -29,11 +29,12 @@ import {
   estadoClassificacaoReuniao,
   registrarConcordanciaReuniao,
 } from "@/lib/ai/decisao/reunioes";
-import { escolherRespostaPronta, recuperarFaqs, fonteDaFaq } from "./respostas-prontas";
+import { escolherRespostaPronta, escolherRespostaLiteral, perguntasLexicalmenteIguais, recuperarFaqs, recuperarFaqsParaCorrespondencia, fonteDaFaq } from "./respostas-prontas";
 import {
   lerReferenciasAssunto,
   referenciasDaFala,
   guardarReferenciasAssunto,
+  temMencaoDePlano,
 } from "./contexto-assunto";
 import { transacaoContato } from "./contato";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -369,6 +370,7 @@ async function processar(j: Trabalho): Promise<void> {
     let motivoReserva = "desligada";
     let permitirPronta = estadoClassificacao === "desligada";
     let oportunidades: z.infer<typeof deteccaoSchema>["oportunidades"] | null = null;
+    let confirmadaPelaIa = false;
     const detectar = async () => {
       const deteccao = await medir("deteccao_ms", () =>
         runModelCall(pool, llm, {
@@ -451,6 +453,7 @@ async function processar(j: Trabalho): Promise<void> {
     } else motivoReserva = curto.cabe ? "desligada" : "contexto_excedido";
     if (oportunidades === null) {
       oportunidades = await (reservaAntecipada ?? detectar());
+      confirmadaPelaIa = oportunidades.length === 1;
       if (estadoClassificacao !== "desligada" && curto.cabe)
         await registrarConcordanciaReuniao(
           pool,
@@ -462,6 +465,11 @@ async function processar(j: Trabalho): Promise<void> {
               ? oportunidades[0]!.tipo
               : "multipla",
         );
+    }
+    // A reescrita meramente gramatical não exige outro embedding nem outra busca.
+    if (oportunidades.length === 1 && perguntasLexicalmenteIguais(texto, oportunidades[0]!.pergunta)) {
+      const antecipada = consultaAntecipada.get(texto);
+      if (antecipada) consultaAntecipada.set(oportunidades[0]!.pergunta, antecipada);
     }
     // Ao atingir o teto do classificador ou cortar a fala, não há prova de
     // cobertura completa. Os próximos pedidos continuam disponíveis.
@@ -520,6 +528,9 @@ async function processar(j: Trabalho): Promise<void> {
       });
       let chamada: string | null = null;
       let origem: "pronta" | "gerada" | null = null;
+      const literais = cfg.respostas_prontas && acervo && curto.cabe && oportunidades.length === 1 && (confirmadaPelaIa || permitirPronta)
+        ? await medir("fontes_ms", () => recuperarFaqsParaCorrespondencia(j.organization_id, acervo.ids)).catch(() => [])
+        : [];
       const candidatas =
         cfg.respostas_prontas && acervo
           ? await recuperarFaqs(
@@ -535,9 +546,9 @@ async function processar(j: Trabalho): Promise<void> {
           : [];
       const mencaoRecente = [...curto.contexto, { id: j.trecho_id, nome: "", texto }]
         .reverse()
-        .find((c) => /\bplano\s+[a-z0-9]+\b/.test(normalizarPergunta(c.texto)));
+        .find((c) => temMencaoDePlano(c.texto));
       const novasReferencias = mencaoRecente?.id
-        ? referenciasDaFala(mencaoRecente.texto, candidatas, mencaoRecente.id)
+        ? referenciasDaFala(mencaoRecente.texto, literais.length ? literais : candidatas, mencaoRecente.id)
         : [];
       // Uma mudança/correção sem referência inequívoca desfaz a anterior.
       const contextoCorrigido =
@@ -552,18 +563,18 @@ async function processar(j: Trabalho): Promise<void> {
         : contextoCorrigido || /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto)
           ? []
           : referencias;
-      const pronta =
-        cfg.respostas_prontas && permitirPronta && oportunidades.length === 1 && !contextoCorrigido
-          ? escolherRespostaPronta(
-              texto,
-              candidatas,
-              [
-                ...faqsIncorretas.map((f) => f.faq_id),
-                ...anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
-              ],
-              referenciasAtuais.map((r) => r.nome),
-            )
-          : null;
+      const bloqueadas = [
+        ...faqsIncorretas.map((f) => f.faq_id),
+        ...anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
+      ];
+      let pronta: ReturnType<typeof escolherRespostaPronta> = null;
+      if (cfg.respostas_prontas && oportunidades.length === 1 && !contextoCorrigido) {
+        const nomes = referenciasAtuais.map((r) => r.nome);
+        if (confirmadaPelaIa || permitirPronta)
+          pronta = escolherRespostaLiteral(texto, literais, bloqueadas, nomes);
+        if (!pronta && permitirPronta)
+          pronta = escolherRespostaPronta(texto, candidatas, bloqueadas, nomes);
+      }
       const motivoOportunidade =
         cfg.respostas_prontas && !pronta && motivoReserva === "classificada"
           ? "faq_sem_correspondencia"

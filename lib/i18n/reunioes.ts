@@ -1,4 +1,16 @@
 export const TEXTOS_REUNIOES = {
+  "A IA de linguagem confirmou a intenção porque a confiança do classificador ficou abaixo do corte.": {
+    es: "La IA de lenguaje confirmó la intención porque la confianza del clasificador quedó por debajo del umbral.",
+    en: "Language AI confirmed the intent because classifier confidence was below the threshold.",
+  },
+  "A IA de linguagem confirmou o contexto porque o classificador sinalizou ambiguidade.": {
+    es: "La IA de lenguaje confirmó el contexto porque el clasificador indicó ambigüedad.",
+    en: "Language AI confirmed context because the classifier flagged ambiguity.",
+  },
+  "A IA de linguagem separou os pedidos porque o classificador sinalizou mais de uma oportunidade.": {
+    es: "La IA de lenguaje separó las solicitudes porque el clasificador indicó más de una oportunidad.",
+    en: "Language AI separated the requests because the classifier flagged multiple opportunities.",
+  },
   "Para ativar esta tarefa, autorize o uso do contexto da conversa no cartão do Jev.": {
     es: "Para activar esta tarea, autoriza el uso del contexto de la conversación en la tarjeta de Jev.",
     en: "To activate this task, authorize conversation context in the Jev card.",

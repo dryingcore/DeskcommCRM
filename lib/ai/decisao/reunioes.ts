@@ -175,7 +175,7 @@ export async function classificarReuniao(
       ? "classificada"
       : estado === "observando"
         ? "observando"
-        : "incerta",
+        : confianca < 0.95 ? "baixa_confianca" : ambiguo > 0.05 ? "referencia_ambigua" : "multiplas_oportunidades",
   };
 }
 

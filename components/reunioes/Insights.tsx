@@ -277,6 +277,9 @@ function TemposInsight({ insight }: { insight: Insight }) {
   const t = useT();
   const motivos: Record<string, string> = {
     incerta: t("A IA de linguagem foi usada porque a classificação exigiu confirmação."),
+    baixa_confianca: t("A IA de linguagem confirmou a intenção porque a confiança do classificador ficou abaixo do corte."),
+    referencia_ambigua: t("A IA de linguagem confirmou o contexto porque o classificador sinalizou ambiguidade."),
+    multiplas_oportunidades: t("A IA de linguagem separou os pedidos porque o classificador sinalizou mais de uma oportunidade."),
     contexto_excedido: t("A fala exigiu mais contexto para ser analisada."),
     fala_extensa: t("A fala exigiu mais contexto para ser analisada."),
     consulta_web: t("A IA de linguagem preparou a consulta web autorizada."),

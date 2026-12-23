@@ -79,4 +79,8 @@ describe("JEV identifica oportunidades sem gerar texto", () => {
       tetoMs: 1500,
     });
   });
+  it.each([[0.01, 0.01, 0.92, "baixa_confianca"], [0.3, 0.01, 0.99, "referencia_ambigua"], [0.01, 0.3, 0.99, "multiplas_oportunidades"]] as const)("distingue o motivo de reserva: %s/%s/%s", async (a, b, c, motivo) => {
+    m.decidir.mockResolvedValue(resultado(a, b, c));
+    expect((await classificarReuniao(pool, entrada)).motivo).toBe(motivo);
+  });
 });

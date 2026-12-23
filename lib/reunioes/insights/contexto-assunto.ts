@@ -40,6 +40,12 @@ export async function lerReferenciasAssunto(
     : [];
 }
 
+const DESCRICOES_DE_PLANO = new Set("que esta esse essa isso mais outro mensal anual para caro barato atual mesmo anterior melhor pior ideal".split(" "));
+export function temMencaoDePlano(texto: string): boolean {
+  const nome = [...normalizarPergunta(texto).matchAll(/\bplano\s+([a-z0-9_-]{2,40})\b/g)].at(-1)?.[1];
+  return !!nome && !DESCRICOES_DE_PLANO.has(nome);
+}
+
 /** Guarda apenas nomes de plano que aparecem literalmente na fala e na FAQ. */
 export function referenciasDaFala(
   texto: string,
@@ -50,7 +56,7 @@ export function referenciasDaFala(
   if (/\b(nao|sem|exceto|mas|corrigindo|alias|outro|ou)\b/.test(fala)) return [];
   const nomes = [...fala.matchAll(/\bplano\s+([a-z0-9_-]{2,40})\b/g)].map((m) => m[1]!);
   const ultima = nomes.at(-1);
-  if (!ultima || /^(que|esta|esse|isso|mais|outro|mensal|anual|para)$/.test(ultima)) return [];
+  if (!ultima || DESCRICOES_DE_PLANO.has(ultima)) return [];
   const fonte = faqs.find((f) => normalizarPergunta(f.pergunta).includes(`plano ${ultima}`));
   return fonte
     ? [{ nome: ultima, fonte_id: fonte.fonte_id, versao_id: fonte.versao_id, trecho_id: trecho }]
