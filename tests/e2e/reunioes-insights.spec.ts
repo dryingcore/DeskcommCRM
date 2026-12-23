@@ -553,7 +553,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       path: testInfo.outputPath("insights-resposta-pronta.png"),
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    await cartao.scrollIntoViewIfNeeded();
+    await tempos.scrollIntoViewIfNeeded();
     const caixa = await dialog.boundingBox();
     expect(caixa!.width).toBeLessThanOrEqual(390);
     await expect(cartao.getByRole("button", { name: "Foi útil", exact: true })).toBeVisible();
@@ -562,6 +562,10 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(await tempos.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBe(
       11,
     );
+    const area = await dialog.locator('[aria-label="Insights da reunião"]').boundingBox();
+    const faixa = await tempos.boundingBox();
+    expect(faixa!.y).toBeGreaterThanOrEqual(area!.y);
+    expect(faixa!.y + faixa!.height).toBeLessThanOrEqual(area!.y + area!.height);
     await page.screenshot({
       animations: "disabled",
       path: testInfo.outputPath("insights-celular.png"),
