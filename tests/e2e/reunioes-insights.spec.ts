@@ -432,6 +432,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       chave: randomUUID(),
       modo: "manual",
       estado: "processando",
+      concessao: randomUUID(),
       etapa: "consultando",
     });
     expect(j.error).toBeNull();
