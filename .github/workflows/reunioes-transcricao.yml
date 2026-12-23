@@ -57,7 +57,7 @@ jobs:
         # O kit consulta a release do projeto pai quando o fork não tem release.
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm test:db tests/invariants/reunioes-insights-recorte.test.ts tests/invariants/reunioes-insights-concorrencia.test.ts tests/invariants/reunioes-insights.test.ts tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/reunioes-atualizacao-fork.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
+        run: pnpm test:db tests/invariants/reguas-de-data-veem-o-date-do-driver.test.ts tests/invariants/reunioes-insights-recorte.test.ts tests/invariants/reunioes-insights-concorrencia.test.ts tests/invariants/reunioes-insights.test.ts tests/invariants/reunioes-transcricao.test.ts tests/invariants/reunioes-modulo.test.ts tests/invariants/reunioes-atualizacao-fork.test.ts tests/invariants/adr-0002-d8-varreduras-com-os-modulos-instalados.test.ts tests/invariants/adr-0002-d8-secoes-de-modulo-na-cascata.test.ts
       - name: Tipos
         # Mesmo orçamento do typecheck canônico em ci.yml; o projeto completo
         # passou de 8 GB. Este limite é exclusivo do runner remoto.
