@@ -368,6 +368,7 @@ async function processar(j: Trabalho): Promise<void> {
       if (preliminar.status === "rejected") consultaAntecipada.delete(texto);
       motivoReserva = veredito.status === "fulfilled" ? veredito.value.motivo : "indisponivel";
       const decisao = veredito.status === "fulfilled" ? veredito.value.decisao : null;
+      if (decisao?.utilizavel && cfg.web !== "desligada") motivoReserva = "consulta_web";
       if (decisao?.utilizavel && cfg.web === "desligada") {
         oportunidades =
           decisao.tipo === "nenhuma"
@@ -382,7 +383,7 @@ async function processar(j: Trabalho): Promise<void> {
                 },
               ];
         // O contrato da citação não pode ser estourado pelo caminho rápido.
-        if (texto.length > 500) oportunidades = null;
+        if (texto.length > 500) { oportunidades = null; motivoReserva = "fala_extensa"; }
       }
     } else motivoReserva = curto.cabe ? "desligada" : "contexto_excedido";
     if (oportunidades === null) {
@@ -473,6 +474,7 @@ async function processar(j: Trabalho): Promise<void> {
             referenciasAtuais.map((r) => r.nome),
           )
         : null;
+      const motivoOportunidade = cfg.respostas_prontas && !pronta && motivoReserva === "classificada" ? "faq_sem_correspondencia" : motivoReserva;
       if (pronta) {
         origem = "pronta";
         const fonte = fonteDaFaq(pronta);
@@ -572,7 +574,7 @@ async function processar(j: Trabalho): Promise<void> {
               chamada,
               origem,
               JSON.stringify(temposOportunidade),
-              motivoReserva,
+              motivoOportunidade,
             ],
           )
         ).rows;
