@@ -26,21 +26,19 @@ test("insights: religar JEV sai de pausada após autorizar contexto e persiste a
   const credencial = randomUUID();
   try {
     // Credencial sintética: este caso só configura, nunca chama um provedor.
-    const chave = await db
-      .from("ai_provider_credentials")
-      .insert({
-        id: credencial,
-        organization_id: seed.org_id,
-        provider: "typesafe",
-        label: "Decisor sintético da prova visual",
-        is_active: true,
-        validated_at: new Date().toISOString(),
-        api_key_encrypted: "nao-usar-e2e",
-        api_key_iv: "nao-usar-e2e",
-        api_key_tag: "nao-usar-e2e",
-        api_key_last4: "e2e!",
-        base_url: "http://127.0.0.1:9",
-      });
+    const chave = await db.from("ai_provider_credentials").insert({
+      id: credencial,
+      organization_id: seed.org_id,
+      provider: "typesafe",
+      label: "Decisor sintético da prova visual",
+      is_active: true,
+      validated_at: new Date().toISOString(),
+      api_key_encrypted: "nao-usar-e2e",
+      api_key_iv: "nao-usar-e2e",
+      api_key_tag: "nao-usar-e2e",
+      api_key_last4: "e2e!",
+      base_url: "http://127.0.0.1:9",
+    });
     expect(chave.error).toBeNull();
     const configurado = await db
       .from("organizations")
@@ -494,7 +492,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     await expect(tempos).toContainText("Identificação1,2 s");
     await expect(tempos).toContainText("Busca800 ms");
     await expect(tempos).toContainText("Geração2,3 s");
-    await expect(tempos).toContainText("Total5,2 s");
+    await expect(tempos).toContainText("Total sem transcrição5,2 s");
     const retrato = (await (await page.request.get(endpoint)).json()).data;
     expect(retrato.insights.find((item: { id: string }) => item.id === insight)?.tempos).toEqual({
       fila_ms: 650,
@@ -551,8 +549,9 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
         sessao_id: sessaoFaq,
         participante_id: participante,
         fluxo_id: randomUUID(),
-        inicio_em: agoraFaq,
-        fim_em: agoraFaq,
+        inicio_em: new Date(Date.parse(agoraFaq) - 1590).toISOString(),
+        fim_em: new Date(Date.parse(agoraFaq) - 590).toISOString(),
+        recebido_em: agoraFaq,
         texto: "Como que funciona o suporte de vocês?",
       })
       .select("id")
@@ -649,6 +648,13 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     );
     await expect(cartaoPronto.locator("dl")).toContainText("Busca antecipada700 ms");
     await expect(cartaoPronto.locator("dl")).toContainText("Correspondência350 ms");
+    await expect(cartaoPronto.locator("dl")).toContainText("Transcrição590 ms");
+    await expect(cartaoPronto.locator("dl")).toContainText("Total3,9 s");
+    const retratoComTranscricao = (await (await page.request.get(endpoint)).json()).data;
+    expect(
+      retratoComTranscricao.insights.find((item: { id: string }) => item.id === insightPronto)
+        ?.transcricao_ms,
+    ).toBe(590);
     await expect
       .poll(async () => {
         const m = await db

@@ -13,6 +13,7 @@ import {
 } from "./contratos";
 import { urlPublica } from "./regras";
 import { bloquearContatoReuniao, transacaoContato } from "./contato";
+import { estimarTempoTranscricao } from "./tempos";
 
 export async function acessoInsights(a: AcessoReuniao, configurar = false, escrever = false) {
   if (!a.usuarioId) throw new ErroReuniao("forbidden", "Insights são privados da equipe.", 403);
@@ -36,9 +37,9 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
   const c = await lerConfiguracao(a.orgId, a.reuniaoId);
   const [insights, trabalhos, documentos, participantes, fontes, pesquisa, limite, agentes] =
     await Promise.all([
-      query<Insight>(
+      query<Insight & { fala_finalizada_em: string | Date | null }>(
         `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,i.origem,i.tempos_oportunidade,i.motivo_reserva,
-        t.recebido_em as texto_recebido_em,i.criada_em as publicada_em,e.recebimento_ate_tela_ms,e.incerteza_ms,p.nome as participante_nome,f.valor as feedback,j.tempos from public.reunioes_insights i
+        t.recebido_em as texto_recebido_em,t.fim_em as fala_finalizada_em,i.criada_em as publicada_em,e.recebimento_ate_tela_ms,e.incerteza_ms,p.nome as participante_nome,f.valor as feedback,j.tempos from public.reunioes_insights i
       join public.reunioes_insights_trabalhos j on j.organization_id=i.organization_id and j.reuniao_id=i.reuniao_id and j.id=i.trabalho_id
       join public.reunioes_participantes p on p.organization_id=j.organization_id and p.reuniao_id=j.reuniao_id and p.id=j.participante_id
       left join public.reunioes_transcricao_trechos t on t.organization_id=j.organization_id and t.reuniao_id=j.reuniao_id and t.id=j.trecho_id
@@ -89,7 +90,10 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
     ...c,
     pode_configurar: podeEncerrar(r, a),
     pode_conectar_pesquisa: a.administra,
-    insights,
+    insights: insights.map(({ fala_finalizada_em, ...insight }) => ({
+      ...insight,
+      transcricao_ms: estimarTempoTranscricao(fala_finalizada_em, insight.texto_recebido_em),
+    })),
     trabalhos,
     documentos,
     participantes,

@@ -106,12 +106,34 @@ export const TEXTOS_REUNIOES = {
   Validação: { es: "Validación", en: "Validation" },
   Publicação: { es: "Publicación", en: "Publication" },
   "Até a tela": { es: "Hasta la pantalla", en: "To screen" },
+  "Total sem transcrição": { es: "Total sin transcripción", en: "Total without transcription" },
+  "Texto até a tela": { es: "Del texto a la pantalla", en: "Text to screen" },
+  "Transcrição estima o intervalo do fim do áudio enviado pelo worker até o texto final recebido. Total e Até a tela incluem essa estimativa quando disponível. A incerteza indicada mede apenas a rede até a tela.":
+    {
+      es: "Transcripción estima el intervalo desde el final del audio enviado por el worker hasta el texto final recibido. Total y Hasta la pantalla incluyen esta estimación cuando está disponible. La incertidumbre indicada mide solo la red hasta la pantalla.",
+      en: "Transcription estimates the interval from the end of audio sent by the worker to receipt of the final text. Total and To screen include this estimate when available. The stated uncertainty measures only the network to the screen.",
+    },
   JEV: { es: "JEV", en: "JEV" },
-  "Não foi possível confirmar a resposta pronta para esta pergunta; a IA elaborou a sugestão.": { es: "No se pudo confirmar la respuesta preparada para esta pregunta; la IA elaboró la sugerencia.", en: "The prepared answer could not be confirmed for this question; AI drafted the suggestion." },
-  "Há respostas prontas conflitantes; a IA consultou os materiais para elaborar a sugestão.": { es: "Hay respuestas preparadas contradictorias; la IA consultó los materiales para elaborar la sugerencia.", en: "Prepared answers conflict; AI consulted the materials to draft the suggestion." },
-  "A resposta pronta não atende às condições da pergunta; a IA elaborou a sugestão.": { es: "La respuesta preparada no cumple las condiciones de la pregunta; la IA elaboró la sugerencia.", en: "The prepared answer does not meet the question’s conditions; AI drafted the suggestion." },
-  "A resposta pronta está incompleta; a IA elaborou a sugestão.": { es: "La respuesta preparada está incompleta; la IA elaboró la sugerencia.", en: "The prepared answer is incomplete; AI drafted the suggestion." },
-  "A resposta pronta foi marcada incorreta nesta reunião; a IA elaborou a sugestão.": { es: "La respuesta preparada se marcó como incorrecta en esta reunión; la IA elaboró la sugerencia.", en: "The prepared answer was marked incorrect in this meeting; AI drafted the suggestion." },
+  "Não foi possível confirmar a resposta pronta para esta pergunta; a IA elaborou a sugestão.": {
+    es: "No se pudo confirmar la respuesta preparada para esta pregunta; la IA elaboró la sugerencia.",
+    en: "The prepared answer could not be confirmed for this question; AI drafted the suggestion.",
+  },
+  "Há respostas prontas conflitantes; a IA consultou os materiais para elaborar a sugestão.": {
+    es: "Hay respuestas preparadas contradictorias; la IA consultó los materiales para elaborar la sugerencia.",
+    en: "Prepared answers conflict; AI consulted the materials to draft the suggestion.",
+  },
+  "A resposta pronta não atende às condições da pergunta; a IA elaborou a sugestão.": {
+    es: "La respuesta preparada no cumple las condiciones de la pregunta; la IA elaboró la sugerencia.",
+    en: "The prepared answer does not meet the question’s conditions; AI drafted the suggestion.",
+  },
+  "A resposta pronta está incompleta; a IA elaborou a sugestão.": {
+    es: "La respuesta preparada está incompleta; la IA elaboró la sugerencia.",
+    en: "The prepared answer is incomplete; AI drafted the suggestion.",
+  },
+  "A resposta pronta foi marcada incorreta nesta reunião; a IA elaborou a sugestão.": {
+    es: "La respuesta preparada se marcó como incorrecta en esta reunión; la IA elaboró la sugerencia.",
+    en: "The prepared answer was marked incorrect in this meeting; AI drafted the suggestion.",
+  },
   Correspondência: { es: "Correspondencia", en: "Matching" },
   Dispensada: { es: "Omitida", en: "Skipped" },
   "Resposta pronta do acervo": {
@@ -187,10 +209,10 @@ export const TEXTOS_REUNIOES = {
   Busca: { es: "Búsqueda", en: "Search" },
   Geração: { es: "Generación", en: "Generation" },
   Total: { es: "Total", en: "Total" },
-  "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.":
+  "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Etapas paralelas se sobrepõem.":
     {
-      es: "Tiempos compartidos por los insights del mismo análisis. Identificación mide la llamada a la IA; búsqueda incluye documentos y búsqueda web. Total incluye cola y procesamiento, sin el tiempo de transcripción.",
-      en: "Timings are shared by insights from the same analysis. Identification measures the AI call; search includes documents and web search. Total includes queueing and processing, excluding transcription time.",
+      es: "Tiempos compartidos por los insights del mismo análisis. Identificación mide la llamada a la IA; búsqueda incluye documentos y búsqueda web. Las etapas paralelas se superponen.",
+      en: "Timings are shared by insights from the same analysis. Identification measures the AI call; search includes documents and web search. Parallel stages overlap.",
     },
   "Prévia dos dispositivos": { es: "Vista previa de los dispositivos", en: "Device preview" },
   "Sua prévia": { es: "Tu vista previa", en: "Your preview" },

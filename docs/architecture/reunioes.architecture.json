@@ -408,7 +408,7 @@
       "id": "e30",
       "from": "insights-fila",
       "to": "insights-painel",
-      "label": "aviso privado sem texto; API revalida o retrato e mostra etapas"
+      "label": "aviso privado sem texto; API revalida o retrato e mostra etapas, transcrição estimada e total até a tela"
     }
   ]
 }

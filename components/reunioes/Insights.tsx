@@ -290,11 +290,19 @@ function TemposInsight({ insight }: { insight: Insight }) {
     fala_extensa: t("A fala exigiu mais contexto para ser analisada."),
     consulta_web: t("A IA de linguagem preparou a consulta web autorizada."),
     faq_sem_correspondencia: t("Não havia resposta pronta adequada; a IA elaborou a sugestão."),
-    faq_semantica_incerta: t("Não foi possível confirmar a resposta pronta para esta pergunta; a IA elaborou a sugestão."),
-    faq_conflitante: t("Há respostas prontas conflitantes; a IA consultou os materiais para elaborar a sugestão."),
-    faq_condicao_incompativel: t("A resposta pronta não atende às condições da pergunta; a IA elaborou a sugestão."),
+    faq_semantica_incerta: t(
+      "Não foi possível confirmar a resposta pronta para esta pergunta; a IA elaborou a sugestão.",
+    ),
+    faq_conflitante: t(
+      "Há respostas prontas conflitantes; a IA consultou os materiais para elaborar a sugestão.",
+    ),
+    faq_condicao_incompativel: t(
+      "A resposta pronta não atende às condições da pergunta; a IA elaborou a sugestão.",
+    ),
     faq_incompleta: t("A resposta pronta está incompleta; a IA elaborou a sugestão."),
-    faq_marcada_incorreta: t("A resposta pronta foi marcada incorreta nesta reunião; a IA elaborou a sugestão."),
+    faq_marcada_incorreta: t(
+      "A resposta pronta foi marcada incorreta nesta reunião; a IA elaborou a sugestão.",
+    ),
     faq_indisponivel: t(
       "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.",
     ),
@@ -308,8 +316,16 @@ function TemposInsight({ insight }: { insight: Insight }) {
     typeof valor === "number" && Number.isFinite(valor) && valor >= 0;
   const fila = tempos?.fila_ms;
   const processamento = tempos?.processamento_ms;
-  const total = valido(fila) && valido(processamento) ? fila + processamento : undefined;
+  const transcricao = valido(insight.transcricao_ms) ? insight.transcricao_ms : undefined;
+  const total =
+    valido(fila) && valido(processamento) ? fila + processamento + (transcricao ?? 0) : undefined;
+  const rotuloTotal = valido(transcricao) ? t("Total") : t("Total sem transcrição");
+  const rotuloTela = valido(transcricao) ? t("Até a tela") : t("Texto até a tela");
+  const ateTela = valido(insight.recebimento_ate_tela_ms)
+    ? insight.recebimento_ate_tela_ms + (transcricao ?? 0)
+    : undefined;
   const metricas = [
+    [t("Transcrição"), transcricao],
     [t("Fila"), fila],
     [t("Identificação"), tempos?.deteccao_ms],
     [t("JEV"), tempos?.jev_ms],
@@ -320,8 +336,8 @@ function TemposInsight({ insight }: { insight: Insight }) {
     [t("Geração"), tempos?.geracao_ms],
     [t("Validação"), tempos?.validacao_ms],
     [t("Publicação"), tempos?.persistencia_ms],
-    [t("Total"), total],
-    [t("Até a tela"), insight.recebimento_ate_tela_ms],
+    [rotuloTotal, total],
+    [rotuloTela, ateTela],
   ] as const;
   if (!metricas.some(([, valor]) => valido(valor)))
     return (
@@ -336,8 +352,13 @@ function TemposInsight({ insight }: { insight: Insight }) {
               "Tempos desta oportunidade. Etapas paralelas se sobrepõem; o total mede o relógio, sem somar essas durações.",
             )
           : t(
-              "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.",
-            )) + (motivo ? ` ${motivo}` : "")
+              "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Etapas paralelas se sobrepõem.",
+            )) +
+        " " +
+        t(
+          "Transcrição estima o intervalo do fim do áudio enviado pelo worker até o texto final recebido. Total e Até a tela incluem essa estimativa quando disponível. A incerteza indicada mede apenas a rede até a tela.",
+        ) +
+        (motivo ? ` ${motivo}` : "")
       }
       className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground tabular-nums"
     >
@@ -345,12 +366,19 @@ function TemposInsight({ insight }: { insight: Insight }) {
         .filter(
           ([rotulo, valor]) =>
             valido(valor) ||
-            [t("Fila"), t("Identificação"), t("Busca"), t("Geração"), t("Total")].includes(rotulo),
+            [
+              t("Transcrição"),
+              t("Fila"),
+              t("Identificação"),
+              t("Busca"),
+              t("Geração"),
+              rotuloTotal,
+            ].includes(rotulo),
         )
         .map(([rotulo, valor]) => (
           <div key={rotulo} className="flex gap-1 whitespace-nowrap">
             <dt>{rotulo}</dt>
-            <dd className={rotulo === t("Total") ? "font-medium" : undefined}>
+            <dd className={rotulo === rotuloTotal ? "font-medium" : undefined}>
               {rotulo === t("Geração") && insight.origem === "pronta"
                 ? t("Dispensada")
                 : valido(valor)
@@ -358,7 +386,7 @@ function TemposInsight({ insight }: { insight: Insight }) {
                     ? `${Math.round(valor)} ms`
                     : `${(valor / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
                   : "—"}
-              {rotulo === t("Até a tela") && valido(insight.incerteza_ms)
+              {rotulo === rotuloTela && valido(insight.incerteza_ms)
                 ? ` ±${insight.incerteza_ms} ms`
                 : ""}
             </dd>

@@ -142,7 +142,10 @@ export interface Insight {
   tempos_oportunidade?: Record<string, number> | null;
   motivo_reserva?: string | null;
   texto_recebido_em?: string | null;
+  /** Estimativa do fim do áudio até o texto final persistido; null não significa zero. */
+  transcricao_ms?: number | null;
   publicada_em?: string | null;
+  /** Mantém a régua histórica: recebimento do texto até a tela, sem transcrição. */
   recebimento_ate_tela_ms?: number | null;
   incerteza_ms?: number | null;
 }

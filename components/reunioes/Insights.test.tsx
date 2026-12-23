@@ -137,7 +137,7 @@ describe("painel de insights no padrão da reunião", () => {
     expect(tempos.getByText("800 ms")).toBeVisible();
     expect(tempos.getByText("Geração")).toBeVisible();
     expect(tempos.getByText(/^2[.,]3 s$/)).toBeVisible();
-    expect(tempos.getByText("Total")).toBeVisible();
+    expect(tempos.getByText("Total sem transcrição")).toBeVisible();
     expect(tempos.getByText(/^5[.,]2 s$/)).toBeVisible();
     const prazo = within(
       screen.getByRole("article", { name: "Insight: Qual o prazo de entrega?" }),
@@ -162,9 +162,68 @@ describe("painel de insights no padrão da reunião", () => {
       />,
     );
     expect(screen.getByText("0 ms")).toBeVisible();
-    expect(screen.getAllByText("—")).toHaveLength(4);
+    expect(screen.getAllByText("—")).toHaveLength(5);
     expect(screen.queryByText(/NaN|Infinity|-1 ms/)).not.toBeInTheDocument();
   });
+  it("inclui a transcrição uma única vez no total e na chegada à tela", () => {
+    render(
+      <PainelInsights
+        base="/r"
+        estado={estado({
+          ...dados,
+          insights: [
+            {
+              ...dados.insights[0]!,
+              transcricao_ms: 600,
+              recebimento_ate_tela_ms: 5550,
+              incerteza_ms: 25,
+              tempos_oportunidade: {
+                fila_ms: 650,
+                processamento_ms: 4500,
+                // Etapas sobrepostas não são somadas novamente ao total.
+                busca_antecipada_ms: 2000,
+                fontes_ms: 2000,
+              },
+            },
+          ],
+        })}
+      />,
+    );
+    const metricas = screen.getByLabelText("Tempos da análise");
+    expect(metricas).toHaveTextContent("Transcrição600 ms");
+    expect(metricas).toHaveTextContent(/Total5[.,]8 s/);
+    expect(metricas).toHaveTextContent(/Até a tela6[.,]2 s ±25 ms/);
+    expect(metricas).toHaveAttribute(
+      "title",
+      expect.stringContaining("fim do áudio enviado pelo worker"),
+    );
+  });
+  it.each([undefined, null, -1, NaN, Infinity])(
+    "identifica o total parcial quando falta uma medição válida da transcrição: %s",
+    (transcricao) => {
+      render(
+        <PainelInsights
+          base="/r"
+          estado={estado({
+            ...dados,
+            insights: [
+              {
+                ...dados.insights[0]!,
+                transcricao_ms: transcricao,
+                recebimento_ate_tela_ms: 900,
+                tempos: { fila_ms: 100, processamento_ms: 700 },
+              },
+            ],
+          })}
+        />,
+      );
+      const metricas = screen.getByLabelText("Tempos da análise");
+      expect(metricas).toHaveTextContent("Transcrição—");
+      expect(metricas).toHaveTextContent("Total sem transcrição800 ms");
+      expect(metricas).toHaveTextContent("Texto até a tela900 ms");
+      expect(metricas).not.toHaveTextContent(/NaN|Infinity|-1 ms/);
+    },
+  );
   it("preserva cartões antigos sem métricas e informa a ausência", () => {
     render(<PainelInsights estado={estado()} base="/r" />);
     expect(screen.getByText("Tempos não registrados")).toBeVisible();
