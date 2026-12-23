@@ -230,6 +230,35 @@ describe("painel de insights no padrão da reunião", () => {
     expect(screen.getByText("Vamos comparar o que está incluído.")).toBeVisible();
     expect(screen.queryByRole("definition")).not.toBeInTheDocument();
   });
+  it.each(["gerada", "pronta"] as const)(
+    "mostra a chamada combinada sem inventar identificação ou geração separadas: %s",
+    (origem) => {
+      render(
+        <PainelInsights
+          base="/r"
+          estado={estado({
+            ...dados,
+            insights: [
+              {
+                ...dados.insights[0]!,
+                origem,
+                tempos_oportunidade: {
+                  fila_ms: 100,
+                  analise_resposta_ms: 2200,
+                  processamento_ms: 2500,
+                },
+              },
+            ],
+          })}
+        />,
+      );
+      const metricas = screen.getByLabelText("Tempos da análise");
+      expect(metricas).toHaveTextContent(/Análise e resposta2[.,]2 s/);
+      expect(metricas).not.toHaveTextContent("Identificação—");
+      expect(metricas).not.toHaveTextContent("Geração—");
+      expect(metricas).not.toHaveTextContent("Dispensada");
+    },
+  );
   it("delimita a objeção, resposta, próximo passo e fonte verificável", () => {
     render(<PainelInsights estado={estado()} base="/api/v1/reunioes/r" />);
     expect(

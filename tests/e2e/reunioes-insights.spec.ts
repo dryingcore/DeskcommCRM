@@ -522,6 +522,33 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       .eq("insight_id", insight);
     expect(feedback.error).toBeNull();
     expect(feedback.data?.[0]?.valor).toBe("incorreto");
+    const temposUnificados = {
+      fila_ms: 100,
+      analise_resposta_ms: 2200,
+      fontes_ms: 100,
+      processamento_ms: 2500,
+    };
+    expect(
+      (
+        await db
+          .from("reunioes_insights")
+          .update({ origem: "gerada", tempos_oportunidade: temposUnificados })
+          .eq("organization_id", seed.org_id)
+          .eq("id", insight)
+      ).error,
+    ).toBeNull();
+    await expect(tempos).toContainText("Análise e resposta2,2 s", { timeout: 20_000 });
+    await expect(tempos).not.toContainText("Identificação");
+    await expect(tempos).not.toContainText("Geração");
+    const retratoUnificado = (await (await page.request.get(endpoint)).json()).data;
+    expect(
+      retratoUnificado.insights.find((item: { id: string }) => item.id === insight)
+        ?.tempos_oportunidade,
+    ).toEqual(temposUnificados);
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath("insights-analise-unificada.png"),
+    });
     const insightPronto = randomUUID();
     const sessaoFaq = randomUUID(),
       trabalhoFaq = randomUUID();

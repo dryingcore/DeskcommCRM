@@ -122,7 +122,7 @@
       "col": 4,
       "type": "backend",
       "label": "Processador de insights",
-      "sublabel": "âncora causal; duas vagas globais, paralelismo entre perguntas independentes e publicação atômica"
+      "sublabel": "âncora causal sem espera fixa; duas vagas globais, paralelismo entre perguntas independentes e publicação atômica"
     },
     {
       "id": "insights-contexto",
@@ -154,7 +154,7 @@
       "col": 6,
       "type": "external",
       "label": "IA e pesquisa cloud",
-      "sublabel": "runModelCall por empresa; pesquisa opcional"
+      "sublabel": "runModelCall por empresa; reserva curta sem web identifica e responde numa chamada; pesquisa opcional"
     },
     {
       "id": "insights-painel",
@@ -162,7 +162,7 @@
       "col": 7,
       "type": "frontend",
       "label": "Painel Insights",
-      "sublabel": "origem pronta/gerada, tempos da oportunidade, exibição com incerteza, fontes e feedback privados"
+      "sublabel": "origem pronta/gerada, análise e resposta combinadas, tempos, exibição com incerteza, fontes e feedback privados"
     },
     {
       "id": "insights-privacidade",

@@ -116,6 +116,19 @@ const oportunidade = {
   pesquisar_web: false,
   consulta_web: "",
 };
+const sugestao = {
+  resposta: "O prazo é de três dias.",
+  fundamento: "Política de entrega",
+  proxima_pergunta: "Atende à sua necessidade?",
+  fontes_ids: ["fonte"],
+  sustentada: true,
+};
+function resultadoUnificado(itens = [{ ...oportunidade, resposta: sugestao }]) {
+  return {
+    result: { text: JSON.stringify({ oportunidades: itens }) },
+    callId: "chamada-unificada",
+  };
+}
 beforeEach(() => {
   vi.clearAllMocks();
   m.llm.mockReset();
@@ -213,23 +226,13 @@ beforeEach(() => {
   m.base.mockResolvedValue({
     trechos: [{ chunk_id: "fonte", source_name: "Política", content: "Entrega em três dias." }],
   });
-  m.llm
-    .mockResolvedValueOnce({
-      result: { text: JSON.stringify({ oportunidades: [oportunidade] }) },
-      callId: null,
-    })
-    .mockResolvedValue({
-      result: {
-        text: JSON.stringify({
-          resposta: "O prazo é de três dias.",
-          fundamento: "Política de entrega",
-          proxima_pergunta: "Atende à sua necessidade?",
-          fontes_ids: ["fonte"],
-          sustentada: true,
-        }),
-      },
-      callId: null,
-    });
+  m.llm.mockImplementation(async (_pool, _llm, entrada) =>
+    entrada.system.includes("Identifique e responda")
+      ? resultadoUnificado()
+      : entrada.purpose === "reunioes_detectar_oportunidade"
+        ? { result: { text: JSON.stringify({ oportunidades: [oportunidade] }) }, callId: null }
+        : { result: { text: JSON.stringify(sugestao) }, callId: null },
+  );
 });
 describe("processamento durável de insights", () => {
   it("registra a versão da evidência também quando a IA elabora a resposta", async () => {
@@ -413,17 +416,20 @@ describe("processamento durável de insights", () => {
         multiplas: 0.01,
       },
     });
-    m.llm
-      .mockReset()
-      .mockResolvedValue({
-        result: {
-          text: JSON.stringify({
-            oportunidades: [
-              { ...oportunidade, pergunta: "Como funciona o suporte?", citacao: fala },
-            ],
-          }),
-        },
-      });
+    m.llm.mockReset().mockResolvedValue({
+      result: {
+        text: JSON.stringify({
+          oportunidades: [
+            {
+              ...oportunidade,
+              pergunta: "Como funciona o suporte?",
+              citacao: fala,
+              resposta: sugestao,
+            },
+          ],
+        }),
+      },
+    });
     m.faqsLiterais.mockResolvedValue([
       {
         chunk_id: "fonte",
@@ -438,7 +444,7 @@ describe("processamento durável de insights", () => {
     ]);
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).toHaveBeenCalledTimes(1);
-    expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_detectar_oportunidade");
+    expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_sugerir_resposta");
     expect(m.embed).toHaveBeenCalledTimes(1);
     const insert = m.query.mock.calls.find((c) =>
       c[0].includes("insert into public.reunioes_insights("),
@@ -477,11 +483,12 @@ describe("processamento durável de insights", () => {
     expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_sugerir_resposta");
     expect(m.embed).toHaveBeenCalledTimes(1);
   });
-  it("JEV indisponível mantém o classificador e a geração de reserva", async () => {
+  it("JEV indisponível identifica e elabora em uma única chamada de reserva", async () => {
     m.estadoJev.mockResolvedValue("decidindo");
     m.jev.mockResolvedValue({ decisao: null, motivo: "provedor_indisponivel" });
     await insightsReuniaoHandler.handle(evento);
-    expect(m.llm).toHaveBeenCalledTimes(2);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_sugerir_resposta");
   });
   it("mudança do acervo durante a análise impede publicar o cartão", async () => {
     m.config.mockResolvedValue({
@@ -721,10 +728,7 @@ describe("conferência semântica antes da identificação de reserva", () => {
     m.semantica.mockResolvedValue({ faq: null, motivo: "faq_condicao_incompativel" });
     await insightsReuniaoHandler.handle(evento);
     expect(m.semantica).toHaveBeenCalledTimes(1);
-    expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual([
-      "reunioes_detectar_oportunidade",
-      "reunioes_sugerir_resposta",
-    ]);
+    expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual(["reunioes_sugerir_resposta"]);
     const insert = m.query.mock.calls.find((c) =>
       c[0].includes("insert into public.reunioes_insights("),
     );
@@ -736,7 +740,7 @@ describe("conferência semântica antes da identificação de reserva", () => {
     preparar();
     m.semantica.mockRejectedValue(new Error("Falha sintética de conferência"));
     await insightsReuniaoHandler.handle(evento);
-    expect(m.llm).toHaveBeenCalledTimes(2);
+    expect(m.llm).toHaveBeenCalledTimes(1);
     const insert = m.query.mock.calls.find((c) =>
       c[0].includes("insert into public.reunioes_insights("),
     );
@@ -1004,7 +1008,7 @@ describe("latência sem perder autorização ou fundamento", () => {
     expect(fim?.[1][9]).toEqual(["1"]);
   });
 
-  it("a identificação de reserva começa enquanto a busca antecipada ainda aguarda", async () => {
+  it("a reserva unificada aguarda a evidência e usa apenas uma chamada de linguagem", async () => {
     m.config.mockResolvedValue({
       configuracao: {
         ...CONFIGURACAO_INSIGHTS,
@@ -1025,14 +1029,15 @@ describe("latência sem perder autorização ou fundamento", () => {
     );
     const andamento = insightsReuniaoHandler.handle(evento);
     try {
-      await vi.waitFor(() => expect(m.llm).toHaveBeenCalledTimes(1));
-      expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_detectar_oportunidade");
+      await vi.waitFor(() => expect(m.embed).toHaveBeenCalledTimes(1));
+      expect(m.llm).not.toHaveBeenCalled();
       expect(m.base).not.toHaveBeenCalled();
     } finally {
       liberar?.({ embedding: [0.1], model: "teste", promptTokens: 1 });
       await andamento;
     }
-    expect(m.llm).toHaveBeenCalledTimes(2);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_sugerir_resposta");
   });
 
   it("análise manual recém-solicitada não paga agrupamento", async () => {
@@ -1044,7 +1049,7 @@ describe("latência sem perder autorização ou fundamento", () => {
     expect((await insightsReuniaoHandler.handle(evento)).status).toBe("ok");
     expect(m.llm).toHaveBeenCalledTimes(2);
   });
-  it("automática aguarda só a janela de 650 ms", async () => {
+  it("automática recém-criada disputa a vaga sem esperar agrupamento", async () => {
     const normal = m.one.getMockImplementation()!;
     const criada = Date.now() - 100;
     m.one.mockImplementation(async (sql: string) => {
@@ -1053,9 +1058,10 @@ describe("latência sem perder autorização ou fundamento", () => {
         ? { ...row, modo: "automatico", criada_em: new Date(criada).toISOString() }
         : row;
     });
+    m.tomar.mockResolvedValue(null);
     const r = await insightsReuniaoHandler.handle(evento);
     expect(r.status).toBe("retry");
-    expect(new Date(r.retry_at!).getTime()).toBe(criada + 650);
+    expect(m.tomar).toHaveBeenCalledOnce();
     expect(m.llm).not.toHaveBeenCalled();
   });
   it("depois de 700 ms já processa e une apenas os trechos realmente analisados", async () => {
@@ -1162,4 +1168,224 @@ it("atingir três oportunidades não consome os pedidos seguintes da fala", asyn
   await insightsReuniaoHandler.handle(evento);
   const fim = m.query.mock.calls.find((c) => c[0].includes("with encerrado as"));
   expect(fim?.[1][9]).toEqual([]);
+});
+
+describe("reserva unificada sem duplicar chamadas cloud", () => {
+  function ativar(
+    fala = oportunidade.citacao,
+    contexto: Array<{ id: string; nome: string; texto: string }> = [],
+  ) {
+    m.estadoJev.mockResolvedValue("decidindo");
+    m.jev.mockResolvedValue({ decisao: null, motivo: "baixa_confianca" });
+    m.recorte.mockResolvedValue({
+      fala,
+      contexto,
+      cobertos: [],
+      ancora: {
+        id: "1",
+        inicio_em: "2026-12-23T17:00:00Z",
+        fim_em: "2026-12-23T17:00:01Z",
+      },
+    });
+  }
+  function insercoes() {
+    return m.query.mock.calls.filter((c) => c[0].includes("insert into public.reunioes_insights("));
+  }
+  it("uma pergunta reescrita reaproveita a busca e uma única chamada para identificar e responder", async () => {
+    const fala = "Em quanto tempo recebo o pedido?";
+    ativar(fala);
+    m.llm
+      .mockReset()
+      .mockResolvedValue(
+        resultadoUnificado([{ ...oportunidade, citacao: fala, resposta: sugestao }]),
+      );
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.embed).toHaveBeenCalledTimes(1);
+    expect(m.base).toHaveBeenCalledTimes(1);
+    expect(insercoes()).toHaveLength(1);
+    expect(insercoes()[0]?.[1][9]).toBe("chamada-unificada");
+    expect(JSON.parse(insercoes()[0]?.[1][11])).toMatchObject({
+      analise_resposta_ms: expect.any(Number),
+    });
+    expect(JSON.parse(insercoes()[0]?.[1][11]).deteccao_ms).toBeUndefined();
+    expect(JSON.parse(insercoes()[0]?.[1][11]).geracao_ms).toBeUndefined();
+  });
+  it("narração sem oportunidade não produz cartão nem segunda chamada", async () => {
+    ativar("Estou abrindo a tela da conta agora.");
+    m.llm.mockReset().mockResolvedValue(resultadoUnificado([]));
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(insercoes()).toHaveLength(0);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("ignorado"))).toBe(true);
+  });
+  it("citação inventada no segundo item não cancela o primeiro cartão válido", async () => {
+    ativar();
+    m.llm.mockReset().mockResolvedValue(
+      resultadoUnificado([
+        { ...oportunidade, resposta: sugestao },
+        {
+          ...oportunidade,
+          pergunta: "Como funciona o suporte?",
+          citacao: "Uma fala que nunca ocorreu",
+          resposta: { ...sugestao, fontes_ids: ["fonte-inventada"] },
+        },
+      ]),
+    );
+    await insightsReuniaoHandler.handle(evento);
+    expect(insercoes()).toHaveLength(1);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.log).not.toHaveBeenCalledWith("reunioes.insights_analise_falhou", expect.anything());
+  });
+  it("fonte inventada numa citação válida continua vetada", async () => {
+    ativar();
+    m.llm
+      .mockReset()
+      .mockResolvedValue(
+        resultadoUnificado([
+          { ...oportunidade, resposta: { ...sugestao, fontes_ids: ["fonte-inventada"] } },
+        ]),
+      );
+    await insightsReuniaoHandler.handle(evento);
+    expect(insercoes()).toHaveLength(0);
+    expect(m.liberar).toHaveBeenCalledTimes(1);
+  });
+  it("perder acesso durante a chamada unificada impede a publicação", async () => {
+    ativar();
+    const normal = m.one.getMockImplementation()!;
+    m.llm.mockReset().mockImplementation(async () => {
+      m.one.mockImplementation((sql: string) =>
+        sql.includes("as ok") ? { ok: false } : normal(sql),
+      );
+      return resultadoUnificado();
+    });
+    await insightsReuniaoHandler.handle(evento);
+    expect(insercoes()).toHaveLength(0);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("cancelado"))).toBe(true);
+  });
+  it("alterar o acervo durante a elaboração continua impedindo publicação", async () => {
+    ativar();
+    m.travar.mockResolvedValue(false);
+    await insightsReuniaoHandler.handle(evento);
+    expect(insercoes()).toHaveLength(0);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("acervo_alterado"))).toBe(true);
+  });
+  it("contexto completo longo conserva o fluxo separado sem truncar para habilitar a unificada", async () => {
+    ativar(
+      oportunidade.citacao,
+      Array.from({ length: 16 }, (_, n) => ({
+        id: String(n),
+        nome: "Lead",
+        texto: "Condições anteriores relevantes. ".repeat(100),
+      })),
+    );
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual([
+      "reunioes_detectar_oportunidade",
+      "reunioes_sugerir_resposta",
+    ]);
+    expect(JSON.parse(insercoes()[0]?.[1][11]).analise_resposta_ms).toBeUndefined();
+  });
+  it("pesquisa web continua usando o fluxo que classifica antes de pesquisar", async () => {
+    ativar();
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        web: "aberta",
+      },
+      revisao: 1,
+    });
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm.mock.calls.map((c) => c[2].purpose)).toEqual([
+      "reunioes_detectar_oportunidade",
+      "reunioes_sugerir_resposta",
+    ]);
+  });
+  it("múltiplas intenções indicadas pelo JEV conservam a publicação por oportunidade", async () => {
+    ativar();
+    m.jev.mockResolvedValue({
+      motivo: "multiplas_oportunidades",
+      decisao: { utilizavel: false, multiplas: 0.99 },
+    });
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_detectar_oportunidade");
+    expect(m.llm).toHaveBeenCalledTimes(2);
+  });
+  it("uma troca de plano corrige a referência antes do embedding e da elaboração", async () => {
+    const fala = "Quanto custa o Plano Profissional?";
+    ativar(fala, [{ id: "0", nome: "Lead", texto: "Quero o Plano Essencial." }]);
+    const nova = { nome: "profissional", fonte_id: "f", versao_id: "v", trecho_id: "1" };
+    m.lerRefs.mockResolvedValue([{ ...nova, nome: "essencial", trecho_id: "0" }]);
+    m.referenciasDaFala.mockReturnValue([nova]);
+    m.llm
+      .mockReset()
+      .mockResolvedValue(
+        resultadoUnificado([
+          { ...oportunidade, pergunta: fala, citacao: fala, resposta: sugestao },
+        ]),
+      );
+    await insightsReuniaoHandler.handle(evento);
+    const consulta = m.embed.mock.calls[0]?.[0];
+    expect(consulta).toContain("profissional");
+    expect(consulta).not.toContain("essencial");
+    const entrada = JSON.parse(m.llm.mock.calls[0]?.[2].messages[0].content);
+    expect(entrada.referencias).toEqual([nova]);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+  });
+  it("busca específica recupera um segundo assunto sem evidência no lote inicial", async () => {
+    const segunda = {
+      ...oportunidade,
+      pergunta: "Como funciona a implantação?",
+      citacao: "Como funciona a implantação?",
+    };
+    ativar(`${oportunidade.citacao} ${segunda.citacao}`);
+    m.base
+      .mockResolvedValueOnce({
+        trechos: [{ chunk_id: "fonte", source_name: "Entrega", content: "Três dias." }],
+      })
+      .mockResolvedValue({
+        trechos: [
+          {
+            chunk_id: "implantacao",
+            source_name: "Implantação",
+            content: "Implantação em um dia.",
+          },
+        ],
+      });
+    m.llm
+      .mockReset()
+      .mockResolvedValueOnce(
+        resultadoUnificado([
+          { ...oportunidade, resposta: sugestao },
+          {
+            ...segunda,
+            resposta: { ...sugestao, resposta: "", fontes_ids: [], sustentada: false },
+          },
+        ]),
+      )
+      .mockResolvedValue({
+        result: {
+          text: JSON.stringify({
+            ...sugestao,
+            resposta: "A implantação leva um dia.",
+            fontes_ids: ["implantacao"],
+          }),
+        },
+        callId: "chamada-especifica",
+      });
+    await insightsReuniaoHandler.handle(evento);
+    expect(insercoes()).toHaveLength(2);
+    expect(m.llm).toHaveBeenCalledTimes(2);
+    expect(m.embed).toHaveBeenCalledTimes(2);
+    expect(insercoes()[1]?.[1][9]).toBe("chamada-especifica");
+    expect(JSON.parse(insercoes()[1]?.[1][7]).fontes_ids).toEqual(["implantacao"]);
+    const temposPrimeiro = JSON.parse(insercoes()[0]?.[1][11]);
+    const temposSegundo = JSON.parse(insercoes()[1]?.[1][11]);
+    expect(temposPrimeiro.analise_resposta_ms).toEqual(expect.any(Number));
+    expect(temposSegundo.analise_resposta_ms).toEqual(expect.any(Number));
+    expect(temposPrimeiro.geracao_ms).toBeUndefined();
+    expect(temposSegundo.geracao_ms).toEqual(expect.any(Number));
+  });
 });

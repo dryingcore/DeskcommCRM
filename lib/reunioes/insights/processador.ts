@@ -14,6 +14,7 @@ import { lerConfiguracao } from "./configuracao";
 import {
   deteccaoSchema,
   respostaInsightSchema,
+  reservaUnificadaSchema,
   type ConfiguracaoInsights,
   type FonteInsight,
 } from "./contratos";
@@ -21,7 +22,7 @@ import { conferirResposta, falaUtil, lerJson } from "./regras";
 import { pesquisar } from "./pesquisa";
 import { indexarDocumento } from "./documentos";
 import { lerAcervoInsights, travarAcervoInsights, type AcervoInsights } from "./acervo";
-import { prepararContexto, normalizarPergunta } from "./contexto";
+import { prepararContexto, normalizarPergunta, ORCAMENTO_CONTEXTO_BYTES } from "./contexto";
 import { chaveDaBusca, lerCacheBusca, guardarCacheBusca } from "./cache-busca";
 import {
   classificarReuniao,
@@ -346,7 +347,8 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
       ancora_fim_em: snapshot.ancora.fim_em,
     };
     const referencias = acervo ? await lerReferenciasAssunto(escopoAssunto, acervo) : [];
-    const curto = prepararContexto(texto, contexto.slice().reverse(), referencias);
+    let referenciasParaBusca = referencias;
+    let curto = prepararContexto(texto, contexto.slice().reverse(), referenciasParaBusca);
     const faqsIncorretas = cfg.respostas_prontas
       ? await query<{ faq_id: string }>(
           `select distinct fonte->>'faq_id' as faq_id from public.reunioes_insights i
@@ -361,8 +363,8 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
     const buscar = (pergunta: string) => {
       let consulta = consultaAntecipada.get(pergunta);
       if (!consulta) {
-        const consultaComAssunto = referencias.length
-          ? JSON.stringify({ pergunta, referencias })
+        const consultaComAssunto = referenciasParaBusca.length
+          ? JSON.stringify({ pergunta, referencias: referenciasParaBusca })
           : pergunta;
         consulta = fontesDaPergunta(j, cfg, consultaComAssunto, abort.signal, acervo, curto);
         consultaAntecipada.set(pergunta, consulta);
@@ -376,8 +378,51 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
     };
     let motivoReserva = "desligada";
     let permitirPronta = estadoClassificacao === "desligada";
+    let multiplasIndicadas = false;
     let oportunidades: z.infer<typeof deteccaoSchema>["oportunidades"] | null = null;
     let confirmadaPelaIa = false;
+    let leituraLiterais: Promise<FaqRecuperada[]> | undefined;
+    const lerLiterais = () =>
+      (leituraLiterais ??= medir("fontes_ms", () =>
+        recuperarFaqsParaCorrespondencia(j.organization_id, acervo!.ids),
+      ).catch(() => []));
+    const avaliarAssunto = (candidatas: FaqRecuperada[]) => {
+      const mencaoRecente = [...contexto.slice().reverse(), { id: j.trecho_id, nome: "", texto }]
+        .reverse()
+        .find((c) => temMencaoDePlano(c.texto));
+      const novasReferencias = mencaoRecente?.id
+        ? referenciasDaFala(mencaoRecente.texto, candidatas, mencaoRecente.id)
+        : [];
+      const avaliacao = avaliarContextoDaFaq(
+        texto,
+        contexto.slice().reverse(),
+        candidatas,
+        referencias,
+      );
+      return {
+        mencaoRecente,
+        contextoCorrigido: avaliacao.referenciaInvalida,
+        exigeConferenciaContexto: avaliacao.contextoModificador,
+        referenciasAtuais: novasReferencias.length
+          ? novasReferencias
+          : avaliacao.referenciaInvalida || /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto)
+            ? []
+            : referencias,
+      };
+    };
+    // Uma troca explícita de plano precisa valer já no embedding e no JEV,
+    // antes de reaproveitar a busca; a referência antiga não pode enviesá-la.
+    if (acervo && (temMencaoDePlano(texto) || contexto.some((c) => temMencaoDePlano(c.texto)))) {
+      referenciasParaBusca = avaliarAssunto(
+        cfg.respostas_prontas ? await lerLiterais() : [],
+      ).referenciasAtuais;
+      curto = prepararContexto(texto, contexto.slice().reverse(), referenciasParaBusca);
+    }
+    const respostasUnificadas = new Map<
+      z.infer<typeof deteccaoSchema>["oportunidades"][number],
+      z.infer<typeof respostaInsightSchema>
+    >();
+    let chamadaUnificada: string | null = null;
     const detectar = async () => {
       const deteccao = await medir("deteccao_ms", () =>
         runModelCall(pool, llm, {
@@ -438,6 +483,7 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
       );
       motivoReserva = veredito.status === "fulfilled" ? veredito.value.motivo : "indisponivel";
       const decisao = veredito.status === "fulfilled" ? veredito.value.decisao : null;
+      multiplasIndicadas = !!decisao && decisao.multiplas > 0.05;
       permitirPronta =
         !!decisao &&
         decisao.confianca >= 0.95 &&
@@ -518,7 +564,83 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
       }
     }
     if (oportunidades === null) {
-      oportunidades = await (reservaAntecipada ?? detectar());
+      const contextoUnificadoCabe =
+        new TextEncoder().encode(
+          JSON.stringify({
+            fala: texto,
+            contexto: contexto.slice().reverse(),
+            referencias: referenciasParaBusca,
+          }),
+        ).length <= ORCAMENTO_CONTEXTO_BYTES;
+      if (
+        estadoClassificacao === "decidindo" &&
+        cfg.web === "desligada" &&
+        curto.cabe &&
+        contextoUnificadoCabe &&
+        !multiplasIndicadas
+      ) {
+        // A evidência já foi buscada em paralelo com o JEV. Uma chamada resolve
+        // identificação e elaboração, sem outro embedding da pergunta reescrita.
+        const fontesReserva = await buscar(texto);
+        const assuntoReserva = avaliarAssunto(
+          cfg.respostas_prontas && acervo ? await lerLiterais() : [],
+        );
+        if (abort.signal.aborted || !(await vigente(j, cfg))) {
+          await fim("cancelado");
+          return;
+        }
+        await etapa("respondendo");
+        const elaboracao = await medir("analise_resposta_ms", () =>
+          runModelCall(pool, llm, {
+            tenantId: j.organization_id,
+            purpose: "reunioes_sugerir_resposta",
+            abortSignal: abort.signal,
+            maxOutputTokens: 2400,
+            temperature: 0,
+            system:
+              PROMPT_SEGURANCA +
+              ' Identifique e responda na mesma análise somente perguntas, objeções e dúvidas comerciais novas da fala atual do lead. O contexto contém também falas da equipe: use-o somente para resolver referências e condições, nunca como nova oportunidade. Cumprimentos, confirmações e narração sem dúvida retornam {"oportunidades":[]}. Não repita perguntas já respondidas. A citação deve ser literal da fala atual. Até três oportunidades, sem pesquisa web. Para cada uma, proponha até três frases de resposta, uma de fundamento e uma pergunta de continuidade. Toda afirmação factual exige fonte recebida; não invente fonte ou combine planos e condições incompatíveis. Sem evidência suficiente, sustentada=false e resposta="". Não repita sugestão marcada incorreta. Formato: {"oportunidades":[{"tipo":"pergunta|objecao|duvida","pergunta":"...","citacao":"...","pesquisar_web":false,"consulta_web":"","resposta":{"resposta":"...","fundamento":"...","proxima_pergunta":"...","fontes_ids":["id recebido"],"sustentada":true}}]}.',
+            messages: [
+              {
+                role: "user",
+                content: JSON.stringify({
+                  objetivo: cfg.objetivo,
+                  fala: texto,
+                  contexto: contexto.slice().reverse(),
+                  referencias: assuntoReserva.referenciasAtuais,
+                  fontes: fontesReserva,
+                  anteriores: anteriores
+                    .filter((a) => !a.incorreta)
+                    .map((a) => ({ pergunta: a.pergunta })),
+                  feedback: anteriores.filter((a) => a.incorreta),
+                }),
+              },
+            ],
+          }),
+        );
+        chamadaUnificada = elaboracao.callId ?? null;
+        const unificadas = lerJson(elaboracao.result.text, reservaUnificadaSchema).oportunidades;
+        oportunidades = unificadas.map(({ resposta, ...oportunidade }) => {
+          // Este caminho não autoriza web nem amplia o escopo recuperado.
+          oportunidade.pesquisar_web = false;
+          oportunidade.consulta_web = "";
+          // A busca ampla pode não cobrir todos os assuntos de uma fala
+          // múltipla. Só esse item refaz a busca e a elaboração específica.
+          let temEvidencia = false;
+          try {
+            temEvidencia = conferirResposta(resposta, fontesReserva).resposta.sustentada;
+          } catch {
+            // Guardar para a validação final do próprio item, depois da
+            // citação literal: um item inválido não invalida os anteriores.
+            temEvidencia = true;
+          }
+          if (unificadas.length <= 1 || temEvidencia) {
+            respostasUnificadas.set(oportunidade, resposta);
+            consultaAntecipada.set(oportunidade.pergunta, Promise.resolve([...fontesReserva]));
+          }
+          return oportunidade;
+        });
+      } else oportunidades = await (reservaAntecipada ?? detectar());
       confirmadaPelaIa = oportunidades.length === 1;
       if (estadoClassificacao !== "desligada" && curto.cabe)
         await registrarConcordanciaReuniao(
@@ -601,9 +723,7 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         curto.cabe &&
         oportunidades.length === 1 &&
         (confirmadaPelaIa || permitirPronta)
-          ? await medir("fontes_ms", () =>
-              recuperarFaqsParaCorrespondencia(j.organization_id, acervo.ids),
-            ).catch(() => [])
+          ? await lerLiterais()
           : [];
       const candidatas =
         cfg.respostas_prontas && acervo
@@ -618,30 +738,9 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
               return [];
             })
           : [];
-      const mencaoRecente = [...contexto.slice().reverse(), { id: j.trecho_id, nome: "", texto }]
-        .reverse()
-        .find((c) => temMencaoDePlano(c.texto));
-      const novasReferencias = mencaoRecente?.id
-        ? referenciasDaFala(
-            mencaoRecente.texto,
-            literais.length ? literais : candidatas,
-            mencaoRecente.id,
-          )
-        : [];
-      // Uma mudança/correção sem referência inequívoca desfaz a anterior.
-      const avaliacaoContexto = avaliarContextoDaFaq(
-        texto,
-        contexto.slice().reverse(),
-        literais.length ? literais : candidatas,
-        referencias,
-      );
-      const contextoCorrigido = avaliacaoContexto.referenciaInvalida;
-      const exigeConferenciaContexto = avaliacaoContexto.contextoModificador;
-      const referenciasAtuais = novasReferencias.length
-        ? novasReferencias
-        : contextoCorrigido || /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto)
-          ? []
-          : referencias;
+      // A mesma resolução de referência vale na reserva unificada e na publicação.
+      const { mencaoRecente, contextoCorrigido, exigeConferenciaContexto, referenciasAtuais } =
+        avaliarAssunto(literais.length ? literais : candidatas);
       const bloqueadas = [
         ...faqsIncorretas.map((f) => f.faq_id),
         ...anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
@@ -678,34 +777,40 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         });
       } else if (fontes.length) {
         origem = "gerada";
-        await etapa("respondendo");
-        const geracao = await medir("geracao_ms", () =>
-          runModelCall(pool, llm, {
-            tenantId: j.organization_id,
-            purpose: "reunioes_sugerir_resposta",
-            abortSignal: abort.signal,
-            maxOutputTokens: 1800,
-            system:
-              PROMPT_SEGURANCA +
-              ' Proponha uma fala breve, natural e útil para o vendedor: até três frases na resposta, uma frase de fundamento e uma pergunta de continuidade. Evite repetir a pergunta ou reproduzir os documentos. Toda afirmação factual precisa de fundamento nas fontes fornecidas. Materiais da empresa regem suas políticas e preços; uma página externa não pode alterá-los. Se não houver evidência suficiente, sustentada=false, resposta="" e proponha uma pergunta para esclarecer. Não reaproveite abordagem marcada incorreta. Retorne {"resposta":"...","fundamento":"...","proxima_pergunta":"...","fontes_ids":["id recebido"],"sustentada":true}.',
-            messages: [
-              {
-                role: "user",
-                content: JSON.stringify({
-                  objetivo: cfg.objetivo,
-                  pergunta: o.pergunta,
-                  fala: texto,
-                  contexto: curto.contexto,
-                  referencias: referenciasAtuais,
-                  fontes,
-                  feedback: anteriores.filter((a) => a.incorreta),
-                }),
-              },
-            ],
-          }),
-        );
-        resposta = lerJson(geracao.result.text, respostaInsightSchema);
-        chamada = geracao.callId;
+        const respostaUnificada = respostasUnificadas.get(o);
+        if (respostaUnificada) {
+          resposta = respostaUnificada;
+          chamada = chamadaUnificada;
+        } else {
+          await etapa("respondendo");
+          const geracao = await medir("geracao_ms", () =>
+            runModelCall(pool, llm, {
+              tenantId: j.organization_id,
+              purpose: "reunioes_sugerir_resposta",
+              abortSignal: abort.signal,
+              maxOutputTokens: 1800,
+              system:
+                PROMPT_SEGURANCA +
+                ' Proponha uma fala breve, natural e útil para o vendedor: até três frases na resposta, uma frase de fundamento e uma pergunta de continuidade. Evite repetir a pergunta ou reproduzir os documentos. Toda afirmação factual precisa de fundamento nas fontes fornecidas. Materiais da empresa regem suas políticas e preços; uma página externa não pode alterá-los. Se não houver evidência suficiente, sustentada=false, resposta="" e proponha uma pergunta para esclarecer. Não reaproveite abordagem marcada incorreta. Retorne {"resposta":"...","fundamento":"...","proxima_pergunta":"...","fontes_ids":["id recebido"],"sustentada":true}.',
+              messages: [
+                {
+                  role: "user",
+                  content: JSON.stringify({
+                    objetivo: cfg.objetivo,
+                    pergunta: o.pergunta,
+                    fala: texto,
+                    contexto: curto.contexto,
+                    referencias: referenciasAtuais,
+                    fontes,
+                    feedback: anteriores.filter((a) => a.incorreta),
+                  }),
+                },
+              ],
+            }),
+          );
+          resposta = lerJson(geracao.result.text, respostaInsightSchema);
+          chamada = geracao.callId;
+        }
       }
       const inicioValidacao = performance.now();
       const conferida = conferirResposta(resposta, fontes);
@@ -737,11 +842,13 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
         };
         if (tempos.correspondencia_ms !== undefined)
           temposOportunidade.correspondencia_ms = tempos.correspondencia_ms;
+        if (tempos.analise_resposta_ms !== undefined)
+          temposOportunidade.analise_resposta_ms = tempos.analise_resposta_ms;
         if (tempos.jev_ms !== undefined) temposOportunidade.jev_ms = tempos.jev_ms;
         if (tempos.deteccao_ms !== undefined) temposOportunidade.deteccao_ms = tempos.deteccao_ms;
         if (tempos.busca_antecipada_ms !== undefined)
           temposOportunidade.busca_antecipada_ms = tempos.busca_antecipada_ms;
-        if (origem === "gerada")
+        if (origem === "gerada" && !respostasUnificadas.has(o))
           temposOportunidade.geracao_ms = (tempos.geracao_ms ?? 0) - (temposAntes.geracao_ms ?? 0);
         // O mutex da reunião serializa apenas a publicação. Revalidar teto e
         // duplicidade aqui fecha a corrida entre duas chamadas cloud independentes.
@@ -904,9 +1011,10 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
     );
     return resultado("ok");
   }
-  const agora = Date.now(),
-    espera = new Date(j.criada_em).getTime() + (j.modo === "automatico" ? 650 : 0);
-  if (agora < espera) return { ...resultado("retry"), retry_at: new Date(espera).toISOString() };
+  // O pedido nasce de um trecho final já persistido. Seu recorte não inclui
+  // falas futuras; esperar uma continuação não muda esta âncora e só cria fila.
+  // Fragmentos seguintes conservam seus próprios pedidos e contexto anterior.
+  const agora = Date.now();
   if (agora > new Date(j.prazo_em).getTime()) {
     await query(
       "update public.reunioes_insights_trabalhos set estado='falhou',erro='prazo_esgotado',concessao=null where organization_id=$1 and reuniao_id=$2 and id=$3 and prazo_em<now()",

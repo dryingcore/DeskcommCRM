@@ -114,6 +114,20 @@ export const respostaInsightSchema = z
     sustentada: z.boolean(),
   })
   .strict();
+/** Reserva sem pesquisa web: identifica e responde usando a mesma evidência. */
+export const reservaUnificadaSchema = z
+  .object({
+    oportunidades: z
+      .array(
+        deteccaoSchema.shape.oportunidades.element
+          .extend({
+            resposta: respostaInsightSchema,
+          })
+          .strict(),
+      )
+      .max(3),
+  })
+  .strict();
 export interface FonteInsight {
   id: string;
   nome: string;

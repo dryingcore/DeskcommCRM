@@ -106,6 +106,7 @@ export const TEXTOS_REUNIOES = {
   Validação: { es: "Validación", en: "Validation" },
   Publicação: { es: "Publicación", en: "Publication" },
   "Até a tela": { es: "Hasta la pantalla", en: "To screen" },
+  "Análise e resposta": { es: "Análisis y respuesta", en: "Analysis and answer" },
   "Total sem transcrição": { es: "Total sin transcripción", en: "Total without transcription" },
   "Texto até a tela": { es: "Del texto a la pantalla", en: "Text to screen" },
   "Transcrição estima o intervalo do fim do áudio enviado pelo worker até o texto final recebido. Total e Até a tela incluem essa estimativa quando disponível. A incerteza indicada mede apenas a rede até a tela.":

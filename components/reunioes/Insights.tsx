@@ -324,10 +324,12 @@ function TemposInsight({ insight }: { insight: Insight }) {
   const ateTela = valido(insight.recebimento_ate_tela_ms)
     ? insight.recebimento_ate_tela_ms + (transcricao ?? 0)
     : undefined;
+  const analiseUnificada = valido(tempos?.analise_resposta_ms);
   const metricas = [
     [t("Transcrição"), transcricao],
     [t("Fila"), fila],
     [t("Identificação"), tempos?.deteccao_ms],
+    [t("Análise e resposta"), tempos?.analise_resposta_ms],
     [t("JEV"), tempos?.jev_ms],
     [t("Correspondência"), tempos?.correspondencia_ms],
     [t("Contexto"), tempos?.contexto_ms],
@@ -369,9 +371,8 @@ function TemposInsight({ insight }: { insight: Insight }) {
             [
               t("Transcrição"),
               t("Fila"),
-              t("Identificação"),
+              ...(!analiseUnificada ? [t("Identificação"), t("Geração")] : []),
               t("Busca"),
-              t("Geração"),
               rotuloTotal,
             ].includes(rotulo),
         )
