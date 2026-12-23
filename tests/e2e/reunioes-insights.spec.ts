@@ -571,6 +571,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
           tempos_oportunidade: {
             fila_ms: 650,
             jev_ms: 240,
+            correspondencia_ms: 350,
             deteccao_ms: 2500,
             busca_antecipada_ms: 700,
             fontes_ms: 0,
@@ -598,6 +599,7 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     await expect(cartaoPronto.locator("dl")).toContainText("GeraçãoDispensada");
     await expect(cartaoPronto.locator("dl")).toHaveAttribute("title", /confiança do classificador ficou abaixo do corte/);
     await expect(cartaoPronto.locator("dl")).toContainText("Busca antecipada700 ms");
+    await expect(cartaoPronto.locator("dl")).toContainText("Correspondência350 ms");
     await expect
       .poll(async () => {
         const m = await db

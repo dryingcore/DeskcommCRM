@@ -122,7 +122,7 @@
       "col": 4,
       "type": "backend",
       "label": "Processador de insights",
-      "sublabel": "classificação e busca paralelas; FAQ completa ou geração; duas análises e indexação separada"
+      "sublabel": "âncora causal; duas vagas globais, paralelismo entre perguntas independentes e publicação atômica"
     },
     {
       "id": "insights-contexto",
@@ -130,7 +130,7 @@
       "col": 5,
       "type": "database",
       "label": "Contexto autorizado",
-      "sublabel": "acervo publicado do agente, fontes selecionadas, anexos e referências verificáveis"
+      "sublabel": "acervo publicado, fontes, anexos e referências com watermark da âncora"
     },
     {
       "id": "insights-jev",
@@ -138,7 +138,7 @@
       "col": 6,
       "type": "external",
       "label": "Decisão JEV opcional",
-      "sublabel": "aceite de conversa, confiança e prazo; LLM como reserva"
+      "sublabel": "aceite, classificação e conferência semântica de até cinco FAQs; LLM como reserva"
     },
     {
       "id": "insights-faq",

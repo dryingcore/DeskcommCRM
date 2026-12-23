@@ -99,6 +99,7 @@ export const TEXTOS_REUNIOES = {
   Publicação: { es: "Publicación", en: "Publication" },
   "Até a tela": { es: "Hasta la pantalla", en: "To screen" },
   JEV: { es: "JEV", en: "JEV" },
+  Correspondência: { es: "Correspondencia", en: "Matching" },
   Dispensada: { es: "Omitida", en: "Skipped" },
   "Resposta pronta do acervo": {
     es: "Respuesta preparada de la base",

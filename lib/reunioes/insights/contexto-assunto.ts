@@ -21,14 +21,18 @@ interface Escopo {
   reuniao: string;
   participante: string;
   revisao: number;
+  ancora_id?: string;
+  ancora_fim_em?: string;
 }
 export async function lerReferenciasAssunto(
   e: Escopo,
   acervo: AcervoInsights,
 ): Promise<ReferenciaAssunto[]> {
   const row = await queryOne<{ referencias: unknown }>(
-    `select referencias from public.reunioes_insights_contextos where organization_id=$1 and reuniao_id=$2 and participante_id=$3 and revisao=$4`,
-    [e.org, e.reuniao, e.participante, e.revisao],
+    `select referencias from public.reunioes_insights_contextos where organization_id=$1 and reuniao_id=$2 and participante_id=$3 and revisao=$4
+      and ($5::timestamptz is null or (ancora_fim_em is not null and ancora_id is not null
+        and (ancora_fim_em,ancora_id)<=($5::timestamptz,$6::bigint)))`,
+    [e.org, e.reuniao, e.participante, e.revisao, e.ancora_fim_em ?? null, e.ancora_id ?? null],
   );
   const r = referenciasSchema.safeParse(row?.referencias);
   return r.success
@@ -70,9 +74,15 @@ export async function guardarReferenciasAssunto(
   referencias: ReferenciaAssunto[],
 ) {
   await db.query(
-    `insert into public.reunioes_insights_contextos(organization_id,reuniao_id,participante_id,revisao,referencias)
-    values($1,$2,$3,$4,$5::jsonb) on conflict(organization_id,reuniao_id,participante_id)
-    do update set revisao=excluded.revisao,referencias=excluded.referencias,atualizada_em=now()`,
-    [e.org, e.reuniao, e.participante, e.revisao, JSON.stringify(referencias.slice(-5))],
+    `insert into public.reunioes_insights_contextos(organization_id,reuniao_id,participante_id,revisao,referencias,ancora_id,ancora_fim_em)
+    values($1,$2,$3,$4,$5::jsonb,$6::bigint,$7::timestamptz) on conflict(organization_id,reuniao_id,participante_id)
+    do update set revisao=excluded.revisao,referencias=excluded.referencias,ancora_id=excluded.ancora_id,ancora_fim_em=excluded.ancora_fim_em,atualizada_em=now()
+    where public.reunioes_insights_contextos.revisao<excluded.revisao
+      or (public.reunioes_insights_contextos.revisao=excluded.revisao and (
+        (excluded.ancora_fim_em is null and public.reunioes_insights_contextos.ancora_fim_em is null)
+        or (excluded.ancora_fim_em is not null and excluded.ancora_id is not null and (
+          public.reunioes_insights_contextos.ancora_fim_em is null
+          or (public.reunioes_insights_contextos.ancora_fim_em,public.reunioes_insights_contextos.ancora_id)<=(excluded.ancora_fim_em,excluded.ancora_id)))))`,
+    [e.org, e.reuniao, e.participante, e.revisao, JSON.stringify(referencias.slice(-5)), e.ancora_id ?? null, e.ancora_fim_em ?? null],
   );
 }

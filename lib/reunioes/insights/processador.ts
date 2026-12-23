@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { env } from "@/lib/env";
 import { z } from "zod";
 import { query, queryOne } from "@/lib/db";
@@ -18,7 +17,7 @@ import {
   type ConfiguracaoInsights,
   type FonteInsight,
 } from "./contratos";
-import { conferirResposta, falaUtil, lerJson, perguntaRepetida } from "./regras";
+import { conferirResposta, falaUtil, lerJson } from "./regras";
 import { pesquisar } from "./pesquisa";
 import { indexarDocumento } from "./documentos";
 import { lerAcervoInsights, travarAcervoInsights, type AcervoInsights } from "./acervo";
@@ -37,6 +36,10 @@ import {
   temMencaoDePlano,
 } from "./contexto-assunto";
 import { transacaoContato } from "./contato";
+import { carregarRecorteInsights, type RecorteInsights } from "./recorte";
+import { tomarTrabalhoInsights, liberarConcessaoInsights } from "./concorrencia";
+import { selecionarFaqSemantica, avaliarContextoDaFaq, perguntaIndependenteParaFila } from "./correspondencia-semantica";
+import type { FaqRecuperada } from "./respostas-prontas";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 
 interface Trabalho {
@@ -211,7 +214,7 @@ async function fontesDaPergunta(
   if (cacheId && modelo === embedding.model) guardarCacheBusca(cacheId, fontes);
   return fontes;
 }
-async function processar(j: Trabalho): Promise<void> {
+async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise<void> {
   const inicio = performance.now();
   const tempos: Record<string, number> = {
     fila_ms: j.fila_ms ?? Math.max(0, Date.now() - new Date(j.criada_em).getTime()),
@@ -219,6 +222,7 @@ async function processar(j: Trabalho): Promise<void> {
   let cobertos: string[] = [];
   let unirPedidos = false;
   let desfecho = "falhou";
+  const pendentes = new Set<Promise<unknown>>();
   const medir = async <T>(etapa: string, fn: () => Promise<T>): Promise<T> => {
     const antes = performance.now();
     try {
@@ -251,8 +255,8 @@ async function processar(j: Trabalho): Promise<void> {
   const fim = async (estado: string, erro: string | null = null) => {
     desfecho = estado;
     tempos.processamento_ms = Math.round(performance.now() - inicio);
-    // O mesmo snapshot da fala cobre outros pedidos automáticos. A conclusão
-    // e a união são atômicas; falhas nunca consomem as perguntas seguintes.
+    // Apenas a âncora pertence a este pedido; nenhuma proximidade temporal
+    // autoriza consumir o pedido de outra frase.
     await query(
       `with encerrado as (
         update public.reunioes_insights_trabalhos set estado=$5,erro=$6,concessao=null,etapa=null,finalizada_em=now(),tempos=$7::jsonb
@@ -289,14 +293,12 @@ async function processar(j: Trabalho): Promise<void> {
       return;
     }
     const inicioContexto = performance.now();
-    const falas = await query<{ id: string; texto: string }>(
-      `select id::text,texto from public.reunioes_transcricao_trechos where organization_id=$1 and reuniao_id=$2 and participante_id=$3 and texto is not null
-      and (id=$4::bigint or ($5='automatico' and fim_em>=now()-interval '15 seconds')) order by inicio_em limit 12`,
-      [j.organization_id, j.reuniao_id, j.participante_id, j.trecho_id, j.modo],
-    );
-    cobertos = j.modo === "automatico" ? falas.map((f) => f.id).filter(Boolean) : [];
-    const falaCompleta =
-      (j.modo === "manual" ? j.texto : falas.map((f) => f.texto).join(" ")) ?? "";
+    if (!snapshot) {
+      await fim("ignorado");
+      return;
+    }
+    cobertos = snapshot.cobertos;
+    const falaCompleta = snapshot.fala;
     const texto = falaCompleta.slice(0, 12000);
     if (!falaUtil(texto)) {
       await fim("ignorado");
@@ -311,25 +313,12 @@ async function processar(j: Trabalho): Promise<void> {
       `select i.pergunta,i.resposta->>'resposta' as sugestao_anterior,
       array(select f->>'faq_id' from jsonb_array_elements(coalesce(i.fontes,'[]'::jsonb)) f where f ? 'faq_id') as faq_ids,
       exists(select 1 from public.reunioes_insights_feedback f where f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.valor='incorreto') as incorreta
-      from public.reunioes_insights i where i.organization_id=$1 and i.reuniao_id=$2 and i.pergunta is not null and i.criada_em>now()-interval '5 minutes' order by i.criada_em desc limit 12`,
-      [j.organization_id, j.reuniao_id],
+      from public.reunioes_insights i where i.organization_id=$1 and i.reuniao_id=$2 and i.pergunta is not null and i.criada_em>now()-interval '5 minutes'
+      and exists(select 1 from public.reunioes_insights_trabalhos anterior where anterior.organization_id=i.organization_id and anterior.reuniao_id=i.reuniao_id and anterior.id=i.trabalho_id and anterior.trecho_id<=$3::bigint and exists(select 1 from public.reunioes_transcricao_trechos t where t.organization_id=anterior.organization_id and t.reuniao_id=anterior.reuniao_id and t.id=anterior.trecho_id and t.fim_em<=$4::timestamptz))
+      order by i.criada_em desc limit 12`,
+      [j.organization_id, j.reuniao_id, snapshot.ancora.id, snapshot.ancora.fim_em],
     );
-    const contexto = await query<{ id?: string; nome: string; texto: string }>(
-      `with ancora as (
-      select fim_em from public.reunioes_transcricao_trechos where organization_id=$1 and reuniao_id=$2 and id=$3::bigint limit 1)
-      select t.id::text as id,p.nome,t.texto from public.reunioes_transcricao_trechos t
-      join public.reunioes_participantes p on p.organization_id=t.organization_id and p.reuniao_id=t.reuniao_id and p.id=t.participante_id cross join ancora a
-      where t.organization_id=$1 and t.reuniao_id=$2 and t.texto is not null and t.fim_em>=a.fim_em-interval '45 seconds'
-      and t.fim_em<=case when $4='manual' then a.fim_em else now() end
-      and not(t.id=any($5::bigint[])) order by t.fim_em desc limit 16`,
-      [
-        j.organization_id,
-        j.reuniao_id,
-        j.trecho_id,
-        j.modo,
-        cobertos.length ? cobertos : [j.trecho_id],
-      ],
-    );
+    const contexto = snapshot.contexto;
     const llm = llmEdgeConfigFromEnv(env),
       pool = getRequestPool();
     const estadoClassificacao = await estadoClassificacaoReuniao(pool, j.organization_id);
@@ -342,6 +331,8 @@ async function processar(j: Trabalho): Promise<void> {
       reuniao: j.reuniao_id,
       participante: j.participante_id,
       revisao: j.revisao,
+      ancora_id: snapshot.ancora.id,
+      ancora_fim_em: snapshot.ancora.fim_em,
     };
     const referencias = acervo ? await lerReferenciasAssunto(escopoAssunto, acervo) : [];
     const curto = prepararContexto(texto, contexto.slice().reverse(), referencias);
@@ -364,6 +355,8 @@ async function processar(j: Trabalho): Promise<void> {
           : pergunta;
         consulta = fontesDaPergunta(j, cfg, consultaComAssunto, abort.signal, acervo, curto);
         consultaAntecipada.set(pergunta, consulta);
+        pendentes.add(consulta);
+        void consulta.then(() => pendentes.delete(consulta!), () => pendentes.delete(consulta!));
       }
       return consulta;
     };
@@ -406,23 +399,26 @@ async function processar(j: Trabalho): Promise<void> {
     let reservaAntecipada: ReturnType<typeof detectar> | undefined;
     await etapa("identificando");
     if (curto.cabe && estadoClassificacao !== "desligada") {
-      if (estadoClassificacao === "observando") reservaAntecipada = detectar();
-      const [veredito, preliminar] = await Promise.allSettled([
-        medir("jev_ms", () =>
-          classificarReuniao(pool, {
-            organizationId: j.organization_id,
-            trabalhoId: j.id,
-            fala: texto,
-            contexto: curto.contexto,
-            referencias: curto.referencias,
-          }),
-        ),
-        // O resolvedor verifica os anexos e as fontes autorizadas antes de embedar.
-        medir("busca_antecipada_ms", () => buscar(texto)),
-        reservaAntecipada ?? Promise.resolve(null),
-      ]);
-      // A busca antecipada é um ganho opcional: falhar aqui não elimina o classificador de reserva.
-      if (preliminar.status === "rejected") consultaAntecipada.delete(texto);
+      if (estadoClassificacao === "observando") {
+        reservaAntecipada = detectar();
+        // Instalar o tratador imediatamente; a reserva pode falhar antes do JEV.
+        void reservaAntecipada.catch(() => undefined);
+        pendentes.add(reservaAntecipada);
+      }
+      // A busca começa junto com o JEV, mas não segura a decisão de chamar a reserva.
+      // O catch é instalado imediatamente, inclusive se a fala não for oportunidade.
+      void medir("busca_antecipada_ms", () => buscar(texto)).catch(() => {
+        consultaAntecipada.delete(texto);
+      });
+      const veredito = await medir("jev_ms", () =>
+        classificarReuniao(pool, {
+          organizationId: j.organization_id,
+          trabalhoId: j.id,
+          fala: texto,
+          contexto: curto.contexto,
+          referencias: curto.referencias,
+        }),
+      ).then(value => ({ status: "fulfilled" as const, value }), reason => ({ status: "rejected" as const, reason }));
       motivoReserva = veredito.status === "fulfilled" ? veredito.value.motivo : "indisponivel";
       const decisao = veredito.status === "fulfilled" ? veredito.value.decisao : null;
       permitirPronta =
@@ -451,6 +447,30 @@ async function processar(j: Trabalho): Promise<void> {
         }
       }
     } else motivoReserva = curto.cabe ? "desligada" : "contexto_excedido";
+    let faqConfirmada: FaqRecuperada | null = null;
+    let semanticaTentada = false;
+    // A conferência semântica já confirma o tipo e a resposta completa. Uma
+    // paráfrase aceita dispensa tanto identificação quanto geração pelo Luna.
+    if (cfg.respostas_prontas && acervo && curto.cabe && estadoClassificacao === "decidindo" && cfg.web === "desligada" && texto.length <= 500 && oportunidades?.length !== 0) {
+      const fontesAntecipadas = await buscar(texto).catch(() => []);
+      const candidatasAntecipadas = await recuperarFaqs(j.organization_id,
+        fontesAntecipadas.filter(f => f.origem === "acervo").map(f => ({id:f.id,similaridade:f.similaridade ?? 0})), acervo.ids).catch(() => []);
+      if (candidatasAntecipadas.length) {
+        semanticaTentada = true;
+        const selecao = await medir("correspondencia_ms", () => selecionarFaqSemantica(pool, {
+          organizationId: j.organization_id, trabalhoId:j.id, fala:texto,
+          contexto:contexto.slice().reverse(), referencias:curto.referencias,
+          candidatas:candidatasAntecipadas, bloqueadas:faqsIncorretas.map(f => f.faq_id), signal:abort.signal,
+        })).catch(() => ({faq:null,tipo:undefined,motivo:"faq_indisponivel"}));
+        if (selecao.faq && selecao.tipo) {
+          faqConfirmada = selecao.faq;
+          permitirPronta = true;
+          motivoReserva = selecao.motivo;
+          oportunidades = [{tipo:selecao.tipo,pergunta:selecao.faq.pergunta,citacao:texto,pesquisar_web:false,consulta_web:""}];
+          consultaAntecipada.set(selecao.faq.pergunta, Promise.resolve(fontesAntecipadas));
+        }
+      }
+    }
     if (oportunidades === null) {
       oportunidades = await (reservaAntecipada ?? detectar());
       confirmadaPelaIa = oportunidades.length === 1;
@@ -491,10 +511,8 @@ async function processar(j: Trabalho): Promise<void> {
         continue;
       }
       if (
-        perguntaRepetida(
-          o.pergunta,
-          anteriores.filter((a) => !a.incorreta).map((a) => a.pergunta),
-        )
+        perguntaIndependenteParaFila(o.pergunta) &&
+        anteriores.some(a => !a.incorreta && perguntasLexicalmenteIguais(a.pergunta, o.pergunta))
       )
         continue;
       await etapa("consultando");
@@ -551,13 +569,9 @@ async function processar(j: Trabalho): Promise<void> {
         ? referenciasDaFala(mencaoRecente.texto, literais.length ? literais : candidatas, mencaoRecente.id)
         : [];
       // Uma mudança/correção sem referência inequívoca desfaz a anterior.
-      const contextoCorrigido =
-        (!!mencaoRecente && !novasReferencias.length) ||
-        curto.contexto.some((c) =>
-          /\b(nao|sem|exceto|mas|corrigindo|alias|outro|trocar|mudou)\b/.test(
-            normalizarPergunta(c.texto),
-          ),
-        );
+      const avaliacaoContexto = avaliarContextoDaFaq(texto, curto.contexto, literais.length ? literais : candidatas, referencias);
+      const contextoCorrigido = avaliacaoContexto.referenciaInvalida;
+      const exigeConferenciaContexto = avaliacaoContexto.contextoModificador;
       const referenciasAtuais = novasReferencias.length
         ? novasReferencias
         : contextoCorrigido || /\b(outro|trocar|corrigindo|mudou)\b/i.test(texto)
@@ -567,8 +581,8 @@ async function processar(j: Trabalho): Promise<void> {
         ...faqsIncorretas.map((f) => f.faq_id),
         ...anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
       ];
-      let pronta: ReturnType<typeof escolherRespostaPronta> = null;
-      if (cfg.respostas_prontas && oportunidades.length === 1 && !contextoCorrigido) {
+      let pronta: ReturnType<typeof escolherRespostaPronta> = faqConfirmada;
+      if (!pronta && !semanticaTentada && cfg.respostas_prontas && oportunidades.length === 1 && !contextoCorrigido && !exigeConferenciaContexto) {
         const nomes = referenciasAtuais.map((r) => r.nome);
         if (confirmadaPelaIa || permitirPronta)
           pronta = escolherRespostaLiteral(texto, literais, bloqueadas, nomes);
@@ -649,19 +663,31 @@ async function processar(j: Trabalho): Promise<void> {
           contexto_ms: tempos.contexto_ms!,
           validacao_ms: validacaoMs,
         };
+        if (tempos.correspondencia_ms !== undefined) temposOportunidade.correspondencia_ms = tempos.correspondencia_ms;
         if (tempos.jev_ms !== undefined) temposOportunidade.jev_ms = tempos.jev_ms;
         if (tempos.deteccao_ms !== undefined) temposOportunidade.deteccao_ms = tempos.deteccao_ms;
         if (tempos.busca_antecipada_ms !== undefined)
           temposOportunidade.busca_antecipada_ms = tempos.busca_antecipada_ms;
         if (origem === "gerada")
           temposOportunidade.geracao_ms = (tempos.geracao_ms ?? 0) - (temposAntes.geracao_ms ?? 0);
+        // O mutex da reunião serializa apenas a publicação. Revalidar teto e
+        // duplicidade aqui fecha a corrida entre duas chamadas cloud independentes.
+        const publicados = await db.query<{pergunta:string;citacao:string;faq_ids:string[];criada_em:string;incorreta:boolean}>(
+          `select i.pergunta,i.citacao,i.criada_em,
+            exists(select 1 from public.reunioes_insights_feedback f where f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.valor='incorreto') as incorreta,
+            array(select f->>'faq_id' from jsonb_array_elements(coalesce(fontes,'[]'::jsonb)) f where f ? 'faq_id') as faq_ids
+            from public.reunioes_insights i where organization_id=$1 and reuniao_id=$2 and pergunta is not null`,
+          [j.organization_id,j.reuniao_id]);
+        if (publicados.rows.length >= cfg.limite_por_reuniao) return [];
+        if (publicados.rows.some(i => new Date(i.criada_em).getTime() > Date.now()-300000 &&
+          (!i.incorreta && perguntasLexicalmenteIguais(i.pergunta, o.pergunta)) && (pronta ? i.faq_ids.includes(pronta.faq_id) : perguntaIndependenteParaFila(o.pergunta)))) return [];
         const gravados = (
           await db.query(
             `insert into public.reunioes_insights(organization_id,reuniao_id,trabalho_id,tipo,pergunta,citacao,resposta,fontes,chamada_id,origem,tempos_oportunidade,motivo_reserva)
         select $1,$2,j.id,$5,$6,$7,$8,$9,$10,$11,$12,$13 from public.reunioes_insights_trabalhos j
         join public.reunioes_insights_config c on c.organization_id=j.organization_id and c.reuniao_id=j.reuniao_id and c.revisao=j.revisao
         join public.reunioes r on r.organization_id=j.organization_id and r.id=j.reuniao_id
-        where j.organization_id=$1 and j.reuniao_id=$2 and j.id=$3 and j.concessao=$4 and j.estado='processando' and j.prazo_em>now() and r.estado='aberta'
+        where j.organization_id=$1 and j.reuniao_id=$2 and j.id=$3 and j.concessao=$4 and j.estado='processando' and j.prazo_em>clock_timestamp() and r.estado='aberta'
         and (c.configuracao->>'habilitado')::boolean
         and ${ACESSO_ATUAL}
         and not exists(select 1 from public.contacts ct where ct.organization_id=r.organization_id and ct.id=r.contato_id and ct.is_anonymized)
@@ -683,7 +709,11 @@ async function processar(j: Trabalho): Promise<void> {
             ],
           )
         ).rows;
-        if (gravados.length && acervo)
+        // Um cartão de suporte não promove uma referência de plano herdada
+        // com a âncora mais nova e não vence a evidência de outra análise.
+        const atualizaAssunto = mencaoRecente?.id === snapshot.ancora.id ||
+          /\b(outro plano|trocar .*plano|corrigindo .*plano)\b/.test(normalizarPergunta(texto));
+        if (gravados.length && acervo && atualizaAssunto)
           await guardarReferenciasAssunto(db, escopoAssunto, referenciasAtuais);
         return gravados;
       });
@@ -741,6 +771,8 @@ async function processar(j: Trabalho): Promise<void> {
     });
     await fim(abort.signal.aborted ? "cancelado" : "falhou", codigo);
   } finally {
+    abort.abort();
+    await Promise.allSettled([...pendentes]);
     clearTimeout(prazo);
     clearInterval(vigilancia);
     logger.info("reunioes.insights_tempos", {
@@ -776,7 +808,7 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
   if (!j || !["aguardando", "processando"].includes(j.estado)) return resultado("skipped");
   if (j.modo === "automatico" && Date.now() - new Date(j.criada_em).getTime() > 20000) {
     await query(
-      "update public.reunioes_insights_trabalhos set estado='ignorado' where organization_id=$1 and reuniao_id=$2 and id=$3 and estado='aguardando'",
+      "update public.reunioes_insights_trabalhos set estado='falhou',erro='prazo_esgotado',etapa=null,finalizada_em=now() where organization_id=$1 and reuniao_id=$2 and id=$3 and estado='aguardando'",
       [j.organization_id, j.reuniao_id, j.id],
     );
     return resultado("ok");
@@ -791,41 +823,22 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
     );
     return resultado("ok");
   }
-  const concessao = randomUUID();
-  const db = await getRequestPool().connect();
-  let tomado = false;
-  let filaMs: number | undefined;
-  try {
-    await db.query("begin");
-    await db.query(
-      "select reuniao_id from public.reunioes_insights_config where organization_id=$1 and reuniao_id=$2 for update",
-      [j.organization_id, j.reuniao_id],
-    );
-    const ativo = await db.query(
-      "select id from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2 and estado='processando' and prazo_em>now()",
-      [j.organization_id, j.reuniao_id],
-    );
-    if (!ativo.rowCount) {
-      await db.query(
-        "update public.reunioes_insights_trabalhos set estado='falhou',erro='prazo_esgotado',concessao=null where organization_id=$1 and reuniao_id=$2 and estado='processando' and prazo_em<=now()",
-        [j.organization_id, j.reuniao_id],
-      );
-      const captura = await db.query<{ fila_ms: number }>(
-        "update public.reunioes_insights_trabalhos set estado='processando',concessao=$4,iniciada_em=now(),etapa='identificando' where organization_id=$1 and reuniao_id=$2 and id=$3 and estado='aguardando' and prazo_em>now() returning id,greatest(0,round(extract(epoch from (now()-criada_em))*1000))::float8 as fila_ms",
-        [j.organization_id, j.reuniao_id, j.id, concessao],
-      );
-      tomado = !!captura.rowCount;
-      filaMs = captura.rows[0]?.fila_ms;
-    }
-    await db.query("commit");
-  } catch (e) {
-    await db.query("rollback");
-    throw e;
-  } finally {
-    db.release();
-  }
+  const tomado = await tomarTrabalhoInsights<Trabalho, RecorteInsights | null>({
+    organizationId:j.organization_id,reuniaoId:j.reuniao_id,trabalhoId:j.id,
+    independente:false,trechoEsperado:j.trecho_id,
+  }, async (db, fresh) => {
+    const snapshot = await carregarRecorteInsights(db, {
+      organizationId:fresh.organization_id,reuniaoId:fresh.reuniao_id,
+      participanteId:fresh.participante_id,trechoId:fresh.trecho_id,modo:fresh.modo,texto:fresh.texto,
+    });
+    return {snapshot,independente:!!snapshot && perguntaIndependenteParaFila(snapshot.fala)};
+  });
   if (!tomado) return { ...resultado("retry"), retry_at: new Date(Date.now() + 500).toISOString() };
-  await processar({ ...j, concessao, fila_ms: filaMs });
+  try {
+    await processar(tomado, tomado.snapshot ?? null);
+  } finally {
+    await liberarConcessaoInsights(tomado);
+  }
   return resultado("ok");
 }
 export const insightsReuniaoHandler: EventHandler = {

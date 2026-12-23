@@ -65,6 +65,7 @@ describe("painel de insights no padrão da reunião", () => {
               tempos_oportunidade: {
                 fila_ms: 650,
                 jev_ms: 250,
+                correspondencia_ms: 350,
                 fontes_ms: 500,
                 processamento_ms: 800,
               },
@@ -76,6 +77,7 @@ describe("painel de insights no padrão da reunião", () => {
     expect(screen.getByText("Resposta pronta do acervo")).toBeVisible();
     expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("GeraçãoDispensada");
     expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("JEV250 ms");
+    expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("Correspondência350 ms");
   });
   it("oferece o acervo do agente e respostas prontas na configuração existente", () => {
     render(

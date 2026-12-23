@@ -302,6 +302,7 @@ function TemposInsight({ insight }: { insight: Insight }) {
     [t("Fila"), fila],
     [t("Identificação"), tempos?.deteccao_ms],
     [t("JEV"), tempos?.jev_ms],
+    [t("Correspondência"), tempos?.correspondencia_ms],
     [t("Contexto"), tempos?.contexto_ms],
     [t("Busca antecipada"), tempos?.busca_antecipada_ms],
     [t("Busca"), tempos?.fontes_ms],
