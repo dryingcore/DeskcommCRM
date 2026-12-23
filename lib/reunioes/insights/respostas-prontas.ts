@@ -59,6 +59,7 @@ export function escolherRespostaPronta(
   )
     return null;
   const exata = normalizarPergunta(fala) === normalizarPergunta(melhor.pergunta);
+  if (exata && candidatas.some((f) => normalizarPergunta(f.pergunta) === normalizarPergunta(melhor.pergunta) && f.resposta !== melhor.resposta)) return null;
   if (
     !exata &&
     (melhor.similaridade < 0.92 || (segunda && melhor.similaridade - segunda.similaridade < 0.08))
@@ -75,8 +76,14 @@ export function escolherRespostaPronta(
       const nomes = referencias.map(normalizarPergunta).filter(Boolean);
       if (!nomes.some((n) => pergunta.includes(n))) return null;
     }
-    const palavras = entrada.split(" ").filter((p) => p.length > 3);
-    if (!palavras.some((p) => pergunta.split(" ").includes(p))) return null;
+    // O vetor recupera candidatos; qualificadores novos não podem ser ignorados.
+    // Preferimos perder uma paráfrase a responder sobre outro produto/condição.
+    const auxiliares = new Set("a o as os um uma de da do das dos em no na nos nas para por com e eh e esta estao ser qual quais quanto como que voces voce seu sua seus suas meu minha meus minhas nosso nossa nossos nossas posso pode podem quero gostaria saber informar me diga dao achei acho acredito".split(" "));
+    const conhecidos = new Set(referencias.flatMap((r) => normalizarPergunta(r).split(" ")));
+    if (conhecidos.size) conhecidos.add("plano");
+    const termos = (frase: string) => [...new Set(frase.split(" ").filter((p) => !auxiliares.has(p) && !conhecidos.has(p)))].sort();
+    const entradaTermos = termos(entrada), perguntaTermos = termos(pergunta);
+    if (!entradaTermos.length || JSON.stringify(entradaTermos) !== JSON.stringify(perguntaTermos)) return null;
   }
   return melhor;
 }

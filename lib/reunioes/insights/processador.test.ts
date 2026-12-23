@@ -18,6 +18,7 @@ const m = vi.hoisted(() => ({
   travar: vi.fn(),
   faqs: vi.fn(),
 }));
+vi.mock("./cache-busca", () => ({ chaveDaBusca: () => "teste", lerCacheBusca: () => null, guardarCacheBusca: vi.fn() }));
 vi.mock("@/lib/ai/decisao/reunioes", () => ({
   registrarConcordanciaReuniao: vi.fn(),
   classificarReuniao: m.jev,
@@ -47,6 +48,7 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
 }));
 vi.mock("@/lib/ai/knowledge/busca", () => ({ buscarConhecimento: m.base }));
 vi.mock("@/lib/ai/embed", () => ({ embedText: m.embed }));
+vi.mock("@/lib/ai/embeddings/chave", () => ({ resolverChaveDeEmbedding: async () => ({ provedor: "openai" }), modeloDeEmbedding: () => "teste" }));
 vi.mock("../acesso-modulo", () => ({ exigirAtivo: async () => {} }));
 vi.mock("./configuracao", () => ({ lerConfiguracao: m.config }));
 vi.mock("./documentos", () => ({ indexarDocumento: vi.fn() }));

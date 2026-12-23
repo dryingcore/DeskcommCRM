@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn() }));
 import { escolherRespostaPronta, type FaqRecuperada } from "./respostas-prontas";
+import { CENARIOS_INSIGHTS } from "@/tests/fixtures/reunioes-insights-cenarios";
 
 const faq: FaqRecuperada = {
   chunk_id: "c",
@@ -14,6 +15,13 @@ const faq: FaqRecuperada = {
   similaridade: 0.96,
 };
 describe("FAQ elegível para resposta direta", () => {
+  it.each(CENARIOS_INSIGHTS)("cenário $id: $fala", (c) => {
+    expect(Boolean(escolherRespostaPronta(c.fala, [{ ...faq, pergunta: c.pergunta, resposta: c.resposta }], []))).toBe(c.pronta);
+  });
+  it("qualificador e FAQ conflitante exigem elaboração mesmo com vetor quase idêntico", () => {
+    expect(escolherRespostaPronta("Qual o prazo de entrega internacional?", [{ ...faq, similaridade: 0.999 }], [])).toBeNull();
+    expect(escolherRespostaPronta(faq.pergunta, [faq, { ...faq, faq_id: "outro", resposta: "Em duas semanas." }], [])).toBeNull();
+  });
   it("preserva a resposta completa para uma pergunta cadastrada", () => {
     expect(escolherRespostaPronta("Qual o prazo de entrega?", [faq], [])?.resposta).toBe(
       faq.resposta,

@@ -48,6 +48,7 @@ export function referenciasDaFala(
   trecho: string,
 ): ReferenciaAssunto[] {
   const fala = normalizarPergunta(texto);
+  if (/\b(nao|sem|exceto|mas|corrigindo|alias|outro|ou)\b/.test(fala)) return [];
   const nomes = [...fala.matchAll(/\bplano\s+([a-z0-9_-]{2,40})\b/g)].map((m) => m[1]!);
   const ultima = nomes.at(-1);
   if (!ultima || /^(que|esta|esse|isso|mais|outro|mensal|anual|para)$/.test(ultima)) return [];

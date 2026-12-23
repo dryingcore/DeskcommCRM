@@ -142,6 +142,8 @@ export interface Insight {
   motivo_reserva?: string | null;
   texto_recebido_em?: string | null;
   publicada_em?: string | null;
+  recebimento_ate_tela_ms?: number | null;
+  incerteza_ms?: number | null;
 }
 export interface DocumentoInsights {
   id: string;

@@ -1,4 +1,16 @@
 export const TEXTOS_REUNIOES = {
+  "Identificar perguntas e objeções na reunião": { es: "Identificar preguntas y objeciones en la reunión", en: "Identify meeting questions and objections" },
+  "Classifica as falas acompanhadas e o contexto recente, sem escrever ou enviar respostas ao cliente.": { es: "Clasifica las intervenciones seguidas y el contexto reciente, sin redactar ni enviar respuestas al cliente.", en: "Classifies followed speech and recent context without writing or sending customer replies." },
+  "Classifica falas claras da reunião; referências ambíguas e falhas continuam com a IA de linguagem.": { es: "Clasifica intervenciones claras de la reunión; las referencias ambiguas y los fallos siguen con la IA de lenguaje.", en: "Classifies clear meeting speech; ambiguous references and failures fall back to the language AI." },
+  "Permitir que o modelo de decisão classifique as falas acompanhadas e seu contexto recente. A IA de linguagem continua disponível como reserva.": { es: "Permitir que el modelo de decisión clasifique las intervenciones seguidas y su contexto reciente. La IA de lenguaje sigue disponible como respaldo.", en: "Allow the decision model to classify followed speech and recent context. The language AI remains available as a fallback." },
+  "O modelo de decisão identifica perguntas e objeções; a IA de linguagem assume quando houver dúvida.": { es: "El modelo de decisión identifica preguntas y objeciones; la IA de lenguaje interviene cuando hay dudas.", en: "The decision model identifies questions and objections; the language AI takes over when uncertain." },
+  "análises em que os classificadores concordaram em": { es: "análisis en los que los clasificadores coincidieron al", en: "analyses where classifiers agreed to" },
+  "reconhecer ou descartar uma oportunidade comercial.": { es: "reconocer o descartar una oportunidad comercial.", en: "identify or dismiss a sales opportunity." },
+  Contexto: { es: "Contexto", en: "Context" },
+  "Busca antecipada": { es: "Búsqueda anticipada", en: "Early search" },
+  Validação: { es: "Validación", en: "Validation" },
+  Publicação: { es: "Publicación", en: "Publication" },
+  "Até a tela": { es: "Hasta la pantalla", en: "To screen" },
   JEV: { es: "JEV", en: "JEV" },
   Dispensada: { es: "Omitida", en: "Skipped" },
   "Resposta pronta do acervo": {

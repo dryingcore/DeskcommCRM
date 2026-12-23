@@ -6,6 +6,7 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { runModelCall, llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { buscarConhecimento } from "@/lib/ai/knowledge/busca";
 import { embedText } from "@/lib/ai/embed";
+import { resolverChaveDeEmbedding, modeloDeEmbedding } from "@/lib/ai/embeddings/chave";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
@@ -22,6 +23,7 @@ import { pesquisar } from "./pesquisa";
 import { indexarDocumento } from "./documentos";
 import { lerAcervoInsights, travarAcervoInsights, type AcervoInsights } from "./acervo";
 import { prepararContexto } from "./contexto";
+import { chaveDaBusca, lerCacheBusca, guardarCacheBusca } from "./cache-busca";
 import { classificarReuniao, estadoClassificacaoReuniao, registrarConcordanciaReuniao } from "@/lib/ai/decisao/reunioes";
 import { escolherRespostaPronta, recuperarFaqs, fonteDaFaq } from "./respostas-prontas";
 import {
@@ -80,16 +82,45 @@ async function fontesDaPergunta(
   pergunta: string,
   signal: AbortSignal,
   acervo?: AcervoInsights,
+  contexto?: unknown,
 ): Promise<FonteInsight[]> {
   const docs = await queryOne<{ existe: boolean }>(
     "select exists(select 1 from public.reunioes_insights_documentos where organization_id=$1 and reuniao_id=$2 and estado='pronto' and conteudo is not null) as existe",
     [j.organization_id, j.reuniao_id],
   );
   if (!docs?.existe && !(acervo?.ids.length ?? cfg.fontes_ids.length)) return [];
+  const chave = acervo ? await resolverChaveDeEmbedding(j.organization_id, "embedding_consultar") : undefined;
+  const modelo = chave ? modeloDeEmbedding(chave.provedor) : undefined;
+  const cacheId = acervo && modelo ? chaveDaBusca({
+    org: j.organization_id, reuniao: j.reuniao_id, participante: j.participante_id,
+    revisao: j.revisao, configuracao: cfg, acervo: acervo.assinatura, contexto, pergunta, modelo,
+  }) : null;
+  const referencias = cacheId ? lerCacheBusca(cacheId) : null;
+  if (referencias) {
+    // Reidrata texto no banco a cada uso. O cache não conserva conteúdo apagado
+    // e uma fonte revogada ou com versão diferente provoca nova busca.
+    const idsBase = referencias.filter((r) => r.origem === "acervo").map((r) => r.id);
+    const idsDocs = referencias.filter((r) => r.origem === "documento").map((r) => r.id);
+    const grupos = await Promise.allSettled([
+      idsBase.length ? query<FonteInsight>(`select c.id,s.name as nome,c.content as texto,'acervo'::text as origem,s.id as fonte_id
+        from public.ai_chunks c join public.ai_knowledge_sources s on s.organization_id=c.organization_id and s.id=c.knowledge_source_id
+        join public.ai_knowledge_versions v on v.organization_id=c.organization_id and v.id=c.kb_version_id
+        where c.organization_id=$1 and c.id=any($2::uuid[]) and s.id=any($3::uuid[]) and s.is_active and s.status='ready'
+          and s.active_kb_version_id=c.kb_version_id and v.is_active and v.status='ready' and v.embedding_model=$4`,
+        [j.organization_id, idsBase, acervo!.ids, modelo]) : Promise.resolve([]),
+      idsDocs.length ? query<FonteInsight>(`select t.id,d.nome,t.conteudo as texto,'documento'::text as origem from public.reunioes_insights_trechos t
+        join public.reunioes_insights_documentos d on d.organization_id=t.organization_id and d.reuniao_id=t.reuniao_id and d.id=t.documento_id
+        where t.organization_id=$1 and t.reuniao_id=$2 and t.id=any($3::uuid[]) and t.modelo=$4 and t.conteudo is not null and d.conteudo is not null and d.estado='pronto'`,
+        [j.organization_id, j.reuniao_id, idsDocs, modelo]) : Promise.resolve([]),
+    ]);
+    const atuais = grupos.flatMap((r) => { if (r.status === "rejected") throw r.reason; return r.value; });
+    if (atuais.length === referencias.length) return referencias.map((r) => ({ ...atuais.find((f) => f.id === r.id)!, similaridade: r.similaridade }));
+  }
   const embedding = await embedText(pergunta, {
     organizationId: j.organization_id,
     ponto: "embedding_consultar",
     abortSignal: signal,
+    ...(chave ? { chave } : {}),
   });
   const fontesAtivas = acervo
     ? acervo.ids.map((id) => ({ id }))
@@ -99,7 +130,7 @@ async function fontesDaPergunta(
           [j.organization_id, cfg.fontes_ids],
         )
       : [];
-  const base = await buscarConhecimento(
+  const resultados = await Promise.allSettled([buscarConhecimento(
     createAdminClient(),
     {
       organizationId: j.organization_id,
@@ -109,17 +140,20 @@ async function fontesDaPergunta(
       limiar: 0.4,
     },
     { embed: async () => embedding },
-  );
-  const arquivos = docs?.existe
-    ? await query<{ id: string; nome: string; conteudo: string }>(
+  ), docs?.existe
+    ? query<{ id: string; nome: string; conteudo: string }>(
         `select t.id,d.nome,t.conteudo from public.reunioes_insights_trechos t
     join public.reunioes_insights_documentos d on d.organization_id=t.organization_id and d.reuniao_id=t.reuniao_id and d.id=t.documento_id
     where t.organization_id=$1 and t.reuniao_id=$2 and t.modelo=$3 and t.embedding is not null and t.conteudo is not null and d.estado='pronto'
     and 1-(t.embedding<=>$4::vector)>=0.4 order by t.embedding<=>$4::vector limit 5`,
         [j.organization_id, j.reuniao_id, embedding.model, JSON.stringify(embedding.embedding)],
       )
-    : [];
-  return [
+    : Promise.resolve([])]);
+  const [resultadoBase, resultadoArquivos] = resultados;
+  if (resultadoBase.status === "rejected") throw resultadoBase.reason;
+  if (resultadoArquivos.status === "rejected") throw resultadoArquivos.reason;
+  const base = resultadoBase.value, arquivos = resultadoArquivos.value;
+  const fontes: FonteInsight[] = [
     ...base.trechos.map((t) => ({
       id: t.chunk_id,
       nome: t.source_name ?? "Material da empresa",
@@ -135,6 +169,8 @@ async function fontesDaPergunta(
       origem: "documento" as const,
     })),
   ];
+  if (cacheId && modelo === embedding.model) guardarCacheBusca(cacheId, fontes);
+  return fontes;
 }
 async function processar(j: Trabalho): Promise<void> {
   const inicio = performance.now();
@@ -213,6 +249,7 @@ async function processar(j: Trabalho): Promise<void> {
       await fim("falhou", "limite_reuniao");
       return;
     }
+    const inicioContexto = performance.now();
     const falas = await query<{ id: string; texto: string }>(
       `select id::text,texto from public.reunioes_transcricao_trechos where organization_id=$1 and reuniao_id=$2 and participante_id=$3 and texto is not null
       and (id=$4::bigint or ($5='automatico' and fim_em>=now()-interval '15 seconds')) order by inicio_em limit 12`,
@@ -238,10 +275,10 @@ async function processar(j: Trabalho): Promise<void> {
       from public.reunioes_insights i where i.organization_id=$1 and i.reuniao_id=$2 and i.pergunta is not null and i.criada_em>now()-interval '5 minutes' order by i.criada_em desc limit 12`,
       [j.organization_id, j.reuniao_id],
     );
-    const contexto = await query<{ nome: string; texto: string }>(
+    const contexto = await query<{ id?: string; nome: string; texto: string }>(
       `with ancora as (
       select fim_em from public.reunioes_transcricao_trechos where organization_id=$1 and reuniao_id=$2 and id=$3::bigint limit 1)
-      select p.nome,t.texto from public.reunioes_transcricao_trechos t
+      select t.id::text as id,p.nome,t.texto from public.reunioes_transcricao_trechos t
       join public.reunioes_participantes p on p.organization_id=t.organization_id and p.reuniao_id=t.reuniao_id and p.id=t.participante_id cross join ancora a
       where t.organization_id=$1 and t.reuniao_id=$2 and t.texto is not null and t.fim_em>=a.fim_em-interval '45 seconds'
       and t.fim_em<=case when $4='manual' then a.fim_em else now() end
@@ -269,11 +306,19 @@ async function processar(j: Trabalho): Promise<void> {
     };
     const referencias = acervo ? await lerReferenciasAssunto(escopoAssunto, acervo) : [];
     const curto = prepararContexto(texto, contexto.slice().reverse(), referencias);
+    const faqsIncorretas = cfg.respostas_prontas ? await query<{ faq_id: string }>(
+      `select distinct fonte->>'faq_id' as faq_id from public.reunioes_insights i
+       cross join lateral jsonb_array_elements(coalesce(i.fontes,'[]'::jsonb)) fonte
+       where i.organization_id=$1 and i.reuniao_id=$2 and fonte ? 'faq_id'
+         and exists(select 1 from public.reunioes_insights_feedback f where f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.valor='incorreto') limit 100`,
+      [j.organization_id, j.reuniao_id]) : [];
+    tempos.contexto_ms = Math.round(performance.now() - inicioContexto);
     const consultaAntecipada = new Map<string, Promise<FonteInsight[]>>();
     const buscar = (pergunta: string) => {
       let consulta = consultaAntecipada.get(pergunta);
       if (!consulta) {
-        consulta = fontesDaPergunta(j, cfg, pergunta, abort.signal, acervo);
+        const consultaComAssunto = referencias.length ? JSON.stringify({ pergunta, referencias }) : pergunta;
+        consulta = fontesDaPergunta(j, cfg, consultaComAssunto, abort.signal, acervo, curto);
         consultaAntecipada.set(pergunta, consulta);
       }
       return consulta;
@@ -409,13 +454,10 @@ async function processar(j: Trabalho): Promise<void> {
                 .filter((f) => f.origem === "acervo")
                 .map((f) => ({ id: f.id, similaridade: f.similaridade ?? 0 })),
               acervo.ids,
-            )
+            ).catch(() => { motivoReserva = "faq_indisponivel"; return []; })
           : [];
-      const novasReferencias = referenciasDaFala(
-        [...curto.contexto.map((c) => c.texto), texto].join(" "),
-        candidatas,
-        j.trecho_id,
-      );
+      const novasReferencias = [...curto.contexto, { id: j.trecho_id, nome: "", texto }].reverse()
+        .flatMap((c) => c.id ? referenciasDaFala(c.texto, candidatas, c.id) : []).slice(0, 1);
       // Uma mudança/correção sem referência inequívoca desfaz a anterior.
       const referenciasAtuais = novasReferencias.length
         ? novasReferencias
@@ -424,9 +466,9 @@ async function processar(j: Trabalho): Promise<void> {
           : referencias;
       const pronta = cfg.respostas_prontas
         ? escolherRespostaPronta(
-            o.pergunta,
+            texto,
             candidatas,
-            anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? []),
+            [...faqsIncorretas.map((f) => f.faq_id), ...anteriores.filter((a) => a.incorreta).flatMap((a) => a.faq_ids ?? [])],
             referenciasAtuais.map((r) => r.nome),
           )
         : null;
@@ -461,6 +503,7 @@ async function processar(j: Trabalho): Promise<void> {
                   pergunta: o.pergunta,
                   fala: texto,
                   contexto: curto.contexto,
+                  referencias: referenciasAtuais,
                   fontes,
                   feedback: anteriores.filter((a) => a.incorreta),
                 }),
@@ -471,12 +514,15 @@ async function processar(j: Trabalho): Promise<void> {
         resposta = lerJson(geracao.result.text, respostaInsightSchema);
         chamada = geracao.callId;
       }
+      const inicioValidacao = performance.now();
       const conferida = conferirResposta(resposta, fontes);
       if (abort.signal.aborted || !(await vigente(j, cfg))) {
         await fim("cancelado");
         return;
       }
       await etapa("validando");
+      const validacaoMs = Math.round(performance.now() - inicioValidacao);
+      const inicioPersistencia = performance.now();
       const salvo = await transacaoContato(j.organization_id, j.reuniao_id, async (db) => {
         if (acervo && !(await travarAcervoInsights(db, j.organization_id, cfg, acervo)))
           throw Object.assign(new Error("acervo_alterado"), { name: "acervo_alterado" });
@@ -493,11 +539,13 @@ async function processar(j: Trabalho): Promise<void> {
           processamento_ms: Math.round(performance.now() - inicio),
           oportunidade_ms: Math.round(performance.now() - inicioOportunidade),
           fontes_ms: (tempos.fontes_ms ?? 0) - (temposAntes.fontes_ms ?? 0),
+          contexto_ms: tempos.contexto_ms!,
+          validacao_ms: validacaoMs,
         };
         if (tempos.jev_ms !== undefined) temposOportunidade.jev_ms = tempos.jev_ms;
         if (tempos.deteccao_ms !== undefined) temposOportunidade.deteccao_ms = tempos.deteccao_ms;
         if (tempos.busca_antecipada_ms !== undefined) temposOportunidade.busca_antecipada_ms = tempos.busca_antecipada_ms;
-        if (origem === "gerada" && chamada)
+        if (origem === "gerada")
           temposOportunidade.geracao_ms = (tempos.geracao_ms ?? 0) - (temposAntes.geracao_ms ?? 0);
         const gravados = (
           await db.query(
@@ -530,6 +578,12 @@ async function processar(j: Trabalho): Promise<void> {
         if (gravados.length && acervo) await guardarReferenciasAssunto(db, escopoAssunto, referenciasAtuais);
         return gravados;
       });
+      if (salvo.length) await query(`update public.reunioes_insights set tempos_oportunidade=tempos_oportunidade || $3::jsonb
+        where organization_id=$1 and id=any($2::uuid[]) and pergunta is not null`, [j.organization_id, salvo.map((r: { id: string }) => r.id), JSON.stringify({
+          persistencia_ms: Math.round(performance.now() - inicioPersistencia),
+          processamento_ms: Math.round(performance.now() - inicio),
+          oportunidade_ms: Math.round(performance.now() - inicioOportunidade),
+        })]).catch(() => logger.warn("reunioes.insights_tempos_publicacao_indisponiveis", { organization_id: j.organization_id, trabalho_id: j.id }));
       gerados += salvo.length;
       anteriores.push({ pergunta: o.pergunta, incorreta: false });
     }

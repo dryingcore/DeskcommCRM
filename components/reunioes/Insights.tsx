@@ -103,10 +103,10 @@ export function useInsights(base: string, aberto: boolean) {
         timerExibicoes.current = null;
         const medicoes = exibicoes.current.pendentes.splice(0, 50);
         if (medicoes.length)
-          void chamar(base, "/insights", { acao: "medir_exibicoes", medicoes }).catch(() => {});
+          void chamar(base, "/insights", { acao: "medir_exibicoes", medicoes }).then(() => ler()).catch(() => {});
       }, 200);
     },
-    [base],
+    [base, ler],
   );
   useEffect(
     () => () => {
@@ -283,9 +283,14 @@ function TemposInsight({ insight }: { insight: Insight }) {
     [t("Fila"), fila],
     [t("Identificação"), tempos?.deteccao_ms],
     [t("JEV"), tempos?.jev_ms],
+    [t("Contexto"), tempos?.contexto_ms],
+    [t("Busca antecipada"), tempos?.busca_antecipada_ms],
     [t("Busca"), tempos?.fontes_ms],
     [t("Geração"), tempos?.geracao_ms],
+    [t("Validação"), tempos?.validacao_ms],
+    [t("Publicação"), tempos?.persistencia_ms],
     [t("Total"), total],
+    [t("Até a tela"), insight.recebimento_ate_tela_ms],
   ] as const;
   if (!metricas.some(([, valor]) => valido(valor)))
     return (
@@ -305,7 +310,7 @@ function TemposInsight({ insight }: { insight: Insight }) {
       }
       className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground tabular-nums"
     >
-      {metricas.map(([rotulo, valor]) => (
+      {metricas.filter(([rotulo, valor]) => valido(valor) || [t("Fila"), t("Identificação"), t("Busca"), t("Geração"), t("Total")].includes(rotulo)).map(([rotulo, valor]) => (
         <div key={rotulo} className="flex gap-1 whitespace-nowrap">
           <dt>{rotulo}</dt>
           <dd className={rotulo === t("Total") ? "font-medium" : undefined}>
@@ -316,6 +321,7 @@ function TemposInsight({ insight }: { insight: Insight }) {
                   ? `${Math.round(valor)} ms`
                   : `${(valor / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
                 : "—"}
+            {rotulo === t("Até a tela") && valido(insight.incerteza_ms) ? ` ±${insight.incerteza_ms} ms` : ""}
           </dd>
         </div>
       ))}
@@ -327,18 +333,20 @@ function Cartao({
   estado,
   fixado,
   onFixar,
+  medirExibicao = false,
 }: {
   insight: Insight;
   estado: EstadoInsights;
   fixado: boolean;
   onFixar: () => void;
+  medirExibicao?: boolean;
 }) {
   const t = useT();
   const [copiado, setCopiado] = useState(false);
   const elemento = useRef<HTMLElement>(null);
   useEffect(() => {
     if (
-      !estado.registrarExibicao ||
+      !medirExibicao || !estado.registrarExibicao ||
       !elemento.current ||
       typeof IntersectionObserver === "undefined"
     )
@@ -351,7 +359,7 @@ function Cartao({
     });
     observar.observe(elemento.current);
     return () => observar.disconnect();
-  }, [estado.registrarExibicao, insight]);
+  }, [estado.registrarExibicao, insight, medirExibicao]);
   const r = insight.resposta;
   return (
     <article
@@ -959,7 +967,7 @@ export function PainelInsights({
                           "Usa uma resposta completa de perguntas e respostas quando ela for adequada. Nos demais casos, a IA elabora a sugestão com as fontes.",
                         )}
                       </p>
-                      <Link href="/app/ai/providers?reunioes=1" className="text-xs underline">
+                      <Link href="/app/ai/providers" className="text-xs underline">
                         {t("Configurar classificação com JEV")}
                       </Link>
                     </fieldset>
@@ -1287,6 +1295,7 @@ export function PainelInsights({
               <Cartao
                 key={i.id}
                 insight={i}
+                medirExibicao={!historico}
                 estado={estado}
                 fixado={fixado === i.id}
                 onFixar={() => setFixado((id) => (id === i.id ? null : i.id))}

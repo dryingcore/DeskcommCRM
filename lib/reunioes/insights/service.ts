@@ -38,11 +38,12 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
     await Promise.all([
       query<Insight>(
         `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,i.origem,i.tempos_oportunidade,i.motivo_reserva,
-        t.recebido_em as texto_recebido_em,i.criada_em as publicada_em,p.nome as participante_nome,f.valor as feedback,j.tempos from public.reunioes_insights i
+        t.recebido_em as texto_recebido_em,i.criada_em as publicada_em,e.recebimento_ate_tela_ms,e.incerteza_ms,p.nome as participante_nome,f.valor as feedback,j.tempos from public.reunioes_insights i
       join public.reunioes_insights_trabalhos j on j.organization_id=i.organization_id and j.reuniao_id=i.reuniao_id and j.id=i.trabalho_id
       join public.reunioes_participantes p on p.organization_id=j.organization_id and p.reuniao_id=j.reuniao_id and p.id=j.participante_id
       left join public.reunioes_transcricao_trechos t on t.organization_id=j.organization_id and t.reuniao_id=j.reuniao_id and t.id=j.trecho_id
       left join public.reunioes_insights_feedback f on f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.usuario_id=$3
+      left join public.reunioes_insights_exibicoes e on e.organization_id=i.organization_id and e.reuniao_id=i.reuniao_id and e.insight_id=i.id and e.usuario_id=$3
       where i.organization_id=$1 and i.reuniao_id=$2 and i.pergunta is not null order by i.criada_em desc limit 50`,
         [a.orgId, a.reuniaoId, a.usuarioId],
       ),
@@ -83,6 +84,7 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
     c.configuracao.usar_acervo_agente && podeEncerrar(r, a)
       ? await lerAcervoInsights(a.orgId, c.configuracao).catch(() => null)
       : null;
+  const relogio = await queryOne<{ agora: Date }>("select clock_timestamp() as agora");
   return {
     ...c,
     pode_configurar: podeEncerrar(r, a),
@@ -94,7 +96,7 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
     fontes,
     agentes,
     acervo_agente: acervo?.materiais ?? [],
-    servidor_em: new Date().toISOString(),
+    servidor_em: relogio?.agora ? new Date(relogio.agora).toISOString() : undefined,
     pesquisa_configurada: !!pesquisa,
     limite_atingido: !!limite?.atingido,
   };
