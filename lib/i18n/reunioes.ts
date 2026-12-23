@@ -1,17 +1,60 @@
 export const TEXTOS_REUNIOES = {
-  "A IA de linguagem foi usada porque a classificação exigiu confirmação.": { es: "Se usó la IA de lenguaje porque la clasificación requirió confirmación.", en: "Language AI was used because classification needed confirmation." },
-  "A fala exigiu mais contexto para ser analisada.": { es: "La intervención requirió más contexto para analizarse.", en: "The speech required more context for analysis." },
-  "A IA de linguagem preparou a consulta web autorizada.": { es: "La IA de lenguaje preparó la consulta web autorizada.", en: "Language AI prepared the authorized web query." },
-  "Não havia resposta pronta adequada; a IA elaborou a sugestão.": { es: "No había una respuesta preparada adecuada; la IA elaboró la sugerencia.", en: "No suitable saved answer was available; AI generated the suggestion." },
-  "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.": { es: "Falló la consulta de respuestas preparadas; la IA usó las evidencias disponibles.", en: "Saved answer lookup failed; AI used the available evidence." },
-  "O classificador rápido estava indisponível; a IA de linguagem assumiu.": { es: "El clasificador rápido no estaba disponible; la IA de lenguaje tomó el relevo.", en: "The fast classifier was unavailable; language AI took over." },
-  "Identificar perguntas e objeções na reunião": { es: "Identificar preguntas y objeciones en la reunión", en: "Identify meeting questions and objections" },
-  "Classifica as falas acompanhadas e o contexto recente, sem escrever ou enviar respostas ao cliente.": { es: "Clasifica las intervenciones seguidas y el contexto reciente, sin redactar ni enviar respuestas al cliente.", en: "Classifies followed speech and recent context without writing or sending customer replies." },
-  "Classifica falas claras da reunião; referências ambíguas e falhas continuam com a IA de linguagem.": { es: "Clasifica intervenciones claras de la reunión; las referencias ambiguas y los fallos siguen con la IA de lenguaje.", en: "Classifies clear meeting speech; ambiguous references and failures fall back to the language AI." },
-  "Permitir que o modelo de decisão classifique as falas acompanhadas e seu contexto recente. A IA de linguagem continua disponível como reserva.": { es: "Permitir que el modelo de decisión clasifique las intervenciones seguidas y su contexto reciente. La IA de lenguaje sigue disponible como respaldo.", en: "Allow the decision model to classify followed speech and recent context. The language AI remains available as a fallback." },
-  "O modelo de decisão identifica perguntas e objeções; a IA de linguagem assume quando houver dúvida.": { es: "El modelo de decisión identifica preguntas y objeciones; la IA de lenguaje interviene cuando hay dudas.", en: "The decision model identifies questions and objections; the language AI takes over when uncertain." },
-  "análises em que os classificadores concordaram em": { es: "análisis en los que los clasificadores coincidieron al", en: "analyses where classifiers agreed to" },
-  "reconhecer ou descartar uma oportunidade comercial.": { es: "reconocer o descartar una oportunidad comercial.", en: "identify or dismiss a sales opportunity." },
+  "A IA de linguagem foi usada porque a classificação exigiu confirmação.": {
+    es: "Se usó la IA de lenguaje porque la clasificación requirió confirmación.",
+    en: "Language AI was used because classification needed confirmation.",
+  },
+  "A fala exigiu mais contexto para ser analisada.": {
+    es: "La intervención requirió más contexto para analizarse.",
+    en: "The speech required more context for analysis.",
+  },
+  "A IA de linguagem preparou a consulta web autorizada.": {
+    es: "La IA de lenguaje preparó la consulta web autorizada.",
+    en: "Language AI prepared the authorized web query.",
+  },
+  "Não havia resposta pronta adequada; a IA elaborou a sugestão.": {
+    es: "No había una respuesta preparada adecuada; la IA elaboró la sugerencia.",
+    en: "No suitable saved answer was available; AI generated the suggestion.",
+  },
+  "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.": {
+    es: "Falló la consulta de respuestas preparadas; la IA usó las evidencias disponibles.",
+    en: "Saved answer lookup failed; AI used the available evidence.",
+  },
+  "O classificador rápido estava indisponível; a IA de linguagem assumiu.": {
+    es: "El clasificador rápido no estaba disponible; la IA de lenguaje tomó el relevo.",
+    en: "The fast classifier was unavailable; language AI took over.",
+  },
+  "Identificar perguntas e objeções na reunião": {
+    es: "Identificar preguntas y objeciones en la reunión",
+    en: "Identify meeting questions and objections",
+  },
+  "Classifica as falas acompanhadas e o contexto recente, sem escrever ou enviar respostas ao cliente.":
+    {
+      es: "Clasifica las intervenciones seguidas y el contexto reciente, sin redactar ni enviar respuestas al cliente.",
+      en: "Classifies followed speech and recent context without writing or sending customer replies.",
+    },
+  "Classifica falas claras da reunião; referências ambíguas e falhas continuam com a IA de linguagem.":
+    {
+      es: "Clasifica intervenciones claras de la reunión; las referencias ambiguas y los fallos siguen con la IA de lenguaje.",
+      en: "Classifies clear meeting speech; ambiguous references and failures fall back to the language AI.",
+    },
+  "Permitir que o modelo de decisão classifique as falas acompanhadas e seu contexto recente. A IA de linguagem continua disponível como reserva.":
+    {
+      es: "Permitir que el modelo de decisión clasifique las intervenciones seguidas y su contexto reciente. La IA de lenguaje sigue disponible como respaldo.",
+      en: "Allow the decision model to classify followed speech and recent context. The language AI remains available as a fallback.",
+    },
+  "O modelo de decisão identifica perguntas e objeções; a IA de linguagem assume quando houver dúvida.":
+    {
+      es: "El modelo de decisión identifica preguntas y objeciones; la IA de lenguaje interviene cuando hay dudas.",
+      en: "The decision model identifies questions and objections; the language AI takes over when uncertain.",
+    },
+  "análises em que os classificadores concordaram em": {
+    es: "análisis en los que los clasificadores coincidieron al",
+    en: "analyses where classifiers agreed to",
+  },
+  "reconhecer ou descartar uma oportunidade comercial.": {
+    es: "reconocer o descartar una oportunidad comercial.",
+    en: "identify or dismiss a sales opportunity.",
+  },
   Contexto: { es: "Contexto", en: "Context" },
   "Busca antecipada": { es: "Búsqueda anticipada", en: "Early search" },
   Validação: { es: "Validación", en: "Validation" },

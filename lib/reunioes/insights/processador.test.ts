@@ -18,7 +18,11 @@ const m = vi.hoisted(() => ({
   travar: vi.fn(),
   faqs: vi.fn(),
 }));
-vi.mock("./cache-busca", () => ({ chaveDaBusca: () => "teste", lerCacheBusca: () => null, guardarCacheBusca: vi.fn() }));
+vi.mock("./cache-busca", () => ({
+  chaveDaBusca: () => "teste",
+  lerCacheBusca: () => null,
+  guardarCacheBusca: vi.fn(),
+}));
 vi.mock("@/lib/ai/decisao/reunioes", () => ({
   registrarConcordanciaReuniao: vi.fn(),
   classificarReuniao: m.jev,
@@ -48,7 +52,10 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
 }));
 vi.mock("@/lib/ai/knowledge/busca", () => ({ buscarConhecimento: m.base }));
 vi.mock("@/lib/ai/embed", () => ({ embedText: m.embed }));
-vi.mock("@/lib/ai/embeddings/chave", () => ({ resolverChaveDeEmbedding: async () => ({ provedor: "openai" }), modeloDeEmbedding: () => "teste" }));
+vi.mock("@/lib/ai/embeddings/chave", () => ({
+  resolverChaveDeEmbedding: async () => ({ provedor: "openai" }),
+  modeloDeEmbedding: () => "teste",
+}));
 vi.mock("../acesso-modulo", () => ({ exigirAtivo: async () => {} }));
 vi.mock("./configuracao", () => ({ lerConfiguracao: m.config }));
 vi.mock("./documentos", () => ({ indexarDocumento: vi.fn() }));
@@ -160,14 +167,85 @@ beforeEach(() => {
     });
 });
 describe("processamento durável de insights", () => {
+  it("JEV claro e FAQ vigente publicam sem nenhuma chamada à LLM", async () => {
+    m.estadoJev.mockResolvedValue("decidindo");
+    m.jev.mockResolvedValue({
+      motivo: "classificada",
+      decisao: {
+        utilizavel: true,
+        tipo: "pergunta",
+        confianca: 0.99,
+        ambiguo: 0.01,
+        multiplas: 0.01,
+      },
+    });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        respostas_prontas: true,
+      },
+      revisao: 1,
+    });
+    m.faqs.mockResolvedValue([
+      {
+        chunk_id: "fonte",
+        fonte_id: "f",
+        versao_id: "v",
+        faq_id: "faq",
+        nome: "Entrega",
+        pergunta: oportunidade.citacao,
+        resposta: "De três a cinco dias úteis.",
+        similaridade: 0.99,
+      },
+    ]);
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).not.toHaveBeenCalled();
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
+    expect(insert?.[1][10]).toBe("pronta");
+    expect(JSON.parse(insert?.[1][7]).resposta).toBe("De três a cinco dias úteis.");
+  });
   it("ambiguidade no JEV mantém a elaboração pela IA mesmo com uma FAQ literal recuperada", async () => {
     m.estadoJev.mockResolvedValue("decidindo");
-    m.jev.mockResolvedValue({ motivo: "incerta", decisao: { utilizavel: false, confianca: 0.99, ambiguo: 0.9, multiplas: 0.01, tipo: "pergunta" } });
-    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
-    m.faqs.mockResolvedValue([{ chunk_id: "fonte", fonte_id: "f", versao_id: "v", faq_id: "faq", nome: "Entrega", pergunta: oportunidade.citacao, resposta: "Resposta cadastrada", similaridade: 0.99 }]);
+    m.jev.mockResolvedValue({
+      motivo: "incerta",
+      decisao: {
+        utilizavel: false,
+        confianca: 0.99,
+        ambiguo: 0.9,
+        multiplas: 0.01,
+        tipo: "pergunta",
+      },
+    });
+    m.config.mockResolvedValue({
+      configuracao: {
+        ...CONFIGURACAO_INSIGHTS,
+        habilitado: true,
+        fontes_ids: ["f"],
+        respostas_prontas: true,
+      },
+      revisao: 1,
+    });
+    m.faqs.mockResolvedValue([
+      {
+        chunk_id: "fonte",
+        fonte_id: "f",
+        versao_id: "v",
+        faq_id: "faq",
+        nome: "Entrega",
+        pergunta: oportunidade.citacao,
+        resposta: "Resposta cadastrada",
+        similaridade: 0.99,
+      },
+    ]);
     await insightsReuniaoHandler.handle(evento);
     expect(m.llm).toHaveBeenCalledTimes(2);
-    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    const insert = m.query.mock.calls.find((c) =>
+      c[0].includes("insert into public.reunioes_insights("),
+    );
     expect(insert?.[1][10]).toBe("gerada");
     expect(insert?.[1][12]).toBe("incerta");
   });
@@ -215,20 +293,18 @@ describe("processamento durável de insights", () => {
     await vi.waitFor(() => expect(m.embed).toHaveBeenCalled());
     expect(m.llm).not.toHaveBeenCalled();
     liberar({ motivo: "classificada", decisao: { utilizavel: true, tipo: "pergunta" } });
-    m.llm
-      .mockReset()
-      .mockResolvedValue({
-        result: {
-          text: JSON.stringify({
-            resposta: "Em três dias.",
-            fundamento: "Política",
-            proxima_pergunta: "",
-            fontes_ids: ["fonte"],
-            sustentada: true,
-          }),
-        },
-        callId: "chamada",
-      });
+    m.llm.mockReset().mockResolvedValue({
+      result: {
+        text: JSON.stringify({
+          resposta: "Em três dias.",
+          fundamento: "Política",
+          proxima_pergunta: "",
+          fontes_ids: ["fonte"],
+          sustentada: true,
+        }),
+      },
+      callId: "chamada",
+    });
     await andamento;
     expect(m.llm).toHaveBeenCalledTimes(1);
     expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_sugerir_resposta");

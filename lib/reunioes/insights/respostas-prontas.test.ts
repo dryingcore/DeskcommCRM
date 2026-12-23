@@ -16,11 +16,31 @@ const faq: FaqRecuperada = {
 };
 describe("FAQ elegível para resposta direta", () => {
   it.each(CENARIOS_INSIGHTS)("cenário $id: $fala", (c) => {
-    expect(Boolean(escolherRespostaPronta(c.fala, [{ ...faq, pergunta: c.pergunta, resposta: c.resposta }], []))).toBe(c.pronta);
+    expect(
+      Boolean(
+        escolherRespostaPronta(
+          c.fala,
+          [{ ...faq, pergunta: c.pergunta, resposta: c.resposta }],
+          [],
+        ),
+      ),
+    ).toBe(c.pronta);
   });
   it("qualificador e FAQ conflitante exigem elaboração mesmo com vetor quase idêntico", () => {
-    expect(escolherRespostaPronta("Qual o prazo de entrega internacional?", [{ ...faq, similaridade: 0.999 }], [])).toBeNull();
-    expect(escolherRespostaPronta(faq.pergunta, [faq, { ...faq, faq_id: "outro", resposta: "Em duas semanas." }], [])).toBeNull();
+    expect(
+      escolherRespostaPronta(
+        "Qual o prazo de entrega internacional?",
+        [{ ...faq, similaridade: 0.999 }],
+        [],
+      ),
+    ).toBeNull();
+    expect(
+      escolherRespostaPronta(
+        faq.pergunta,
+        [faq, { ...faq, faq_id: "outro", resposta: "Em duas semanas." }],
+        [],
+      ),
+    ).toBeNull();
   });
   it("preserva a resposta completa para uma pergunta cadastrada", () => {
     expect(escolherRespostaPronta("Qual o prazo de entrega?", [faq], [])?.resposta).toBe(

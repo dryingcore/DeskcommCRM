@@ -103,7 +103,9 @@ export function useInsights(base: string, aberto: boolean) {
         timerExibicoes.current = null;
         const medicoes = exibicoes.current.pendentes.splice(0, 50);
         if (medicoes.length)
-          void chamar(base, "/insights", { acao: "medir_exibicoes", medicoes }).then(() => ler()).catch(() => {});
+          void chamar(base, "/insights", { acao: "medir_exibicoes", medicoes })
+            .then(() => ler())
+            .catch(() => {});
       }, 200);
     },
     [base, ler],
@@ -279,7 +281,8 @@ function TemposInsight({ insight }: { insight: Insight }) {
     fala_extensa: "A fala exigiu mais contexto para ser analisada.",
     consulta_web: "A IA de linguagem preparou a consulta web autorizada.",
     faq_sem_correspondencia: "Não havia resposta pronta adequada; a IA elaborou a sugestão.",
-    faq_indisponivel: "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.",
+    faq_indisponivel:
+      "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.",
     indisponivel: "O classificador rápido estava indisponível; a IA de linguagem assumiu.",
     timeout: "O classificador rápido estava indisponível; a IA de linguagem assumiu.",
     disjuntor_aberto: "O classificador rápido estava indisponível; a IA de linguagem assumiu.",
@@ -311,32 +314,40 @@ function TemposInsight({ insight }: { insight: Insight }) {
   return (
     <dl
       aria-label={t("Tempos da análise")}
-      title={(
-        insight.tempos_oportunidade
+      title={
+        (insight.tempos_oportunidade
           ? t(
               "Tempos desta oportunidade. Etapas paralelas se sobrepõem; o total mede o relógio, sem somar essas durações.",
             )
           : t(
               "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.",
-            )
-      ) + (motivo ? ` ${t(motivo)}` : "")}
+            )) + (motivo ? ` ${t(motivo)}` : "")
+      }
       className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground tabular-nums"
     >
-      {metricas.filter(([rotulo, valor]) => valido(valor) || [t("Fila"), t("Identificação"), t("Busca"), t("Geração"), t("Total")].includes(rotulo)).map(([rotulo, valor]) => (
-        <div key={rotulo} className="flex gap-1 whitespace-nowrap">
-          <dt>{rotulo}</dt>
-          <dd className={rotulo === t("Total") ? "font-medium" : undefined}>
-            {rotulo === t("Geração") && insight.origem === "pronta"
-              ? t("Dispensada")
-              : valido(valor)
-                ? valor < 1000
-                  ? `${Math.round(valor)} ms`
-                  : `${(valor / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
-                : "—"}
-            {rotulo === t("Até a tela") && valido(insight.incerteza_ms) ? ` ±${insight.incerteza_ms} ms` : ""}
-          </dd>
-        </div>
-      ))}
+      {metricas
+        .filter(
+          ([rotulo, valor]) =>
+            valido(valor) ||
+            [t("Fila"), t("Identificação"), t("Busca"), t("Geração"), t("Total")].includes(rotulo),
+        )
+        .map(([rotulo, valor]) => (
+          <div key={rotulo} className="flex gap-1 whitespace-nowrap">
+            <dt>{rotulo}</dt>
+            <dd className={rotulo === t("Total") ? "font-medium" : undefined}>
+              {rotulo === t("Geração") && insight.origem === "pronta"
+                ? t("Dispensada")
+                : valido(valor)
+                  ? valor < 1000
+                    ? `${Math.round(valor)} ms`
+                    : `${(valor / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`
+                  : "—"}
+              {rotulo === t("Até a tela") && valido(insight.incerteza_ms)
+                ? ` ±${insight.incerteza_ms} ms`
+                : ""}
+            </dd>
+          </div>
+        ))}
     </dl>
   );
 }
@@ -358,7 +369,8 @@ function Cartao({
   const elemento = useRef<HTMLElement>(null);
   useEffect(() => {
     if (
-      !medirExibicao || !estado.registrarExibicao ||
+      !medirExibicao ||
+      !estado.registrarExibicao ||
       !elemento.current ||
       typeof IntersectionObserver === "undefined"
     )

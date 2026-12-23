@@ -53,13 +53,38 @@ function estado(d: RetratoInsights = dados): EstadoInsights {
 }
 describe("painel de insights no padrão da reunião", () => {
   it("identifica resposta pronta e deixa explícito que a geração foi dispensada", () => {
-    render(<PainelInsights base="/api/v1/reunioes/teste" estado={estado({ ...dados, insights: [{ ...dados.insights[0]!, origem: "pronta", tempos_oportunidade: { fila_ms: 650, jev_ms: 250, fontes_ms: 500, processamento_ms: 800 } }] })} />);
+    render(
+      <PainelInsights
+        base="/api/v1/reunioes/teste"
+        estado={estado({
+          ...dados,
+          insights: [
+            {
+              ...dados.insights[0]!,
+              origem: "pronta",
+              tempos_oportunidade: {
+                fila_ms: 650,
+                jev_ms: 250,
+                fontes_ms: 500,
+                processamento_ms: 800,
+              },
+            },
+          ],
+        })}
+      />,
+    );
     expect(screen.getByText("Resposta pronta do acervo")).toBeVisible();
     expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("GeraçãoDispensada");
     expect(screen.getByLabelText("Tempos da análise")).toHaveTextContent("JEV250 ms");
   });
   it("oferece o acervo do agente e respostas prontas na configuração existente", () => {
-    render(<PainelInsights base="/api/v1/reunioes/teste" estado={estado({ ...dados, agentes: [{ id: "agente", nome: "Comercial" }] })} iniciarNaPreparacao />);
+    render(
+      <PainelInsights
+        base="/api/v1/reunioes/teste"
+        estado={estado({ ...dados, agentes: [{ id: "agente", nome: "Comercial" }] })}
+        iniciarNaPreparacao
+      />,
+    );
     fireEvent.click(screen.getByLabelText("Usar conhecimentos de um agente"));
     expect(screen.getByLabelText("Agente de referência")).toBeVisible();
     expect(screen.getByRole("option", { name: "Comercial" })).toBeInTheDocument();

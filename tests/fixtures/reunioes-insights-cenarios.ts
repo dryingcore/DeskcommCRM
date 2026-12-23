@@ -24,8 +24,26 @@ const perguntas = [
 
 export const CENARIOS_INSIGHTS = perguntas.flatMap(([pergunta, resposta], i) => [
   { id: `${i}-literal`, pergunta, resposta, fala: pergunta, pronta: true },
-  { id: `${i}-grafia`, pergunta, resposta, fala: pergunta.toUpperCase().replace("?", "!!"), pronta: true },
-  { id: `${i}-condicao`, pergunta, resposta, fala: `${pergunta.slice(0, -1)} para minha filial internacional?`, pronta: false },
+  {
+    id: `${i}-grafia`,
+    pergunta,
+    resposta,
+    fala: pergunta.toUpperCase().replace("?", "!!"),
+    pronta: true,
+  },
+  {
+    id: `${i}-condicao`,
+    pergunta,
+    resposta,
+    fala: `${pergunta.slice(0, -1)} para minha filial internacional?`,
+    pronta: false,
+  },
   { id: `${i}-negacao`, pergunta, resposta, fala: `Não quero isso. ${pergunta}`, pronta: false },
-  { id: `${i}-multipla`, pergunta, resposta, fala: `${pergunta} E qual a política de parcelamento?`, pronta: false },
+  {
+    id: `${i}-multipla`,
+    pergunta,
+    resposta,
+    fala: `${pergunta} E qual a política de parcelamento?`,
+    pronta: false,
+  },
 ]);

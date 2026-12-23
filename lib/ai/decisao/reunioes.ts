@@ -64,7 +64,13 @@ export function estadoClassificacaoReuniao(pool: pg.Pool, organizationId: string
 /** Só devolve sinais. O módulo de reuniões decide e publica a sugestão privada. */
 export async function classificarReuniao(
   pool: pg.Pool,
-  entrada: { organizationId: string; fala: string; contexto: unknown; referencias: unknown; trabalhoId?: string },
+  entrada: {
+    organizationId: string;
+    fala: string;
+    contexto: unknown;
+    referencias: unknown;
+    trabalhoId?: string;
+  },
   deps: DependenciasDoPonto = {},
 ): Promise<{ decisao: ClassificacaoReuniao | null; motivo: string }> {
   const estado = await estadoDaTarefaNoPool(pool, entrada.organizationId, TAREFA_DOS_INSIGHTS);
@@ -161,9 +167,17 @@ export async function classificarReuniao(
 }
 
 /** Só há concordância quando a LLM realmente classificou a mesma fala. */
-export async function registrarConcordanciaReuniao(pool: pg.Pool, org: string, trabalho: string, rotulo: string) {
+export async function registrarConcordanciaReuniao(
+  pool: pg.Pool,
+  org: string,
+  trabalho: string,
+  rotulo: string,
+) {
   try {
-    await pool.query("update public.jev_observacoes set rotulo_atual=$3 where organization_id=$1 and tarefa='reunioes_insights' and job_id=$2 and rotulo_atual is null", [org, trabalho, rotulo]);
+    await pool.query(
+      "update public.jev_observacoes set rotulo_atual=$3 where organization_id=$1 and tarefa='reunioes_insights' and job_id=$2 and rotulo_atual is null",
+      [org, trabalho, rotulo],
+    );
   } catch {
     logger.warn("reunioes.insights_concordancia_indisponivel", { organization_id: org });
   }

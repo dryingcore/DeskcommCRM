@@ -443,7 +443,8 @@ export async function indexarFonte(fonte: FonteRow, chave: ChaveDeEmbedding): Pr
   const hashDoConteudo = computeContentHash(
     // A identidade/snapshot da FAQ também precisa mudar ao preparar um índice antigo.
     // Outros tipos conservam a detecção incremental já usada pelo atendimento.
-    tipo === "faq" ? JSON.stringify(pedacos.map((p) => ({ content: p.content, metadata: p.metadata })))
+    tipo === "faq"
+      ? JSON.stringify(pedacos.map((p) => ({ content: p.content, metadata: p.metadata })))
       : pedacos.map((p) => p.content).join("\n---\n"),
   );
   if (

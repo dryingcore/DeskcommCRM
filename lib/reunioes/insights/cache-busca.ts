@@ -21,6 +21,9 @@ export function guardarCacheBusca(chave: string, fontes: FonteInsight[], agora =
   while (consultas.size >= LIMITE_CACHE_BUSCA) consultas.delete(consultas.keys().next().value!);
   consultas.set(chave, {
     expira: agora + TTL_BUSCA_MS,
-    referencias: fontes.filter((f) => f.origem !== "web").slice(0, 10).map(({ id, origem, similaridade }) => ({ id, origem, similaridade })),
+    referencias: fontes
+      .filter((f) => f.origem !== "web")
+      .slice(0, 10)
+      .map(({ id, origem, similaridade }) => ({ id, origem, similaridade })),
   });
 }
