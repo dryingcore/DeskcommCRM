@@ -121,7 +121,7 @@ async function fontesDaPergunta(
     const grupos = await Promise.allSettled([
       idsBase.length
         ? query<FonteInsight>(
-            `select c.id,s.name as nome,c.content as texto,'acervo'::text as origem,s.id as fonte_id
+            `select c.id,s.name as nome,c.content as texto,'acervo'::text as origem,s.id as fonte_id,c.kb_version_id as versao_id
         from public.ai_chunks c join public.ai_knowledge_sources s on s.organization_id=c.organization_id and s.id=c.knowledge_source_id
         join public.ai_knowledge_versions v on v.organization_id=c.organization_id and v.id=c.kb_version_id
         where c.organization_id=$1 and c.id=any($2::uuid[]) and s.id=any($3::uuid[]) and s.is_active and s.status='ready'
@@ -196,6 +196,7 @@ async function fontesDaPergunta(
       texto: t.content,
       origem: "acervo" as const,
       fonte_id: t.knowledge_source_id ?? undefined,
+      versao_id: acervo?.materiais.find((f) => f.id === t.knowledge_source_id)?.versao_id ?? undefined,
       similaridade: t.similarity,
     })),
     ...arquivos.map((t) => ({
