@@ -44,6 +44,13 @@ beforeEach(() => {
   m.query.mockResolvedValue({ rows: [] });
 });
 describe("JEV identifica oportunidades sem gerar texto", () => {
+  it("probabilidade ausente não vira confiança zero: usa a reserva", async () => {
+    const r = resultado();
+    r.respostas.tipo.probabilidades = {} as typeof r.respostas.tipo.probabilidades;
+    m.decidir.mockResolvedValue(r);
+    expect(await classificarReuniao(pool, entrada)).toEqual({ decisao: null, motivo: "resposta_ilegivel" });
+    expect(m.query).not.toHaveBeenCalled();
+  });
   it("desligado não manda a conversa ao fornecedor", async () => {
     m.estado.mockResolvedValue("desligada");
     expect((await classificarReuniao(pool, entrada)).decisao).toBeNull();

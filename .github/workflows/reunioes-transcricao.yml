@@ -53,7 +53,7 @@ jobs:
       - name: Integração do worker, baseline e governança do CI
         run: pnpm exec vitest run tests/unit/drain-loop-carrega-deps-sob-tsx.test.ts tests/unit/playbook-cita-a-ferramenta.test.ts tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts tests/unit/reunioes-migrations-fork.test.ts tests/unit/concorrencia-so-nos-jobs-pesados.test.ts tests/unit/gatilho-dos-jobs-de-entrega.test.ts --maxWorkers=2 --no-file-parallelism
       - name: Cadastro JEV e atualização da identidade das FAQs
-        run: pnpm exec vitest run app/api/v1/ai/jev/route.test.ts tests/unit/rag-indexer-pula-o-que-nao-mudou.test.ts --maxWorkers=2 --no-file-parallelism
+        run: pnpm exec vitest run app/api/v1/ai/jev/route.test.ts tests/unit/rag-indexer-pula-o-que-nao-mudou.test.ts tests/unit/confianca-do-handoff-nao-e-similaridade.test.ts --maxWorkers=2 --no-file-parallelism
       - name: RLS, LGPD e atualização idempotente do módulo
         # O kit consulta a release do projeto pai quando o fork não tem release.
         env:
