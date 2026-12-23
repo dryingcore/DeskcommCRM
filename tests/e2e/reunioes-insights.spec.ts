@@ -214,46 +214,40 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(p.error).toBeNull();
     expect(
       (
-        await db
-          .from("ai_agents")
-          .insert({
-            id: agente,
-            organization_id: seed.org_id,
-            name: "Agente da prova de insights",
-            system_prompt: "Use o material cadastrado.",
-            is_active: true,
-          })
+        await db.from("ai_agents").insert({
+          id: agente,
+          organization_id: seed.org_id,
+          name: "Agente da prova de insights",
+          system_prompt: "Use o material cadastrado.",
+          is_active: true,
+        })
       ).error,
     ).toBeNull();
     expect(
       (
-        await db
-          .from("ai_knowledge_sources")
-          .insert({
-            id: materialFaq,
-            organization_id: seed.org_id,
-            agent_id: agente,
-            name: "FAQ publicada do agente",
-            source_type: "faq",
-            status: "ready",
-            is_active: true,
-          })
+        await db.from("ai_knowledge_sources").insert({
+          id: materialFaq,
+          organization_id: seed.org_id,
+          agent_id: agente,
+          name: "FAQ publicada do agente",
+          source_type: "faq",
+          status: "ready",
+          is_active: true,
+        })
       ).error,
     ).toBeNull();
     expect(
       (
-        await db
-          .from("ai_knowledge_versions")
-          .insert({
-            id: versaoFaq,
-            organization_id: seed.org_id,
-            agent_id: agente,
-            knowledge_source_id: materialFaq,
-            version_number: 1,
-            status: "ready",
-            is_active: true,
-            embedding_model: "openai/text-embedding-3-small",
-          })
+        await db.from("ai_knowledge_versions").insert({
+          id: versaoFaq,
+          organization_id: seed.org_id,
+          agent_id: agente,
+          knowledge_source_id: materialFaq,
+          version_number: 1,
+          status: "ready",
+          is_active: true,
+          embedding_model: "openai/text-embedding-3-small",
+        })
       ).error,
     ).toBeNull();
     expect(
@@ -270,16 +264,14 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     ).toBeNull();
     expect(
       (
-        await db
-          .from("ai_faq_items")
-          .insert({
-            id: faq,
-            organization_id: seed.org_id,
-            knowledge_source_id: materialFaq,
-            question: perguntaFaq,
-            answer: respostaFaq,
-            position: 0,
-          })
+        await db.from("ai_faq_items").insert({
+          id: faq,
+          organization_id: seed.org_id,
+          knowledge_source_id: materialFaq,
+          question: perguntaFaq,
+          answer: respostaFaq,
+          position: 0,
+        })
       ).error,
     ).toBeNull();
     // Apenas a fixture desta prova habilita a opção; nenhuma chamada cloud é disparada.
@@ -433,19 +425,17 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
       trabalhoFaq = randomUUID();
     expect(
       (
-        await db
-          .from("reunioes_transcricoes")
-          .insert({
-            id: sessaoFaq,
-            organization_id: seed.org_id,
-            reuniao_id: reuniao,
-            solicitante_id: seed.users.dono!.id,
-            provedor: "deepgram",
-            modelo: "nova-3",
-            idioma: "pt-BR",
-            regiao: "global",
-            estado: "concluida",
-          })
+        await db.from("reunioes_transcricoes").insert({
+          id: sessaoFaq,
+          organization_id: seed.org_id,
+          reuniao_id: reuniao,
+          solicitante_id: seed.users.dono!.id,
+          provedor: "deepgram",
+          modelo: "nova-3",
+          idioma: "pt-BR",
+          regiao: "global",
+          estado: "concluida",
+        })
       ).error,
     ).toBeNull();
     const agoraFaq = new Date().toISOString();
@@ -466,20 +456,18 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(trechoFaq.error).toBeNull();
     expect(
       (
-        await db
-          .from("reunioes_insights_trabalhos")
-          .insert({
-            id: trabalhoFaq,
-            organization_id: seed.org_id,
-            reuniao_id: reuniao,
-            usuario_id: seed.users.dono!.id,
-            participante_id: participante,
-            trecho_id: trechoFaq.data!.id,
-            revisao: 1,
-            chave: randomUUID(),
-            modo: "manual",
-            estado: "concluido",
-          })
+        await db.from("reunioes_insights_trabalhos").insert({
+          id: trabalhoFaq,
+          organization_id: seed.org_id,
+          reuniao_id: reuniao,
+          usuario_id: seed.users.dono!.id,
+          participante_id: participante,
+          trecho_id: trechoFaq.data!.id,
+          revisao: 1,
+          chave: randomUUID(),
+          modo: "manual",
+          estado: "concluido",
+        })
       ).error,
     ).toBeNull();
     // O texto cru do cadastro e o exibido devem concordar. Esta prova valida a
@@ -494,46 +482,44 @@ test("insights: preparar contexto privado, conferir fontes e registrar feedback 
     expect(direta.data?.question).toBe(perguntaFaq);
     expect(
       (
-        await db
-          .from("reunioes_insights")
-          .insert({
-            id: insightPronto,
-            organization_id: seed.org_id,
-            reuniao_id: reuniao,
-            trabalho_id: trabalhoFaq,
-            tipo: "pergunta",
-            pergunta: perguntaFaq,
-            citacao: perguntaFaq,
-            origem: "pronta",
-            resposta: {
-              resposta: direta.data!.answer,
-              fundamento: "Resposta cadastrada: FAQ publicada do agente",
-              proxima_pergunta: "",
-              fontes_ids: [faq],
-              sustentada: true,
+        await db.from("reunioes_insights").insert({
+          id: insightPronto,
+          organization_id: seed.org_id,
+          reuniao_id: reuniao,
+          trabalho_id: trabalhoFaq,
+          tipo: "pergunta",
+          pergunta: perguntaFaq,
+          citacao: perguntaFaq,
+          origem: "pronta",
+          resposta: {
+            resposta: direta.data!.answer,
+            fundamento: "Resposta cadastrada: FAQ publicada do agente",
+            proxima_pergunta: "",
+            fontes_ids: [faq],
+            sustentada: true,
+          },
+          fontes: [
+            {
+              id: faq,
+              nome: "FAQ publicada do agente",
+              texto: `Pergunta: ${perguntaFaq}\nResposta: ${respostaFaq}`,
+              origem: "acervo",
+              fonte_id: materialFaq,
+              versao_id: versaoFaq,
+              faq_id: faq,
             },
-            fontes: [
-              {
-                id: faq,
-                nome: "FAQ publicada do agente",
-                texto: `Pergunta: ${perguntaFaq}\nResposta: ${respostaFaq}`,
-                origem: "acervo",
-                fonte_id: materialFaq,
-                versao_id: versaoFaq,
-                faq_id: faq,
-              },
-            ],
-            tempos_oportunidade: {
-              fila_ms: 650,
-              jev_ms: 240,
-              busca_antecipada_ms: 700,
-              fontes_ms: 0,
-              contexto_ms: 30,
-              validacao_ms: 12,
-              persistencia_ms: 20,
-              processamento_ms: 900,
-            },
-          })
+          ],
+          tempos_oportunidade: {
+            fila_ms: 650,
+            jev_ms: 240,
+            busca_antecipada_ms: 700,
+            fontes_ms: 0,
+            contexto_ms: 30,
+            validacao_ms: 12,
+            persistencia_ms: 20,
+            processamento_ms: 900,
+          },
+        })
       ).error,
     ).toBeNull();
     const cartaoPronto = dialog.getByRole("article", {

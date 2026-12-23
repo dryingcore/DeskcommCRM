@@ -276,16 +276,16 @@ const ERROS: Record<string, string> = {
 function TemposInsight({ insight }: { insight: Insight }) {
   const t = useT();
   const motivos: Record<string, string> = {
-    incerta: "A IA de linguagem foi usada porque a classificação exigiu confirmação.",
-    contexto_excedido: "A fala exigiu mais contexto para ser analisada.",
-    fala_extensa: "A fala exigiu mais contexto para ser analisada.",
-    consulta_web: "A IA de linguagem preparou a consulta web autorizada.",
-    faq_sem_correspondencia: "Não havia resposta pronta adequada; a IA elaborou a sugestão.",
+    incerta: t("A IA de linguagem foi usada porque a classificação exigiu confirmação."),
+    contexto_excedido: t("A fala exigiu mais contexto para ser analisada."),
+    fala_extensa: t("A fala exigiu mais contexto para ser analisada."),
+    consulta_web: t("A IA de linguagem preparou a consulta web autorizada."),
+    faq_sem_correspondencia: t("Não havia resposta pronta adequada; a IA elaborou a sugestão."),
     faq_indisponivel:
-      "A consulta de respostas prontas falhou; a IA usou as evidências disponíveis.",
-    indisponivel: "O classificador rápido estava indisponível; a IA de linguagem assumiu.",
-    timeout: "O classificador rápido estava indisponível; a IA de linguagem assumiu.",
-    disjuntor_aberto: "O classificador rápido estava indisponível; a IA de linguagem assumiu.",
+      t("A consulta de respostas prontas falhou; a IA usou as evidências disponíveis."),
+    indisponivel: t("O classificador rápido estava indisponível; a IA de linguagem assumiu."),
+    timeout: t("O classificador rápido estava indisponível; a IA de linguagem assumiu."),
+    disjuntor_aberto: t("O classificador rápido estava indisponível; a IA de linguagem assumiu."),
   };
   const motivo = motivos[insight.motivo_reserva ?? ""];
   const tempos = insight.tempos_oportunidade ?? insight.tempos;
@@ -321,7 +321,7 @@ function TemposInsight({ insight }: { insight: Insight }) {
             )
           : t(
               "Tempos compartilhados pelos insights da mesma análise. Identificação mede a chamada à IA; busca inclui documentos e pesquisa web. Total inclui fila e processamento, sem o tempo da transcrição.",
-            )) + (motivo ? ` ${t(motivo)}` : "")
+            )) + (motivo ? ` ${motivo}` : "")
       }
       className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-muted-foreground tabular-nums"
     >

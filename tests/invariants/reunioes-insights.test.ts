@@ -37,7 +37,7 @@ const anterior = readFileSync(
   "utf8",
 );
 const rapidos = readFileSync(
-  "supabase/migrations/20261223143000_9685_reunioes_insights_respostas_prontas.sql",
+  "supabase/legacy-fork/20261223143000_9685_reunioes_insights_respostas_prontas.sql",
   "utf8",
 );
 const id = (n: number) => `dcc96820-0000-4000-8000-${n.toString().padStart(12, "0")}`;

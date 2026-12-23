@@ -1,4 +1,3 @@
-import "server-only";
 import { queryOne } from "@/lib/db";
 import { z } from "zod";
 import type { PoolClient } from "pg";

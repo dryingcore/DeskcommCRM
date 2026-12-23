@@ -64,6 +64,10 @@ const DIR = join(process.cwd(), ".github/workflows");
  * que desliga um job de entrega fica visível em code review.
  */
 const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string }> = {
+  "reunioes-transcricao.yml::qa_visual": {
+    condicao: "github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia')",
+    efeito: "Prova a imagem do mesmo commit com navegador e banco descartáveis no GitHub, sem ambiente no notebook.",
+  },
   "reunioes-transcricao.yml::validar": {
     condicao: "github.repository == 'dryingcore/DeskcommCRM'",
     efeito: "Valida tipos, adapter, isolamento e retenção antes de publicar a transcrição do fork; o upstream não publica imagens desta distribuição.",

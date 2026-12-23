@@ -1,4 +1,3 @@
-import "server-only";
 import { query, queryOne } from "@/lib/db";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolverAcervoDoAgente } from "@/lib/ai/knowledge/busca";

@@ -1,6 +1,6 @@
 -- manifest: Preservar origem, tempos por oportunidade e referências verificáveis dos insights, apenas quando o módulo está instalado.
 create or replace function public.fn_reunioes_preparar_insights_rapidos()
-returns void language plpgsql security definer set search_path=public,pg_temp as $body$
+returns void language plpgsql security definer set search_path=public,pg_temp as $insights_rapidos$
 begin
   if to_regclass('public.reunioes_insights') is null then return; end if;
   -- Histórico anterior permanece sem medição de recebimento, sem backfill fictício.
@@ -38,7 +38,7 @@ begin
   alter table public.reunioes_insights_exibicoes enable row level security;
   revoke all on public.reunioes_insights_contextos,public.reunioes_insights_exibicoes from public,anon,authenticated;
   grant all on public.reunioes_insights_contextos,public.reunioes_insights_exibicoes to service_role;
-end $body$;
+end $insights_rapidos$;
 revoke execute on function public.fn_reunioes_preparar_insights_rapidos() from public,anon,authenticated;
 grant execute on function public.fn_reunioes_preparar_insights_rapidos() to service_role;
 
