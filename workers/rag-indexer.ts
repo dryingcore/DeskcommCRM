@@ -46,6 +46,7 @@ import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
 import { canonizarTipoDeFonte } from "@/lib/ai/rag/tipos-de-fonte";
 import { extrairTextoDoArquivo, ErroDeExtracao } from "@/lib/ai/rag/ingest/documento";
 import { caminhoDaOrganizacao } from "@/lib/ai/knowledge/caminho-do-arquivo";
+import { snapshotDaFaq } from "@/lib/ai/knowledge/faq-snapshot";
 import { estimateTokens } from "@/lib/ai/runtime/history";
 import { formatProductForRag, type NuvemshopProduct } from "@/lib/ai/rag/format-product";
 import {
@@ -210,13 +211,7 @@ async function pedacosDeFaq(fonte: FonteRow): Promise<Pedaco[]> {
     for (const c of chunkText(texto)) {
       pedacos.push({
         content: c,
-        metadata: {
-          source_type: "faq",
-          pergunta: it.question,
-          faq_id: it.id,
-          resposta: it.answer,
-          faq_atualizada_em: it.updated_at,
-        },
+        metadata: snapshotDaFaq(it),
       });
     }
   }

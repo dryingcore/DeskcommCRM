@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LIMITE_RESPOSTA_PRONTA } from "@/lib/ai/knowledge/faq-snapshot";
 
 export const configuracaoInsightsSchema = z
   .object({
@@ -106,7 +107,7 @@ export const deteccaoSchema = z
   .strict();
 export const respostaInsightSchema = z
   .object({
-    resposta: z.string().trim().max(1800),
+    resposta: z.string().trim().max(LIMITE_RESPOSTA_PRONTA),
     fundamento: z.string().trim().max(1500),
     proxima_pergunta: z.string().trim().max(500),
     fontes_ids: z.array(z.string().max(100)).max(8),

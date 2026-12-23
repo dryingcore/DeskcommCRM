@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { LIMITE_RESPOSTA_PRONTA } from "@/lib/ai/knowledge/faq-snapshot";
 import type { FonteInsight } from "./contratos";
 import { normalizarPergunta } from "./contexto";
 
@@ -58,7 +59,7 @@ export function escolherRespostaPronta(
   if (
     !melhor ||
     !melhor.resposta?.trim() ||
-    melhor.resposta.length > 1800 ||
+    melhor.resposta.length > LIMITE_RESPOSTA_PRONTA ||
     incorretas.includes(melhor.faq_id)
   )
     return null;
