@@ -2,6 +2,10 @@ name: Reuniões — transcrição cloud do fork
 on:
   workflow_dispatch:
     inputs:
+      estudo_metricas:
+        description: 'Bancada isolada: JSON anônimo de tempos; sem modelos, banco ou publicação'
+        type: string
+        default: ''
       imagem_qa:
         description: 'Opcional: commit da imagem publicada para repetir só o QA; código de runtime deve ser idêntico'
         type: string
@@ -13,8 +17,38 @@ on:
 permissions:
   contents: read
 jobs:
+  estudo_latencia:
+    if: github.repository == 'dryingcore/DeskcommCRM' && github.event_name == 'workflow_dispatch' && inputs.estudo_metricas != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar-node
+      - name: Conferir o simulador e reproduzir a linha de base
+        env:
+          METRICAS_JSON: ${{ inputs.estudo_metricas }}
+        run: |
+          node --test experiments/insights-latencia/replay.test.mjs
+          node experiments/insights-latencia/estudo.mjs
+      - name: Medir as regras atuais com cenários fictícios
+        env:
+          ESTUDO_CONTEXTO: atual
+        run: pnpm exec vitest run lib/reunioes/insights/processador.test.ts lib/reunioes/insights/respostas-prontas.test.ts lib/reunioes/insights/contexto-assunto.test.ts --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile=/tmp/estudo-insights/contexto-atual.json
+      - name: Medir a hipótese de contexto sem alterar o produto publicado
+        env:
+          ESTUDO_CONTEXTO: prototipo
+        run: |
+          python3 experiments/insights-latencia/prototipo-contexto.py
+          pnpm exec vitest run lib/reunioes/insights/processador.test.ts lib/reunioes/insights/respostas-prontas.test.ts lib/reunioes/insights/contexto-assunto.test.ts --maxWorkers=1 --no-file-parallelism --reporter=default --reporter=json --outputFile=/tmp/estudo-insights/contexto-prototipo.json
+          git restore lib/reunioes/insights/processador.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estudo-insights-latencia
+          path: /tmp/estudo-insights/
+          retention-days: 7
   validar:
-    if: github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == ''
+    if: github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == '' && inputs.estudo_metricas == ''
     concurrency:
       group: ${{ github.workflow }}-stt-validar-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -154,7 +188,7 @@ jobs:
           docker rm -f insights-qa-app || true
           supabase stop --no-backup || true
   imagens:
-    if: github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.repository == 'dryingcore/DeskcommCRM' && inputs.imagem_qa == '' && inputs.estudo_metricas == '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validar
     concurrency:
       group: ${{ github.workflow }}-stt-imagens-${{ matrix.imagem }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt != '1' && format('-reentrada-{0}', github.sha) || '' }}

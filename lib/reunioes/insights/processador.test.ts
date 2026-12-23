@@ -641,3 +641,46 @@ it("atingir três oportunidades não consome os pedidos seguintes da fala", asyn
   const fim = m.query.mock.calls.find((c) => c[0].includes("with encerrado as"));
   expect(fim?.[1][9]).toEqual([]);
 });
+
+
+// Bancada isolada: expectativa do código atual e de uma hipótese aplicada só no CI.
+// Não mede provedor, segmentação real nem latência; usa o handler real com dependências simuladas.
+describe("estudo: contexto e recorte da fala", () => {
+  const prototipo = process.env.ESTUDO_CONTEXTO === "prototipo";
+  const cenarios = [
+    { nome: "FAQ completa, histórico sem negação", fala: "Como funciona o suporte?", contexto: "Quero conhecer a empresa.", prontaAtual: true, prontaPrototipo: true },
+    { nome: "FAQ completa, negação de outro assunto", fala: "Como funciona o suporte?", contexto: "O sistema funciona sem internet?", prontaAtual: false, prontaPrototipo: true },
+    { nome: "FAQ completa, correção de outro assunto", fala: "Como funciona o suporte?", contexto: "Corrigindo, são cinco usuários.", prontaAtual: false, prontaPrototipo: true },
+    { nome: "FAQ com pergunta gramaticalmente equivalente", fala: "Como que funciona o suporte de vocês?", contexto: "Não preciso importar os dados.", prontaAtual: false, prontaPrototipo: true },
+    { nome: "Qualificador 24 horas deve continuar gerando", fala: "Como funciona o suporte 24 horas?", contexto: "O sistema funciona sem internet?", prontaAtual: false, prontaPrototipo: false },
+    { nome: "Negação atual deve continuar protegida", fala: "Não quero suporte por telefone.", contexto: "Quero conhecer a empresa.", prontaAtual: false, prontaPrototipo: false },
+    { nome: "Três perguntas agrupadas continuam sem cópia literal", fala: "Quanto custa o plano? Como funciona o suporte? E a implantação?", contexto: "Não preciso importar os dados.", prontaAtual: false, prontaPrototipo: false },
+    { nome: "Referência dependente não é pergunta autônoma", fala: "Como funciona o suporte desse plano?", contexto: "Não quero o plano anterior.", prontaAtual: false, prontaPrototipo: false },
+    { nome: "FAQ com feedback incorreto continua bloqueada", fala: "Como funciona o suporte?", contexto: "Não preciso importar os dados.", bloqueada: true, prontaAtual: false, prontaPrototipo: false },
+    { nome: "FAQ conflitante continua bloqueada", fala: "Como funciona o suporte?", contexto: "Não preciso importar os dados.", conflito: true, prontaAtual: false, prontaPrototipo: false },
+  ];
+  it.each(cenarios)("$nome", async (c) => {
+    const one = m.one.getMockImplementation()!;
+    m.one.mockImplementation(async (sql: string) => {
+      const r=await one(sql);
+      return sql.startsWith("select *") ? { ...r, texto: c.fala } : r;
+    });
+    const query = m.query.getMockImplementation()!;
+    m.query.mockImplementation(async (sql: string, params: unknown[]) => {
+      if(sql.includes("with ancora as")) return [{ id: "0", nome: "Lead fictício", texto: c.contexto }];
+      if(c.bloqueada && sql.includes("select distinct fonte")) return [{ faq_id: "faq" }];
+      return query(sql,params);
+    });
+    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
+    m.estadoJev.mockResolvedValue("decidindo");
+    m.jev.mockResolvedValue({ motivo: "baixa_confianca", decisao: { tipo: "pergunta", utilizavel: false, confianca: 0.92, ambiguo: 0.01, multiplas: 0.01 } });
+    const faq={ chunk_id: "fonte", fonte_id: "f", versao_id: "v", faq_id: "faq", nome: "Suporte", pergunta: "Como funciona o suporte?", resposta: "De segunda a sexta, das 8h às 18h.", similaridade: 0 };
+    m.faqsLiterais.mockResolvedValue(c.conflito ? [faq,{...faq,faq_id:"outra",resposta:"Uma condição diferente"}] : [faq]);
+    m.llm.mockReset().mockResolvedValueOnce({ result: { text: JSON.stringify({ oportunidades: [{ ...oportunidade, pergunta: "Como funciona o suporte?", citacao: c.fala }] }) } }).mockResolvedValue({ result: { text: JSON.stringify({ resposta:"Resposta elaborada para a pergunta específica.",fundamento:"Material",proxima_pergunta:"",fontes_ids:["fonte"],sustentada:true }) } });
+    await insightsReuniaoHandler.handle(evento);
+    const insert=m.query.mock.calls.find((chamada)=>chamada[0].includes("insert into public.reunioes_insights("));
+    const pronta=prototipo ? c.prontaPrototipo : c.prontaAtual;
+    expect(insert?.[1][10]).toBe(pronta ? "pronta" : "gerada");
+    expect(m.llm).toHaveBeenCalledTimes(pronta ? 1 : 2);
+  });
+});
