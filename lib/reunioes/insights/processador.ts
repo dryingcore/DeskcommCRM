@@ -618,7 +618,7 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
               return [];
             })
           : [];
-      const mencaoRecente = [...curto.contexto, { id: j.trecho_id, nome: "", texto }]
+      const mencaoRecente = [...contexto.slice().reverse(), { id: j.trecho_id, nome: "", texto }]
         .reverse()
         .find((c) => temMencaoDePlano(c.texto));
       const novasReferencias = mencaoRecente?.id
@@ -631,7 +631,7 @@ async function processar(j: Trabalho, snapshot: RecorteInsights | null): Promise
       // Uma mudança/correção sem referência inequívoca desfaz a anterior.
       const avaliacaoContexto = avaliarContextoDaFaq(
         texto,
-        curto.contexto,
+        contexto.slice().reverse(),
         literais.length ? literais : candidatas,
         referencias,
       );

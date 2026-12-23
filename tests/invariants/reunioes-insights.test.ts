@@ -506,7 +506,7 @@ describe("continuidade da fala com agrupamento curto", () => {
     (estado) => {
       expect(
         sql(`${final(1)};
-      update public.reunioes_insights_trabalhos set estado='${estado}' where organization_id='${a}';
+      update public.reunioes_insights_trabalhos set estado='${estado}',concessao=case when '${estado}'='processando' then extensions.gen_random_uuid() else null end where organization_id='${a}';
       ${final(2)};
       select count(*) from public.reunioes_insights_trabalhos where organization_id='${a}';`),
       ).toBe("2");

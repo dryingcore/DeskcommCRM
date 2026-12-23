@@ -4,7 +4,7 @@ import type { DependenciasDoPonto } from "@/lib/ai/decisao/ponto";
 import { LIMITE_RESPOSTA_PRONTA } from "@/lib/ai/knowledge/faq-snapshot";
 import {
   normalizarPergunta,
-  prepararContexto,
+  ORCAMENTO_CONTEXTO_BYTES,
   type FalaContexto,
   type ReferenciaAssunto,
 } from "./contexto";
@@ -111,12 +111,16 @@ export async function selecionarFaqSemantica(
 ): Promise<ResultadoCorrespondenciaFaq> {
   const reserva = (motivo: string): ResultadoCorrespondenciaFaq => ({ faq: null, motivo });
   if (entrada.signal?.aborted) return reserva("cancelado");
-  const curto = prepararContexto(entrada.fala, entrada.contexto, entrada.referencias);
+  const custo = new TextEncoder().encode(JSON.stringify({
+    fala: entrada.fala,
+    contexto: entrada.contexto,
+    referencias: entrada.referencias,
+  })).length;
   // Não truncar uma condição só para caber no transporte semântico.
   if (
-    !curto.cabe ||
-    curto.contexto.length !== entrada.contexto.length ||
-    curto.referencias.length !== entrada.referencias.length
+    custo > ORCAMENTO_CONTEXTO_BYTES ||
+    entrada.contexto.length > 16 ||
+    entrada.referencias.length > 5
   )
     return reserva("contexto_excedido");
   if (

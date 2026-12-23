@@ -55,7 +55,7 @@ async function preparar() {
   for (const id of trabalhos)
     await pool.query(
       `insert into public.reunioes_insights_trabalhos(id,organization_id,reuniao_id,participante_id,revisao,chave,modo)
-     values($1,$2,$3,$4,1,$1::text,'automatico')`,
+     values($1::uuid,$2,$3,$4,1,($1::uuid)::text,'automatico')`,
       [id, org, sala, participante],
     );
   return {

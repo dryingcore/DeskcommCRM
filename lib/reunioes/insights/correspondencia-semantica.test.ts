@@ -11,6 +11,7 @@ import {
   type EntradaCorrespondenciaFaq,
 } from "./correspondencia-semantica";
 import type { FaqRecuperada } from "./respostas-prontas";
+import { ORCAMENTO_CONTEXTO_BYTES } from "./contexto";
 const pool = {} as pg.Pool;
 const faq: FaqRecuperada = {
   faq_id: "suporte",
@@ -232,6 +233,42 @@ describe("correspondência semântica não depende de palavras iguais", () => {
         })
       ).motivo,
     ).toBe("faq_incompleta");
+    expect(m.conferir).not.toHaveBeenCalled();
+  });
+  it.each([9, 10, 11, 12, 13, 14, 15, 16])(
+    "%s fragmentos curtos conservam todo o contexto dentro do orçamento",
+    async (quantidade) => {
+      const contexto = Array.from({ length: quantidade }, (_, n) => ({
+        id: String(n), nome: "Lead", texto: n === 0 ? "Não preciso importar dados." : "Sim.",
+      }));
+      expect((await selecionarFaqSemantica(pool, { ...entrada, contexto })).faq).toEqual(faq);
+      expect(m.conferir.mock.calls[0]?.[1].contexto).toEqual(contexto);
+    },
+  );
+  it("17 fragmentos não são truncados para fazer caber uma candidata", async () => {
+    const contexto = Array.from({ length: 17 }, () => ({ nome: "L", texto: "Sim." }));
+    expect((await selecionarFaqSemantica(pool, { ...entrada, contexto })).motivo).toBe("contexto_excedido");
+    expect(m.conferir).not.toHaveBeenCalled();
+  });
+  it("mede bytes UTF-8, não a quantidade de caracteres", async () => {
+    const contexto = [{ nome: "Lead", texto: "á".repeat(800) }];
+    expect(JSON.stringify({ fala: entrada.fala, contexto, referencias: [] }).length).toBeLessThan(ORCAMENTO_CONTEXTO_BYTES);
+    expect((await selecionarFaqSemantica(pool, { ...entrada, contexto })).motivo).toBe("contexto_excedido");
+    expect(m.conferir).not.toHaveBeenCalled();
+  });
+  it("aceita o orçamento exato e rejeita um byte adicional sem remover a condição", async () => {
+    const contexto = [{ nome: "Lead", texto: "" }];
+    const custoInicial = new TextEncoder().encode(JSON.stringify({ fala: entrada.fala, contexto, referencias: [] })).length;
+    contexto[0]!.texto = "x".repeat(ORCAMENTO_CONTEXTO_BYTES - custoInicial);
+    expect((await selecionarFaqSemantica(pool, { ...entrada, contexto })).faq).toEqual(faq);
+    m.conferir.mockClear();
+    contexto[0]!.texto += "x";
+    expect((await selecionarFaqSemantica(pool, { ...entrada, contexto })).motivo).toBe("contexto_excedido");
+    expect(m.conferir).not.toHaveBeenCalled();
+  });
+  it("mais de cinco referências exigem reserva sem truncar a lista", async () => {
+    const referencias = Array.from({ length: 6 }, () => ({ nome: "p", fonte_id: "f", versao_id: "v", trecho_id: "1" }));
+    expect((await selecionarFaqSemantica(pool, { ...entrada, referencias })).motivo).toBe("contexto_excedido");
     expect(m.conferir).not.toHaveBeenCalled();
   });
   it("cancelamento durante a conferência descarta a resposta", async () => {

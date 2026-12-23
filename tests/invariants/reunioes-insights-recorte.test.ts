@@ -32,6 +32,7 @@ insert into public.reunioes_insights_config(organization_id,reuniao_id,configura
 function fala(trecho: number, texto: string, segundos: number, outraEmpresa = false) {
   const [org, sala, sessao, participante] = outraEmpresa ? [b, rb, sb, pb] : [a, ra, sa, pa];
   return `insert into public.reunioes_transcricao_trechos(id,organization_id,reuniao_id,sessao_id,participante_id,fluxo_id,inicio_em,fim_em,texto)
+    overriding system value
     values(${trecho},'${org}','${sala}','${sessao}','${participante}','${participante}',
     now()-interval '${segundos + 1} seconds',now()-interval '${segundos} seconds','${texto}');`;
 }
