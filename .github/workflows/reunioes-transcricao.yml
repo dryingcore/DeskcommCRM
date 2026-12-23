@@ -71,6 +71,11 @@ jobs:
       packages: read
     steps:
       - uses: actions/checkout@v4
+      - name: Reservar as portas do banco descartável no runner remoto
+        run: |
+          portas=$(grep -oE '^[[:space:]]*(shadow_)?port[[:space:]]*=[[:space:]]*[0-9]+' supabase/config.toml | grep -oE '[0-9]+$' | sort -un | paste -sd, -)
+          test -n "$portas"
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports="$portas"
       - uses: ./.github/actions/preparar-node
         timeout-minutes: 5
       - uses: supabase/setup-cli@v3
@@ -89,6 +94,7 @@ jobs:
           create extension if not exists pg_trgm with schema public;
           SQL
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -q -f supabase/baseline.sql
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -q -c "insert into private.app_secrets(name,value) values('nuvemshop_oauth_key',encode(extensions.gen_random_bytes(32),'hex')) on conflict(name) do nothing;"
           docker restart $(docker ps -q --filter name=supabase_realtime)
       - name: Preparar ambiente e navegador de teste
         run: |
@@ -96,6 +102,7 @@ jobs:
           cp .env.e2e .env.local
           grep -vE '^[[:space:]]*(#|$)' .env.e2e >> "$GITHUB_ENV"
           pnpm exec tsx scripts/seed-e2e-credentials.ts
+          pnpm exec tsx scripts/seed-e2e-system-update.ts
           pnpm exec playwright install --with-deps chromium
       - uses: docker/login-action@v3
         with:
