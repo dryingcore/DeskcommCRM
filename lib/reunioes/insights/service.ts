@@ -1,5 +1,6 @@
 import "server-only";
 import { lerConfiguracao } from "./configuracao";
+import { lerAcervoInsights } from "./acervo";
 import { query, queryOne } from "@/lib/db";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
@@ -33,12 +34,14 @@ export async function acessoInsights(a: AcessoReuniao, configurar = false, escre
 export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
   const r = await acessoInsights(a);
   const c = await lerConfiguracao(a.orgId, a.reuniaoId);
-  const [insights, trabalhos, documentos, participantes, fontes, pesquisa, limite] =
+  const [insights, trabalhos, documentos, participantes, fontes, pesquisa, limite, agentes] =
     await Promise.all([
       query<Insight>(
-        `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,p.nome as participante_nome,f.valor as feedback,j.tempos from public.reunioes_insights i
+        `select i.id,i.tipo,i.pergunta,i.citacao,i.resposta,i.fontes,i.criada_em,i.origem,i.tempos_oportunidade,i.motivo_reserva,
+        t.recebido_em as texto_recebido_em,i.criada_em as publicada_em,p.nome as participante_nome,f.valor as feedback,j.tempos from public.reunioes_insights i
       join public.reunioes_insights_trabalhos j on j.organization_id=i.organization_id and j.reuniao_id=i.reuniao_id and j.id=i.trabalho_id
       join public.reunioes_participantes p on p.organization_id=j.organization_id and p.reuniao_id=j.reuniao_id and p.id=j.participante_id
+      left join public.reunioes_transcricao_trechos t on t.organization_id=j.organization_id and t.reuniao_id=j.reuniao_id and t.id=j.trecho_id
       left join public.reunioes_insights_feedback f on f.organization_id=i.organization_id and f.reuniao_id=i.reuniao_id and f.insight_id=i.id and f.usuario_id=$3
       where i.organization_id=$1 and i.reuniao_id=$2 and i.pergunta is not null order by i.criada_em desc limit 50`,
         [a.orgId, a.reuniaoId, a.usuarioId],
@@ -69,7 +72,12 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
         `select (select count(*) from public.reunioes_insights_trabalhos where organization_id=$1 and reuniao_id=$2)>=300 or (select count(*) from public.reunioes_insights where organization_id=$1 and reuniao_id=$2 and pergunta is not null)>=$3 as atingido`,
         [a.orgId, a.reuniaoId, c.configuracao.limite_por_reuniao],
       ),
+      podeEncerrar(r, a) ? query<{ id: string; nome: string }>(
+        "select id,name as nome from public.ai_agents where organization_id=$1 and is_active and archived_at is null order by name limit 200", [a.orgId],
+      ) : Promise.resolve([]),
     ]);
+  const acervo = c.configuracao.usar_acervo_agente && podeEncerrar(r, a)
+    ? await lerAcervoInsights(a.orgId, c.configuracao).catch(() => null) : null;
   return {
     ...c,
     pode_configurar: podeEncerrar(r, a),
@@ -79,6 +87,9 @@ export async function lerInsights(a: AcessoReuniao): Promise<RetratoInsights> {
     documentos,
     participantes,
     fontes,
+    agentes,
+    acervo_agente: acervo?.materiais ?? [],
+    servidor_em: new Date().toISOString(),
     pesquisa_configurada: !!pesquisa,
     limite_atingido: !!limite?.atingido,
   };
@@ -91,6 +102,10 @@ export async function configurarInsights(
   await acessoInsights(a, true, true);
   if (configuracao.sites.some((s) => !urlPublica(s)))
     throw new ErroReuniao("validation_error", "Use endereços HTTPS públicos sem credenciais.", 422);
+  if (configuracao.usar_acervo_agente) {
+    try { await lerAcervoInsights(a.orgId, configuracao); }
+    catch { throw new ErroReuniao("validation_error", "Confira o agente e selecione até vinte materiais no total.", 422); }
+  }
   const db = await getRequestPool().connect();
   try {
     await db.query("begin");
@@ -147,6 +162,20 @@ export async function configurarInsights(
     resourceId: a.reuniaoId,
     requestId: a.requestId,
   });
+  return { ok: true };
+}
+/** Telemetria informada pelo browser, nunca usada para autorização, orçamento ou cobrança. */
+export async function medirExibicoes(a: AcessoReuniao, medicoes: Array<{
+  insight_id: string; recebimento_ate_tela_ms: number; incerteza_ms: number;
+}>) {
+  await acessoInsights(a);
+  await query(`insert into public.reunioes_insights_exibicoes(organization_id,reuniao_id,insight_id,usuario_id,recebimento_ate_tela_ms,incerteza_ms)
+    select $1,$2,i.id,$3,m.recebimento_ate_tela_ms,m.incerteza_ms
+    from jsonb_to_recordset($4::jsonb) m(insight_id uuid,recebimento_ate_tela_ms integer,incerteza_ms integer)
+    join public.reunioes_insights i on i.organization_id=$1 and i.reuniao_id=$2 and i.id=m.insight_id and i.pergunta is not null
+    on conflict(insight_id,usuario_id) do nothing`, [a.orgId, a.reuniaoId, a.usuarioId, JSON.stringify(medicoes)]);
+  void audit({ action: "reunioes.insights_exibidos", organizationId: a.orgId, actorUserId: a.usuarioId,
+    resourceType: "reunioes", resourceId: a.reuniaoId, requestId: a.requestId, metadata: { total: medicoes.length } });
   return { ok: true };
 }
 export async function solicitarInsight(a: AcessoReuniao, trecho: string, chave: string) {

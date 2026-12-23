@@ -36,6 +36,7 @@ const anterior = readFileSync(
   "supabase/legacy-fork/20261206234535_9668_reunioes_transcricao_cloud.sql",
   "utf8",
 );
+const rapidos = readFileSync("supabase/migrations/20261223143000_9685_reunioes_insights_respostas_prontas.sql", "utf8");
 const id = (n: number) => `dcc96820-0000-4000-8000-${n.toString().padStart(12, "0")}`;
 const [a, b, ra, rb, pa, pb, sa, sb] = Array.from({ length: 8 }, (_, n) => id(n + 1));
 const ca = id(20),
@@ -71,7 +72,7 @@ function sql(body: string, seed = true) {
     ],
     {
       encoding: "utf8",
-      input: `begin;\n${anterior}\n${migration}\n${apoio}\n${latencia}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
+      input: `begin;\n${anterior}\n${migration}\n${apoio}\n${latencia}\n${rapidos}\n${seed ? fixtures : ""}\n${body}\nrollback;`,
       stdio: ["pipe", "pipe", "pipe"],
     },
   )

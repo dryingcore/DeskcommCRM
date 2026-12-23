@@ -65,6 +65,7 @@ export type TarefaGravada = z.infer<typeof tarefaGravadaSchema>;
  */
 const tarefaIlegivel = (): TarefaGravada => ({ estado: "desligada" });
 const tarefasSchema = z.object({
+  reunioes_insights: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
   clima: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
   manipulacao: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
   roteador: tarefaGravadaSchema.optional().catch(tarefaIlegivel),

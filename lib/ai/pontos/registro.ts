@@ -191,6 +191,10 @@ export const PONTO_VISAO_DE_IMAGEM = "visao_de_imagem";
 export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "reunioes_detectar_oportunidade",
+    decisaoRapida: {
+      primitiva: "choice",
+      oQueOJevFaz: "Classifica as falas acompanhadas e o contexto recente, sem escrever ou enviar respostas ao cliente.",
+    },
     rotulo: "Identificar perguntas na reunião",
     oQueFaz: "Reconhece perguntas, dúvidas e objeções nas falas selecionadas da reunião.",
     papel: "entender",

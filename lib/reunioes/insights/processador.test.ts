@@ -12,7 +12,16 @@ const m = vi.hoisted(() => ({
   log: vi.fn(),
   info: vi.fn(),
   search: vi.fn(),
+  jev: vi.fn(),
+  estadoJev: vi.fn(),
+  acervo: vi.fn(),
+  travar: vi.fn(),
+  faqs: vi.fn(),
 }));
+vi.mock("@/lib/ai/decisao/reunioes", () => ({ classificarReuniao: m.jev, estadoClassificacaoReuniao: m.estadoJev }));
+vi.mock("./acervo", () => ({ lerAcervoInsights: m.acervo, travarAcervoInsights: m.travar }));
+vi.mock("./respostas-prontas", async (importOriginal) => ({ ...await importOriginal<typeof import("./respostas-prontas")>(), recuperarFaqs: m.faqs }));
+vi.mock("./contexto-assunto", () => ({ lerReferenciasAssunto: async () => [], referenciasDaFala: () => [], guardarReferenciasAssunto: async () => {} }));
 vi.mock("@/lib/db", () => ({ query: m.query, queryOne: m.one }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: m.log, info: m.info } }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
@@ -35,9 +44,10 @@ vi.mock("./contato", () => ({
   bloquearContatoReuniao: async () => {},
   transacaoContato: async (_org: string, _sala: string, fn: (db: unknown) => Promise<unknown>) =>
     fn({
-      query: async (sql: string, params: unknown[]) => ({
-        rows: (await m.query(sql, params)) ?? [],
-      }),
+      query: async (sql: string, params: unknown[]) => {
+        const rows = (await m.query(sql, params)) ?? [];
+        return { rows, rowCount: rows.length };
+      },
     }),
 }));
 import { insightsReuniaoHandler } from "./processador";
@@ -68,6 +78,11 @@ const oportunidade = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.llm.mockReset();
+  m.estadoJev.mockResolvedValue("desligada");
+  m.jev.mockResolvedValue({ decisao: null, motivo: "desligada" });
+  m.acervo.mockResolvedValue({ ids: ["f"], materiais: [], assinatura: "v1", agente: null });
+  m.travar.mockResolvedValue(true);
+  m.faqs.mockResolvedValue([]);
   m.config.mockResolvedValue({
     configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"] },
     revisao: 1,
@@ -101,6 +116,8 @@ beforeEach(() => {
   m.query.mockImplementation(async (sql: string) =>
     sql.includes("select id from public.ai_knowledge_sources")
       ? [{ id: "f" }]
+      : sql.includes("select id from public.ai_faq_items")
+        ? [{ id: "faq" }]
       : sql.includes("select id::text,texto from")
         ? [{ id: "1", texto: oportunidade.citacao }]
         : sql.includes("insert into public.reunioes_insights(")
@@ -130,6 +147,43 @@ beforeEach(() => {
     });
 });
 describe("processamento durável de insights", () => {
+  it("FAQ adequada evita geração, preservando a fonte e os tempos da oportunidade", async () => {
+    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
+    m.faqs.mockResolvedValue([{ chunk_id: "fonte", fonte_id: "f", versao_id: "v", faq_id: "faq", nome: "Entrega", pergunta: oportunidade.pergunta, resposta: "De três a cinco dias úteis.", similaridade: 0.98 }]);
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    const insert = m.query.mock.calls.find((c) => c[0].includes("insert into public.reunioes_insights("));
+    expect(insert?.[1][10]).toBe("pronta");
+    expect(JSON.parse(insert?.[1][7]).resposta).toBe("De três a cinco dias úteis.");
+    expect(JSON.parse(insert?.[1][11]).geracao_ms).toBeUndefined();
+  });
+  it("JEV resolve fala clara e a busca começa enquanto ele ainda classifica", async () => {
+    m.estadoJev.mockResolvedValue("decidindo");
+    let liberar!: (v: unknown) => void;
+    m.jev.mockImplementation(() => new Promise((resolve) => { liberar = resolve; }));
+    const andamento = insightsReuniaoHandler.handle(evento);
+    await vi.waitFor(() => expect(m.embed).toHaveBeenCalled());
+    expect(m.llm).not.toHaveBeenCalled();
+    liberar({ motivo: "classificada", decisao: { utilizavel: true, tipo: "pergunta" } });
+    m.llm.mockReset().mockResolvedValue({ result: { text: JSON.stringify({ resposta: "Em três dias.", fundamento: "Política", proxima_pergunta: "", fontes_ids: ["fonte"], sustentada: true }) }, callId: "chamada" });
+    await andamento;
+    expect(m.llm).toHaveBeenCalledTimes(1);
+    expect(m.llm.mock.calls[0]?.[2].purpose).toBe("reunioes_sugerir_resposta");
+    expect(m.embed).toHaveBeenCalledTimes(1);
+  });
+  it("JEV indisponível mantém o classificador e a geração de reserva", async () => {
+    m.estadoJev.mockResolvedValue("decidindo");
+    m.jev.mockResolvedValue({ decisao: null, motivo: "provedor_indisponivel" });
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.llm).toHaveBeenCalledTimes(2);
+  });
+  it("mudança do acervo durante a análise impede publicar o cartão", async () => {
+    m.config.mockResolvedValue({ configuracao: { ...CONFIGURACAO_INSIGHTS, habilitado: true, fontes_ids: ["f"], respostas_prontas: true }, revisao: 1 });
+    m.travar.mockResolvedValue(false);
+    await insightsReuniaoHandler.handle(evento);
+    expect(m.query.mock.calls.some((c) => c[0].includes("insert into public.reunioes_insights("))).toBe(false);
+    expect(m.query.mock.calls.some((c) => c[1]?.includes("acervo_alterado"))).toBe(true);
+  });
   it("mostra a falta de credencial sem registrar a mensagem crua do erro", async () => {
     const erro = new Error("segredo-sintetico-que-nao-pode-ir-ao-log");
     erro.name = "llm_not_configured";

@@ -16,6 +16,7 @@ import {
   registrarFeedback,
   removerDocumento,
   reprocessarDocumento,
+  medirExibicoes,
 } from "@/lib/reunioes/insights/service";
 import { adicionarDocumento } from "@/lib/reunioes/insights/upload";
 import { iniciarApoio } from "@/lib/reunioes/apoio";
@@ -94,6 +95,8 @@ async function atender(req: Request, ctx: Contexto, escrita: boolean) {
         resultado = await solicitarInsight(a, dados.trecho_id, dados.chave);
       else if (dados.acao === "feedback")
         resultado = await registrarFeedback(a, dados.insight_id, dados.valor);
+      else if (dados.acao === "medir_exibicoes")
+        resultado = await medirExibicoes(a, dados.medicoes);
       else if (dados.acao === "reprocessar_documento")
         resultado = await reprocessarDocumento(a, dados.documento_id);
       else resultado = await removerDocumento(a, dados.documento_id);

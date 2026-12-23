@@ -17,8 +17,24 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/preparar-node
         timeout-minutes: 5
+      - name: Formatação dos arquivos alterados
+        if: startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia')
+        run: |
+          git diff --name-only --diff-filter=ACMR a27ce0f0de77c12f4b01850f9ee8f2d2edb92c49 HEAD -- '*.ts' '*.tsx' '*.json' '*.md' '*.yml' > /tmp/insights-formatar.txt
+          if [ -s /tmp/insights-formatar.txt ]; then
+            xargs -d '\n' pnpm exec prettier --write < /tmp/insights-formatar.txt
+          fi
+          git diff --binary > /tmp/insights-formatacao.patch
+      - uses: actions/upload-artifact@v4
+        if: always() && startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia')
+        with:
+          name: insights-formatacao
+          path: /tmp/insights-formatacao.patch
+          retention-days: 3
       - name: Adapter cloud e limites de áudio
         run: pnpm --dir workers/reunioes-transcricao test
       - name: Lint do módulo e serviço de transcrição
@@ -32,7 +48,7 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=12288
       - name: Regressões de reuniões e credenciais
-        run: pnpm exec vitest run lib/reunioes components/reunioes --maxWorkers=2 --no-file-parallelism
+        run: pnpm exec vitest run lib/reunioes components/reunioes lib/ai/decisao lib/ai/knowledge tests/unit/pontos-de-ia-decisao-rapida.test.ts tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts tests/unit/i18n --maxWorkers=2 --no-file-parallelism
       - name: RLS, LGPD e atualização idempotente do módulo
         # O kit consulta a release do projeto pai quando o fork não tem release.
         env:

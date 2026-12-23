@@ -195,7 +195,7 @@ async function pedacosDeFaq(fonte: FonteRow): Promise<Pedaco[]> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("ai_faq_items")
-    .select("question, answer, position")
+    .select("id, question, answer, position, updated_at")
     .eq("organization_id", fonte.organization_id)
     .eq("knowledge_source_id", fonte.id)
     .order("position", { ascending: true });
@@ -203,10 +203,10 @@ async function pedacosDeFaq(fonte: FonteRow): Promise<Pedaco[]> {
   if (error) throw new Error(`itens_da_faq: ${error.message}`);
 
   const pedacos: Pedaco[] = [];
-  for (const it of (data ?? []) as Array<{ question: string; answer: string }>) {
+  for (const it of (data ?? []) as Array<{ id: string; question: string; answer: string; updated_at: string }>) {
     const texto = `Pergunta: ${it.question}\nResposta: ${it.answer}`;
     for (const c of chunkText(texto)) {
-      pedacos.push({ content: c, metadata: { source_type: "faq", pergunta: it.question } });
+      pedacos.push({ content: c, metadata: { source_type: "faq", pergunta: it.question, faq_id: it.id, resposta: it.answer, faq_atualizada_em: it.updated_at } });
     }
   }
   return pedacos;

@@ -413,7 +413,22 @@ export const TAREFA_DA_AFIRMACAO_DE_FATO = {
     "Lê a resposta que o assistente vai enviar e confere, nas evidências consultadas neste turno, se o que ele afirma sobre o negócio está escrito ali — ou se o material diz o contrário.",
 } as const satisfies TarefaDoJev;
 
+export const TAREFA_DOS_INSIGHTS = {
+  id: "reunioes_insights",
+  primitiva: "choice",
+  alcance: "conversa",
+  ponto: "reunioes_detectar_oportunidade",
+  familia: "substitui",
+  aoDecidirNoPonto: "O modelo de decisão identifica perguntas e objeções; a IA de linguagem assume quando houver dúvida.",
+  aoDecidir: "Classifica falas claras da reunião; referências ambíguas e falhas continuam com a IA de linguagem.",
+  aoConfirmarDecidir: "Permitir que o modelo de decisão classifique as falas acompanhadas e seu contexto recente. A IA de linguagem continua disponível como reserva.",
+  concordancia: { antes: "análises em que os classificadores concordaram em", depois: "reconhecer ou descartar uma oportunidade comercial." },
+  rotulo: "Identificar perguntas e objeções na reunião",
+  oQueFaz: "Classifica as falas acompanhadas e o contexto recente, sem escrever ou enviar respostas ao cliente.",
+} as const satisfies TarefaDoJev;
+
 export const TAREFAS_DO_JEV: readonly TarefaDoJev[] = [
+  TAREFA_DOS_INSIGHTS,
   TAREFA_DO_CLIMA,
   TAREFA_DA_MANIPULACAO,
   TAREFA_DO_ROTEADOR,
