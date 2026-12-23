@@ -16,7 +16,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { haQuemAtendaAOrganizacao } from "@/lib/ai/agents/quem-atende-a-sessao";
 import { MODELO_NA_OPENROUTER } from "@/lib/ai/decisao/origem";
-import { TAREFA_DO_FOLLOWUP } from "@/lib/ai/decisao/tarefas";
+import { TAREFA_DO_FOLLOWUP, estadoEfetivoDaTarefa, TAREFA_DOS_INSIGHTS } from "@/lib/ai/decisao/tarefas";
+import { lerConfigDoJev } from "@/lib/ai/decisao/config";
 import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { fail } from "@/lib/api/wrappers";
@@ -268,6 +269,47 @@ async function ler() {
   const res = await GET();
   return { status: res.status, corpo: await res.json() };
 }
+
+describe("Religar insights exige o alcance real, sem sucesso enquanto pausado", () => {
+  beforeEach(() => {
+    estado.settings = { jev: { ligado: true, aceite: ACEITE_ANTIGO,
+      tarefas: { reunioes_insights: { estado: "observando" }, clima: { estado: "decidindo" } } } };
+  });
+
+  it.each(["observando", "decidindo"])("recusa %s sem consentimento de conversa, inclusive no estado já gravado", async (novoEstado) => {
+    const anterior = structuredClone(estado.settings);
+    const resposta = await mudar({ tarefa: "reunioes_insights", estado: novoEstado });
+    expect(resposta.status).toBe(422);
+    expect(resposta.corpo.error.code).toBe("jev_exige_aceite");
+    expect(estado.settings).toEqual(anterior);
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it("registra quem autorizou e religa no GET e na regra que o worker usa; preserva outras tarefas", async () => {
+    const resposta = await mudar({ tarefa: "reunioes_insights", estado: "observando", aceite_conversa: true });
+    expect(resposta.status).toBe(200);
+    expect(resposta.corpo.data.config.aceite).toMatchObject({ alcance: "conversa", por: USUARIO });
+    expect((await ler()).corpo.data.por_tarefa.find((t: { id: string }) => t.id === "reunioes_insights").estado).toBe("observando");
+    expect(estadoEfetivoDaTarefa(lerConfigDoJev(estado.settings), TAREFA_DOS_INSIGHTS)).toBe("observando");
+    expect(estado.settings.jev).toMatchObject({ tarefas: { clima: { estado: "decidindo" } } });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ organizationId: ORG, actorUserId: USUARIO,
+      metadata: expect.objectContaining({ aceite_registrado: true, alcance_aceito: "conversa" }) }));
+    expect((await mudar({ tarefa: "reunioes_insights", estado: "decidindo" })).status).toBe(200);
+    expect(estadoEfetivoDaTarefa(lerConfigDoJev(estado.settings), TAREFA_DOS_INSIGHTS)).toBe("decidindo");
+    expect((await mudar({ tarefa: "reunioes_insights", estado: "desligada" })).status).toBe(200);
+    expect((await mudar({ tarefa: "reunioes_insights", estado: "observando" })).status).toBe(200);
+  });
+
+  it.each([
+    { tarefa: "clima", estado: "observando", aceite_conversa: true },
+    { tarefa: "reunioes_insights", estado: "desligada", aceite_conversa: true },
+    { tarefa: "reunioes_insights", estado: "observando", aceite_conversa: false },
+    { aceite_conversa: true },
+  ])("recusa autorização fora da ativação explícita: %j", async (corpo) => {
+    expect((await mudar(corpo)).status).toBe(422);
+    expect(audit).not.toHaveBeenCalled();
+  });
+});
 
 async function mudar(corpo: unknown) {
   const res = await PATCH(

@@ -1,4 +1,30 @@
 export const TEXTOS_REUNIOES = {
+  "Para ativar esta tarefa, autorize o uso do contexto da conversa no cartão do Jev.": {
+    es: "Para activar esta tarea, autoriza el uso del contexto de la conversación en la tarjeta de Jev.",
+    en: "To activate this task, authorize conversation context in the Jev card.",
+  },
+  "Falta autorizar o contexto da conversa. Religar abre a confirmação.": {
+    es: "Falta autorizar el contexto de la conversación. Reactivar abre la confirmación.",
+    en: "Conversation context needs authorization. Resume opens the confirmation.",
+  },
+  "Autorizar contexto da conversa?": {
+    es: "¿Autorizar el contexto de la conversación?", en: "Authorize conversation context?",
+  },
+  "Esta autorização permite que tarefas com contexto enviem trechos da conversa ao fornecedor e pela rota configurados neste cartão. Nos insights, isso inclui falas recentes e referências do assunto. CPF, telefone e e-mail são removidos antes do envio.": {
+    es: "Esta autorización permite que las tareas con contexto envíen fragmentos de la conversación al proveedor y por la ruta configurados en esta tarjeta. En los insights, incluye intervenciones recientes y referencias del tema. El CPF, el teléfono y el correo se eliminan antes del envío.",
+    en: "This authorization allows tasks using context to send conversation excerpts to the provider through the route configured in this card. For insights, this includes recent speech and topic references. Brazilian tax IDs, phone numbers and email addresses are removed before sending.",
+  },
+  "Rota: OpenRouter.": { es: "Ruta: OpenRouter.", en: "Route: OpenRouter." },
+  "Rota: TypeSafe AI diretamente.": { es: "Ruta: TypeSafe AI directamente.", en: "Route: TypeSafe AI directly." },
+  "A tarefa volta em observação. Para os insights, a IA de linguagem continua identificando perguntas e objeções até você escolher deixar o Jev decidir.": {
+    es: "La tarea vuelve en observación. Para los insights, la IA de lenguaje sigue identificando preguntas y objeciones hasta que elijas dejar que Jev decida.",
+    en: "The task resumes in observation mode. For insights, language AI keeps identifying questions and objections until you choose to let Jev decide.",
+  },
+  "Autorizo, em nome da empresa, o envio do contexto da conversa ao fornecedor configurado.": {
+    es: "Autorizo, en nombre de la empresa, el envío del contexto de la conversación al proveedor configurado.",
+    en: "On behalf of the company, I authorize sending conversation context to the configured provider.",
+  },
+  "Autorizar e religar": { es: "Autorizar y reactivar", en: "Authorize and resume" },
   "A IA de linguagem foi usada porque a classificação exigiu confirmação.": {
     es: "Se usó la IA de lenguaje porque la clasificación requirió confirmación.",
     en: "Language AI was used because classification needed confirmation.",

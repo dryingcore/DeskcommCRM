@@ -678,6 +678,8 @@ const corpoDoPatch = z
     modelo: z.string().trim().min(1).max(120).nullable().optional(),
     /** A caixa marcada na tela. Pesa ao ligar pela primeira vez e ao trocar a origem para a OpenRouter. */
     aceite_lgpd: z.literal(true).optional(),
+    /** Autorização explícita, separada do aceite de mensagem isolada. */
+    aceite_conversa: z.literal(true).optional(),
     tarefa: idDaTarefaSchema.optional(),
     estado: z.enum(ESTADOS_DA_TAREFA).optional(),
   })
@@ -687,6 +689,11 @@ const corpoDoPatch = z
   })
   .refine((c) => c.modo === undefined || c.tarefa === undefined, {
     message: "informe `modo` ou `tarefa`, não os dois",
+  })
+  .refine((c) => c.aceite_conversa === undefined ||
+    (c.estado !== undefined && c.estado !== "desligada" &&
+      TAREFAS_DO_JEV.some((tarefa) => tarefa.id === c.tarefa && tarefa.alcance === "conversa")), {
+    message: "o aceite de conversa acompanha a ativação de uma tarefa que usa contexto",
   })
   .refine(
     (c) =>
@@ -840,6 +847,16 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (pedido?.estado === "decidindo" && soObserva !== undefined) {
     return fail("jev_tarefa_so_observa", t(soObserva), 422, { requestId });
   }
+  // Sem isto, o PATCH gravava observando e respondia sucesso, enquanto o GET
+  // e o worker mantinham a tarefa desligada por falta de alcance autorizado.
+  const usaConversa = pedido && TAREFAS_DO_JEV.some((tarefa) =>
+    tarefa.id === pedido.tarefa && tarefa.alcance === "conversa");
+  if (pedido && usaConversa && pedido.estado !== "desligada" && atual.aceite?.alcance !== "conversa") {
+    if (corpo.aceite_conversa !== true) {
+      return fail("jev_exige_aceite", t("Para ativar esta tarefa, autorize o uso do contexto da conversa no cartão do Jev."), 422, { requestId });
+    }
+    mudanca.aceite = { em: new Date().toISOString(), por: user.id, alcance: "conversa" };
+  }
   const estadoAnterior = pedido ? estadoGravadoDaTarefa(atual, pedido.tarefa) : undefined;
   if (pedido && pedido.estado !== estadoAnterior) mudanca.tarefas = { [pedido.tarefa]: pedido.estado };
   if (corpo.ligado === false && atual.ligado) mudanca.ligado = false;
@@ -874,7 +891,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       }
       // O texto aceito é o de "cada mensagem, sozinha": o alcance fica gravado
       // para a tarefa que pedir mais nunca valer com ele (`./tarefas`).
-      mudanca.aceite = { em: new Date().toISOString(), por: user.id, alcance: "mensagem" };
+      mudanca.aceite ??= { em: new Date().toISOString(), por: user.id, alcance: "mensagem" };
     }
     mudanca.ligado = true;
   }
@@ -929,10 +946,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
           }
         : {}),
       ...(gravado.config.modo !== atual.modo ? { modo_anterior: atual.modo } : {}),
-      ...(mudanca.tarefas !== undefined && pedido
+      ...(pedido && (mudanca.tarefas !== undefined || mudanca.aceite !== undefined)
         ? { tarefa: pedido.tarefa, estado: pedido.estado, estado_anterior: estadoAnterior ?? null }
         : {}),
       aceite_registrado: mudanca.aceite !== undefined,
+      ...(mudanca.aceite !== undefined ? { alcance_aceito: mudanca.aceite.alcance ?? "mensagem" } : {}),
     },
   });
 

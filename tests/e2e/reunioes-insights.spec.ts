@@ -7,6 +7,61 @@ import { lerCreds, loginComoDono } from "./helpers/login-admin";
 import { afirmarDonoDoServidor } from "./utils/precondicao";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
+test("insights: religar JEV sai de pausada após autorizar contexto e persiste ao recarregar", async ({ page }, testInfo) => {
+  const cred = lerCreds();
+  await loginComoDono(page, cred);
+  const { url, serviceRole } = credenciaisSupabaseDeTeste();
+  if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Exige banco descartável.");
+  const db = createClient(url, serviceRole, { auth: { persistSession: false } });
+  const seed = JSON.parse(readFileSync(".e2e-creds.json", "utf8")) as { org_id: string; users: Record<string, { id: string }> };
+  const anterior = await db.from("organizations").select("settings").eq("id", seed.org_id).single();
+  expect(anterior.error).toBeNull();
+  const settings = anterior.data!.settings as Record<string, unknown>;
+  const credencial = randomUUID();
+  try {
+    // Credencial sintética: este caso só configura, nunca chama um provedor.
+    const chave = await db.from("ai_provider_credentials").insert({ id: credencial, organization_id: seed.org_id,
+      provider: "typesafe", label: "Decisor sintético da prova visual", is_active: true,
+      validated_at: new Date().toISOString(), api_key_encrypted: "nao-usar-e2e", api_key_iv: "nao-usar-e2e",
+      api_key_tag: "nao-usar-e2e", api_key_last4: "e2e!", base_url: "http://127.0.0.1:9" });
+    expect(chave.error).toBeNull();
+    const configurado = await db.from("organizations").update({ settings: { ...settings, jev: { ligado: true,
+      aceite: { em: new Date().toISOString(), por: seed.users.dono!.id, alcance: "mensagem" },
+      tarefas: { reunioes_insights: { estado: "observando" } } } } }).eq("id", seed.org_id);
+    expect(configurado.error).toBeNull();
+    await page.goto("/app/ai/providers");
+    const tarefa = page.getByTestId("jev-tarefa-reunioes_insights");
+    await expect(tarefa.getByText("Pausada", { exact: true })).toBeVisible();
+    await expect(tarefa.getByText("Falta autorizar o contexto da conversa. Religar abre a confirmação.", { exact: true })).toBeVisible();
+    await tarefa.getByRole("button", { name: "Religar", exact: true }).click();
+    const dialogo = page.getByTestId("jev-confirmar-contexto");
+    const confirmar = dialogo.getByRole("button", { name: "Autorizar e religar", exact: true });
+    await expect(confirmar).toBeDisabled();
+    await dialogo.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(tarefa.getByText("Pausada", { exact: true })).toBeVisible();
+    const semAceite = await page.request.patch("/api/v1/ai/jev", { data: { tarefa: "reunioes_insights", estado: "observando" } });
+    expect(semAceite.status()).toBe(422);
+    await tarefa.getByRole("button", { name: "Religar", exact: true }).click();
+    await dialogo.getByRole("checkbox").check();
+    await page.screenshot({ path: testInfo.outputPath("jev-autorizar-contexto.png"), animations: "disabled" });
+    await confirmar.click();
+    await expect(tarefa.getByText("Só observa", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(tarefa.getByText("Só observa", { exact: true })).toBeVisible();
+    const gravado = await page.request.get("/api/v1/ai/jev");
+    const dados = (await gravado.json()).data;
+    expect(dados.config.aceite).toMatchObject({ alcance: "conversa", por: seed.users.dono!.id });
+    expect(dados.por_tarefa.find((t: { id: string }) => t.id === "reunioes_insights").estado).toBe("observando");
+    await tarefa.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("jev-insights-religado.png"), animations: "disabled" });
+  } finally {
+    const removida = await db.from("ai_provider_credentials").delete().eq("organization_id", seed.org_id).eq("id", credencial);
+    expect(removida.error).toBeNull();
+    const restaurado = await db.from("organizations").update({ settings }).eq("id", seed.org_id);
+    expect(restaurado.error).toBeNull();
+  }
+});
+
 /** Banco fresco real; respostas sintéticas persistidas, sem custo cloud ou servidor de mídia. */
 test("insights: preparar contexto privado, conferir fontes e registrar feedback pela tela", async ({
   page,

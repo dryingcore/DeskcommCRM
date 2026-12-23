@@ -60,7 +60,7 @@ export interface DadosDoJev {
     ligado: boolean;
     modo: "observacao" | "decide";
     modo_roteador?: "comparacao" | "sob_demanda";
-    aceite: { em: string; por: string } | null;
+    aceite: { em: string; por: string; alcance?: "mensagem" | "conversa" } | null;
   };
   tarefas: Array<{ id: string; rotulo: string; oQueOJevFaz: string }>;
   /**
@@ -1123,6 +1123,8 @@ function Ligado({
   // pausar e voltar a observar só tiram o Jev do caminho do cliente. Fechado, o
   // diálogo guarda a tarefa: o texto não some durante a animação de saída.
   const [aConfirmar, setAConfirmar] = useState<{ tarefa: TarefaNoCartao; aberto: boolean } | null>(null);
+  const [contextoPendente, setContextoPendente] = useState<TarefaNoCartao | null>(null);
+  const [autorizaContexto, setAutorizaContexto] = useState(false);
   const n = dados.numeros;
 
   // `cost_cents` é centavo de DÓLAR, e o Jev custa fração de centavo por
@@ -1376,14 +1378,28 @@ function Ligado({
                     comparar, e o worker o deixa decidir sozinho (DEC-012 #5). O
                     aviso vem ANTES do clique. */}
                 {tarefa.estado === "desligada" && (
+                  <>
+                  {registro?.alcance === "conversa" && dados.config.aceite?.alcance !== "conversa" && (
+                    <p className="text-xs text-muted-foreground">
+                      {t("Falta autorizar o contexto da conversa. Religar abre a confirmação.")}
+                    </p>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={enviando}
-                    onClick={() => void mudar(corpoDaMudanca(tarefa, "observando"), t("A tarefa foi religada."))}
+                    onClick={() => {
+                      if (registro?.alcance === "conversa" && dados.config.aceite?.alcance !== "conversa") {
+                        setAutorizaContexto(false);
+                        setContextoPendente(tarefa);
+                      } else {
+                        void mudar(corpoDaMudanca(tarefa, "observando"), t("A tarefa foi religada."));
+                      }
+                    }}
                   >
                     {t("Religar")}
                   </Button>
+                  </>
                 )}
               </div>
             )}
@@ -1488,6 +1504,31 @@ function Ligado({
         )}
       </div>
 
+      <AlertDialog open={contextoPendente !== null} onOpenChange={(aberto) => !aberto && setContextoPendente(null)}>
+        <AlertDialogContent data-testid="jev-confirmar-contexto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Autorizar contexto da conversa?")}</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p className="font-medium text-foreground">{contextoPendente && t(contextoPendente.rotulo)}</p>
+                <p>{t("Esta autorização permite que tarefas com contexto enviem trechos da conversa ao fornecedor e pela rota configurados neste cartão. Nos insights, isso inclui falas recentes e referências do assunto. CPF, telefone e e-mail são removidos antes do envio.")}</p>
+                <p>{origemDoCartao(dados) === "openrouter" ? t("Rota: OpenRouter.") : t("Rota: TypeSafe AI diretamente.")} {t("Modelo:")} {dados.modelo ?? MODELO_NA_OPENROUTER}</p>
+                <p>{t("A tarefa volta em observação. Para os insights, a IA de linguagem continua identificando perguntas e objeções até você escolher deixar o Jev decidir.")}</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={autorizaContexto} onChange={(evento) => setAutorizaContexto(evento.target.checked)} />
+            {t("Autorizo, em nome da empresa, o envio do contexto da conversa ao fornecedor configurado.")}
+          </label>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogAction disabled={!autorizaContexto || enviando} onClick={() => {
+              if (contextoPendente && autorizaContexto) void mudar({ ...corpoDaMudanca(contextoPendente, "observando"), aceite_conversa: true }, t("A tarefa foi religada."));
+            }}>{t("Autorizar e religar")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <ConfirmarDecidir
         modoRoteador={roteadorSobDemanda(dados) ? "sob_demanda" : "comparacao"}
         pedido={aConfirmar}
