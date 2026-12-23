@@ -950,7 +950,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         ? { tarefa: pedido.tarefa, estado: pedido.estado, estado_anterior: estadoAnterior ?? null }
         : {}),
       aceite_registrado: mudanca.aceite !== undefined,
-      ...(mudanca.aceite !== undefined ? { alcance_aceito: mudanca.aceite.alcance ?? "mensagem" } : {}),
+      ...(mudanca.aceite !== undefined ? { alcance_aceito: mudanca.aceite?.alcance ?? "mensagem" } : {}),
     },
   });
 
