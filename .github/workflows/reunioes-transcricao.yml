@@ -25,7 +25,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/feat/reunioes-insights-baixa-latencia')
         run: |
           git fetch --no-tags --depth=1 origin a27ce0f0de77c12f4b01850f9ee8f2d2edb92c49
-          git diff --name-only --diff-filter=ACMR a27ce0f0de77c12f4b01850f9ee8f2d2edb92c49 HEAD -- '*.ts' '*.tsx' '*.json' '*.md' '*.yml' > /tmp/insights-formatar.txt
+          git diff --name-only --diff-filter=ACMR a27ce0f0de77c12f4b01850f9ee8f2d2edb92c49 HEAD -- '*.ts' '*.tsx' '*.json' '*.md' > /tmp/insights-formatar.txt
           if [ -s /tmp/insights-formatar.txt ]; then
             xargs -d '\n' pnpm exec prettier --write < /tmp/insights-formatar.txt
           fi

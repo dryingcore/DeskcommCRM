@@ -4,6 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { resolverAcervoDoAgente } from "@/lib/ai/knowledge/busca";
 import type { ConfiguracaoInsights } from "./contratos";
 import type { PoolClient } from "pg";
+const SELECIONAR_AGENTE = `select a.id,a.published_version_id as versao_id,a.active_kb_version_id as legado_id,a.updated_at::text as atualizada_em,
+  (select v.knowledge_source_ids from public.ai_agent_versions v where v.organization_id=a.organization_id and v.id=a.published_version_id) as fontes_ids
+  from public.ai_agents a where a.organization_id=$1 and a.id=$2 and a.is_active and a.archived_at is null`;
 
 export interface MaterialInsights {
   id: string;
@@ -19,7 +22,7 @@ export interface AcervoInsights {
   ids: string[];
   assinatura: string;
   materiais: MaterialInsights[];
-  agente: { id: string; versao_id: string | null; atualizada_em: string } | null;
+  agente: { id: string; versao_id: string | null; atualizada_em: string; legado_id?: string | null; fontes_ids?: string[] | null } | null;
   documentos?: Array<{ id: string; estado: string; atualizada_em: string }>;
   reuniao_id?: string;
 }
@@ -34,7 +37,7 @@ export async function lerAcervoInsights(
   let herdadas: string[] = [];
   if (cfg.usar_acervo_agente && cfg.agente_id) {
     agente = await queryOne<NonNullable<AcervoInsights["agente"]>>(
-      "select id,published_version_id as versao_id,updated_at::text as atualizada_em from public.ai_agents where organization_id=$1 and id=$2 and is_active and archived_at is null",
+      SELECIONAR_AGENTE,
       [org, cfg.agente_id],
     );
     if (!agente)
@@ -75,10 +78,14 @@ export async function travarAcervoInsights(
 ) {
   if (antes.agente) {
     const { rows } = await db.query<NonNullable<AcervoInsights["agente"]>>(
-      "select id,published_version_id as versao_id,updated_at::text as atualizada_em from public.ai_agents where organization_id=$1 and id=$2 and is_active and archived_at is null for share",
+      `${SELECIONAR_AGENTE} for share of a`,
       [org, cfg.agente_id],
     );
     if (JSON.stringify(rows[0]) !== JSON.stringify(antes.agente)) return false;
+    if (antes.agente.versao_id && antes.agente.fontes_ids !== undefined) {
+      const versao = await db.query<{ knowledge_source_ids: string[] | null }>("select knowledge_source_ids from public.ai_agent_versions where organization_id=$1 and id=$2 for share", [org, antes.agente.versao_id]);
+      if (JSON.stringify(versao.rows[0]?.knowledge_source_ids) !== JSON.stringify(antes.agente.fontes_ids)) return false;
+    }
   }
   const { rows } = await db.query<MaterialInsights>(
     `select s.id,s.name as nome,s.status as estado,s.active_kb_version_id as versao_id,s.updated_at::text as atualizada_em,v.status as versao_estado,v.is_active as versao_ativa,v.embedding_model as modelo

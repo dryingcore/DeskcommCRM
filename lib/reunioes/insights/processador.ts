@@ -44,6 +44,7 @@ interface Trabalho {
   texto: string | null;
   trecho_id: string;
   modo: string;
+  fila_ms?: number;
   estado: string;
   concessao: string;
   criada_em: string;
@@ -114,7 +115,7 @@ async function fontesDaPergunta(
         [j.organization_id, j.reuniao_id, idsDocs, modelo]) : Promise.resolve([]),
     ]);
     const atuais = grupos.flatMap((r) => { if (r.status === "rejected") throw r.reason; return r.value; });
-    if (atuais.length === referencias.length) return referencias.map((r) => ({ ...atuais.find((f) => f.id === r.id)!, similaridade: r.similaridade }));
+    if (atuais.length === referencias.length) return referencias.map((r) => ({ ...atuais.find((f) => f.id === r.id && f.origem === r.origem)!, similaridade: r.similaridade }));
   }
   const embedding = await embedText(pergunta, {
     organizationId: j.organization_id,
@@ -175,7 +176,7 @@ async function fontesDaPergunta(
 async function processar(j: Trabalho): Promise<void> {
   const inicio = performance.now();
   const tempos: Record<string, number> = {
-    fila_ms: Math.max(0, Date.now() - new Date(j.criada_em).getTime()),
+    fila_ms: j.fila_ms ?? Math.max(0, Date.now() - new Date(j.criada_em).getTime()),
   };
   let cobertos: string[] = [];
   let unirPedidos = false;
@@ -672,6 +673,7 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
   const concessao = randomUUID();
   const db = await getRequestPool().connect();
   let tomado = false;
+  let filaMs: number | undefined;
   try {
     await db.query("begin");
     await db.query(
@@ -687,12 +689,12 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
         "update public.reunioes_insights_trabalhos set estado='falhou',erro='prazo_esgotado',concessao=null where organization_id=$1 and reuniao_id=$2 and estado='processando' and prazo_em<=now()",
         [j.organization_id, j.reuniao_id],
       );
-      tomado = !!(
-        await db.query(
-          "update public.reunioes_insights_trabalhos set estado='processando',concessao=$4,iniciada_em=now(),etapa='identificando' where organization_id=$1 and reuniao_id=$2 and id=$3 and estado='aguardando' and prazo_em>now() returning id",
+      const captura = await db.query<{ fila_ms: number }>(
+          "update public.reunioes_insights_trabalhos set estado='processando',concessao=$4,iniciada_em=now(),etapa='identificando' where organization_id=$1 and reuniao_id=$2 and id=$3 and estado='aguardando' and prazo_em>now() returning id,greatest(0,round(extract(epoch from (now()-criada_em))*1000))::float8 as fila_ms",
           [j.organization_id, j.reuniao_id, j.id, concessao],
-        )
-      ).rowCount;
+        );
+      tomado = !!captura.rowCount;
+      filaMs = captura.rows[0]?.fila_ms;
     }
     await db.query("commit");
   } catch (e) {
@@ -702,7 +704,7 @@ async function atenderEvento(row: EventRow): Promise<HandlerResult> {
     db.release();
   }
   if (!tomado) return { ...resultado("retry"), retry_at: new Date(Date.now() + 500).toISOString() };
-  await processar({ ...j, concessao });
+  await processar({ ...j, concessao, fila_ms: filaMs });
   return resultado("ok");
 }
 export const insightsReuniaoHandler: EventHandler = {
