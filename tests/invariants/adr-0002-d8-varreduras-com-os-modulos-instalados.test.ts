@@ -154,6 +154,14 @@ beforeAll(() => {
  * arquivo tem de EXISTIR: exceção que aponta para teste que sumiu não prova nada.
  */
 const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao: string }> = {
+  reunioes_insights_contextos: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao: "Anon e authenticated não acessam as referências; a FK composta recusa participante de outra empresa e a LGPD apaga o conteúdo.",
+  },
+  reunioes_insights_exibicoes: {
+    arquivo: "tests/invariants/reunioes-insights.test.ts",
+    razao: "Anon e authenticated não acessam as medições; a FK composta recusa insight de outra empresa, independentemente do usuário informado.",
+  },
   reunioes_insights: {
     arquivo: "tests/invariants/reunioes-insights.test.ts",
     razao:

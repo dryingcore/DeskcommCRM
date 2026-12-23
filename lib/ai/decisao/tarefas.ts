@@ -445,7 +445,6 @@ export const TAREFA_DOS_INSIGHTS = {
 } as const satisfies TarefaDoJev;
 
 export const TAREFAS_DO_JEV: readonly TarefaDoJev[] = [
-  TAREFA_DOS_INSIGHTS,
   TAREFA_DO_CLIMA,
   TAREFA_DA_MANIPULACAO,
   TAREFA_DO_ROTEADOR,
@@ -455,6 +454,7 @@ export const TAREFAS_DO_JEV: readonly TarefaDoJev[] = [
   TAREFA_DA_CONFERENCIA_DE_CAMPO,
   TAREFA_DA_URGENCIA,
   TAREFA_DA_AFIRMACAO_DE_FATO,
+  TAREFA_DOS_INSIGHTS,
 ];
 
 /**

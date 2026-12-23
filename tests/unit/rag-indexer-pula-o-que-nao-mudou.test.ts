@@ -44,7 +44,8 @@ vi.mock("@/lib/ai/rag/version", () => ({
   activateVersion: vi.fn(),
 }));
 
-const FAQ = [{ question: "Qual o prazo?", answer: "Cinco dias úteis." }];
+const FAQ_BASE = { id: "faq-a", question: "Qual o prazo?", answer: "Cinco dias úteis.", updated_at: "2026-12-23T10:00:00.000Z" };
+let FAQ = [{ ...FAQ_BASE }];
 
 const EVENTO = {
   id: "ev-1",
@@ -88,6 +89,7 @@ async function indexarUmaVez(): Promise<string> {
 }
 
 beforeEach(() => {
+  FAQ = [{ ...FAQ_BASE }];
   vi.clearAllMocks();
   fonte = fonteBase();
   sourceReadError = null;
@@ -148,7 +150,23 @@ describe("rag-indexer — pulo incremental por hash do conteúdo", () => {
 
   it("controle: o hash gravado é o do conteúdo — não um valor constante", async () => {
     const hash = await indexarUmaVez();
-    expect(hash).toBe(computeContentHash("Pergunta: Qual o prazo?\nResposta: Cinco dias úteis."));
+    expect(hash).toBe(computeContentHash(JSON.stringify([{
+      content: "Pergunta: Qual o prazo?\nResposta: Cinco dias úteis.",
+      metadata: { source_type: "faq", pergunta: "Qual o prazo?", faq_id: "faq-a", resposta: "Cinco dias úteis.", faq_atualizada_em: "2026-12-23T10:00:00.000Z" },
+    }])));
+  });
+  it("índice antigo sem identidade da FAQ é preparado de novo mesmo com o mesmo texto", async () => {
+    fonte = { ...fonteBase(), content_hash: computeContentHash("Pergunta: Qual o prazo?\nResposta: Cinco dias úteis."), last_index_status: "success", active_kb_version_id: "v-1" };
+    expect((await processRagIndexer(EVENTO as never)).status).toBe("ok");
+    expect(embedTexts).toHaveBeenCalledTimes(1);
+  });
+  it("recriar a FAQ com o mesmo texto atualiza a identidade indexada", async () => {
+    const hash = await indexarUmaVez();
+    fonte = { ...fonteBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
+    FAQ = [{ ...FAQ_BASE, id: "faq-b" }];
+    carimbos = [];
+    expect((await processRagIndexer(EVENTO as never)).status).toBe("ok");
+    expect(carimbos.find((c) => c["last_index_status"] === "success")?.["content_hash"]).not.toBe(hash);
   });
 
   it("conteúdo mudou: reindexa", async () => {
